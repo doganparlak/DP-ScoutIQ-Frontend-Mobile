@@ -58,8 +58,12 @@ function totalGoalRanges(home: number[], away: number[], grid?: MatchForecastPre
   return [low, middle, Math.max(0, 1 - low - middle)];
 }
 
-export default function PreMatchForecast({fixtureId, tr, active, free, onOpenPlans, review, providedForecast, onUnavailable, rewarded = false}: {fixtureId: number; tr: boolean; active: boolean; free: boolean; onOpenPlans: () => void; review?: PostMatchCardData; providedForecast?: MatchForecastResponse; onUnavailable?: () => void; rewarded?: boolean}) {
-  const {s, ACCENT, BLUE, ACTUAL, TEXT, MUTED, LINE} = useThemedStyles(getTheme);
+export default function PreMatchForecast({fixtureId, tr, active, free, onOpenPlans, review, providedForecast, onUnavailable, rewarded = false, workspace = false}: {fixtureId: number; tr: boolean; active: boolean; free: boolean; onOpenPlans: () => void; review?: PostMatchCardData; providedForecast?: MatchForecastResponse; onUnavailable?: () => void; rewarded?: boolean; workspace?: boolean}) {
+  const theme = useThemedStyles(getTheme);
+  const {ACTUAL, TEXT, MUTED, LINE} = theme;
+  const s = workspace ? theme.workspaceStyles : theme.s;
+  const ACCENT = workspace ? theme.JADE : theme.ACCENT;
+  const BLUE = workspace ? theme.WORKSPACE_BLUE : theme.BLUE;
   const [response, setResponse] = useState<MatchForecastResponse | null>(providedForecast ?? null);
   const responseKey = useRef(providedForecast ? `${fixtureId}:${!!review}` : '');
   const [networkError, setNetworkError] = useState(false);
@@ -100,7 +104,7 @@ export default function PreMatchForecast({fixtureId, tr, active, free, onOpenPla
 
   const f = response?.status === 'ready' && response.forecast?.fixtureId === fixtureId ? response.forecast : undefined;
   if (!f || networkError) return <View style={s.frame}>
-    <View style={s.rule}/>
+    {!workspace && <View style={s.rule}/>}
     {networkError || response?.status === 'failed' || response?.status === 'unavailable' ? <>
       <Text style={s.body}>{response?.status === 'unavailable'
         ? (response.reason === 'match_not_completed' ? (tr ? 'Öngörü değerlendirmesi maç tamamlandıktan sonra açılır.' : 'The forecast review is available after the match finishes.') : response.reason === 'pre_match_forecast_unavailable' ? (tr ? 'Bu maç için maç öncesinde kaydedilmiş bir öngörü bulunmuyor.' : 'No pre-match forecast was saved for this fixture.') : response.reason === 'season_mismatch' ? (tr ? 'Bu maçın sezonu için eğitilmiş bir model henüz bulunmuyor.' : 'No trained model is available for this fixture’s season yet.') : response.reason === 'model_unavailable' ? (tr ? 'Bu maçın başlangıcından önce eğitilmiş bir model henüz bulunmuyor.' : 'No model trained before this match’s kickoff is available yet.') : response.reason === 'unsupported_competition' ? (tr ? 'Maç öngörüsü şu an ulusal lig maçları için kullanılabilir.' : 'Match forecasts are currently available for domestic league fixtures.') : (tr ? 'Bu maç için yeterli geçmiş lig verisi bulunmuyor.' : 'There is not enough historical league data for this match.'))
@@ -114,36 +118,36 @@ export default function PreMatchForecast({fixtureId, tr, active, free, onOpenPla
   const locked = !review && ((free && !rewarded) || response?.accessTier === 'free');
   const details = !locked && hasForecastDetails(f) ? f : undefined;
   const scoreDetails = hasScoreDetails(f) ? f : undefined;
-  const sides = [{key: 'home', label: f.home.name, value: f.outcomes.home, color: ACCENT}, {key: 'draw', label: tr ? 'Beraberlik' : 'Draw', value: f.outcomes.draw, color: MUTED}, {key: 'away', label: f.away.name, value: f.outcomes.away, color: BLUE}];
+  const sides = [{key: 'home', label: f.home.name, probability: f.outcomes.home, color: ACCENT}, {key: 'draw', label: tr ? 'Beraberlik' : 'Draw', probability: f.outcomes.draw, color: MUTED}, {key: 'away', label: f.away.name, probability: f.outcomes.away, color: BLUE}];
   const margins = details?.scoreMargins;
   const marginRows = margins ? [
-    {key: 'homeTwoPlus', team: f.home, label: tr ? '2+ farkla galibiyet' : 'Win by 2+ goals', value: margins.homeTwoPlus, color: ACCENT, actual: !!actual && actual.home - actual.away >= 2},
-    {key: 'homeOne', team: f.home, label: tr ? '1 farkla galibiyet' : 'Win by 1 goal', value: margins.homeOne, color: ACCENT, actual: !!actual && actual.home - actual.away === 1},
-    {key: 'draw', team: null, label: tr ? 'Skor farkı yok' : 'Level score', value: margins.draw, color: MUTED, actual: !!actual && actual.home === actual.away},
-    {key: 'awayOne', team: f.away, label: tr ? '1 farkla galibiyet' : 'Win by 1 goal', value: margins.awayOne, color: BLUE, actual: !!actual && actual.away - actual.home === 1},
-    {key: 'awayTwoPlus', team: f.away, label: tr ? '2+ farkla galibiyet' : 'Win by 2+ goals', value: margins.awayTwoPlus, color: BLUE, actual: !!actual && actual.away - actual.home >= 2},
+    {key: 'homeTwoPlus', team: f.home, label: tr ? '2+ farkla galibiyet' : 'Win by 2+ goals', probability: margins.homeTwoPlus, color: ACCENT, actual: !!actual && actual.home - actual.away >= 2},
+    {key: 'homeOne', team: f.home, label: tr ? '1 farkla galibiyet' : 'Win by 1 goal', probability: margins.homeOne, color: ACCENT, actual: !!actual && actual.home - actual.away === 1},
+    {key: 'draw', team: null, label: tr ? 'Skor farkı yok' : 'Level score', probability: margins.draw, color: MUTED, actual: !!actual && actual.home === actual.away},
+    {key: 'awayOne', team: f.away, label: tr ? '1 farkla galibiyet' : 'Win by 1 goal', probability: margins.awayOne, color: BLUE, actual: !!actual && actual.away - actual.home === 1},
+    {key: 'awayTwoPlus', team: f.away, label: tr ? '2+ farkla galibiyet' : 'Win by 2+ goals', probability: margins.awayTwoPlus, color: BLUE, actual: !!actual && actual.away - actual.home >= 2},
   ] : [];
-  const marginPeak = Math.max(...marginRows.map(row => row.value), .01);
+  const marginPeak = Math.max(...marginRows.map(row => row.probability), .01);
   const displayScores = outcomeAlignedScores(f);
   const peak = Math.max(...(scoreDetails?.grid.map(c => c.probability) || []), .01);
   const selected = sections.find(option => option.key === section)!;
   const half = details?.halfScenarios;
   const halfOptions = half ? [
-    {key: 'first', label: tr ? '1. Yarı' : '1st Half', value: half.moreGoalsHalf.first, color: ACCENT},
-    {key: 'equal', label: tr ? 'Eşit' : 'Equal', value: half.moreGoalsHalf.equal, color: MUTED},
-    {key: 'second', label: tr ? '2. Yarı' : '2nd Half', value: half.moreGoalsHalf.second, color: BLUE},
+    {key: 'first', label: tr ? '1. Yarı' : '1st Half', probability: half.moreGoalsHalf.first, color: ACCENT},
+    {key: 'equal', label: tr ? 'Eşit' : 'Equal', probability: half.moreGoalsHalf.equal, color: MUTED},
+    {key: 'second', label: tr ? '2. Yarı' : '2nd Half', probability: half.moreGoalsHalf.second, color: BLUE},
   ] : [];
-  const ranges = (details ? totalGoalRanges(details.goalDistribution.home, details.goalDistribution.away, details.grid) : []).map((value, i) => ({
-    index: i, label: `${['0–1', '2–3', '4+'][i]} ${tr ? 'gol' : 'goals'}`, value, color: [MUTED, ACCENT, BLUE][i],
+  const ranges = (details ? totalGoalRanges(details.goalDistribution.home, details.goalDistribution.away, details.grid) : []).map((probability, i) => ({
+    index: i, label: `${['0–1', '2–3', '4+'][i]} ${tr ? 'gol' : 'goals'}`, probability, color: [MUTED, ACCENT, BLUE][i],
   }));
   return <View style={s.page}>
     <View style={s.controls}>
-      <View style={s.rule}/>
+      {!workspace && <View style={s.rule}/>}
       <Text style={s.controlLabel}>{tr ? 'Öngörü Bölümü' : 'Forecast Section'}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={tr ? 'Öngörü bölümünü seç' : 'Select forecast section'} accessibilityState={{expanded: pickerOpen}} onPress={() => setPickerOpen(value => !value)} style={s.selector}>
+      <Pressable testID={workspace ? 'pro-forecast-section' : undefined} accessibilityRole="button" accessibilityLabel={tr ? 'Öngörü bölümünü seç' : 'Select forecast section'} accessibilityState={{expanded: pickerOpen}} onPress={() => setPickerOpen(value => !value)} style={s.selector}>
         <Text style={s.selectorText}>{selected[tr ? 'tr' : 'en']}</Text><ChevronDown size={18} color={ACCENT} style={pickerOpen ? {transform: [{rotate: '180deg'}]} : undefined}/>
       </Pressable>
-      {pickerOpen && <View style={s.options}>{sections.map(option => <Pressable key={option.key} accessibilityRole="button" accessibilityState={{selected: section === option.key}} onPress={() => {setSection(option.key); setPickerOpen(false);}} style={[s.choice, section === option.key && {backgroundColor: `${ACCENT}15`}]}>
+      {pickerOpen && <View style={s.options}>{sections.map(option => <Pressable key={option.key} testID={workspace ? `pro-forecast-section-${option.key}` : undefined} accessibilityRole="button" accessibilityState={{selected: section === option.key}} onPress={() => {setSection(option.key); setPickerOpen(false);}} style={[s.choice, section === option.key && {backgroundColor: `${ACCENT}15`}]}>
         <Text style={[s.choiceText, section === option.key && {color: ACCENT}]}>{option[tr ? 'tr' : 'en']}</Text>{section === option.key && <Check size={16} color={ACCENT}/>}
       </Pressable>)}</View>}
       {section !== 'outcomes' && <View style={s.teams}>{[f.home, f.away].map((team, i) => <View key={team.id} style={s.team}>
@@ -163,12 +167,12 @@ export default function PreMatchForecast({fixtureId, tr, active, free, onOpenPla
         <Text style={s.teamName}>{team.name}</Text>
         <View style={s.teamGoalStats}>
           <View style={s.teamGoalStat}><Text style={s.caption}>{tr ? (review ? 'Öngörülen\ngol' : 'Öngörülen gol') : (review ? 'Projected\ngoals' : 'Projected goals')}</Text><Text style={[s.goals, !!review && s.reviewGoalValue, {color: i ? BLUE : ACCENT}]}>{decimal(team.projectedGoals, tr)}</Text></View>
-          {!!review && <View style={[s.teamGoalStat, s.actualGoalStat]}><Text style={[s.caption, {color: ACTUAL}]}>{tr ? 'Gerçekleşen\ngol' : 'Actual\ngoals'}</Text><Text style={[s.goals, s.reviewGoalValue, {color: ACTUAL}]}>{actual?.[i ? 'away' : 'home'] ?? '—'}</Text></View>}
+          {!!review && <View style={[s.teamGoalStat, s.actualGoalStat]}><Text style={[s.caption, {color: ACTUAL}]}>{tr ? 'Gerçekleşen\ngol' : 'Actual\ngoals'}</Text><Text style={[s.goals, s.reviewGoalValue, {color: ACTUAL}]}>{actual?.[i ? 'away' : 'home']}</Text></View>}
         </View>
       </View>)}</View>
       <Text style={s.label}>{tr ? 'Maç Sonucu Olasılıkları' : 'Match Outcome Probabilities'}</Text>
-      <View style={s.outcomeBar}>{sides.map(side => <View key={side.key} style={{flex: side.value, backgroundColor: side.color}}/>)}</View>
-      <View style={s.odds}>{sides.map(side => <View key={side.key} style={s.oddsCell}><Text style={[s.probability, {color: side.color}]}>{percent(side.value, tr)}</Text><Text style={s.caption}>{side.label}</Text>{actual?.outcome === side.key && marker()}</View>)}</View>
+      <View style={s.outcomeBar}>{sides.map(side => <View key={side.key} style={{flex: side.probability, backgroundColor: side.color}}/>)}</View>
+      <View style={s.odds}>{sides.map(side => <View key={side.key} style={s.oddsCell}><Text style={[s.probability, {color: side.color}]}>{percent(side.probability, tr)}</Text><Text style={s.caption}>{side.label}</Text>{actual?.outcome === side.key && marker()}</View>)}</View>
     </View>
     <Text style={s.disclaimer}>{tr ? 'Bu öngörüler kesin sonuç garantisi veya tavsiye niteliği taşımaz.' : 'These forecasts do not guarantee outcomes and do not constitute advice.'}</Text>
     </>}
@@ -191,13 +195,13 @@ export default function PreMatchForecast({fixtureId, tr, active, free, onOpenPla
       <Text style={s.title}>{tr ? 'Skor Farkı Dağılımı' : 'Goal Margin Distribution'}</Text>
       <Text style={s.body}>{tr ? 'Beraberlik, tek fark ve daha farklı galibiyetlerin olasılıkları.' : 'The chances of a draw, a one-goal win or a wider winning margin.'}</Text>
       {marginRows.length ? <>
-        <View style={s.marginRows}>{marginRows.map(row => <View key={row.key} accessible accessibilityLabel={`${row.team?.name || (tr ? 'Beraberlik' : 'Draw')}, ${row.label}: ${percent(row.value, tr)}${row.actual ? (tr ? ', gerçekleşen' : ', actual') : ''}`} style={[s.marginCard, {borderColor: row.actual ? ACTUAL : row.value === marginPeak ? `${row.color}90` : LINE, backgroundColor: `${row.color}08`}, row.actual && {borderWidth: 2}]}>
+        <View style={s.marginRows}>{marginRows.map(row => <View key={row.key} accessible accessibilityLabel={`${row.team?.name || (tr ? 'Beraberlik' : 'Draw')}, ${row.label}: ${percent(row.probability, tr)}${row.actual ? (tr ? ', gerçekleşen' : ', actual') : ''}`} style={[s.marginCard, {borderColor: row.actual ? ACTUAL : row.probability === marginPeak ? `${row.color}90` : LINE, backgroundColor: `${row.color}08`}, row.actual && {borderWidth: 2}]}>
           <View style={s.marginHeader}>
             {row.team?.imageUrl ? <Image source={{uri: row.team.imageUrl}} style={s.marginCrest} resizeMode="contain"/> : <ArrowRightLeft size={24} color={row.color}/>}
             <View style={s.marginText}><Text style={[s.marginTeamName, {color: row.color}]}>{row.team?.name || (tr ? 'Beraberlik' : 'Draw')}</Text><Text style={s.marginDetail}>{row.label}</Text></View>
-            <Text style={[s.marginValue, {color: row.color}]}>{percent(row.value, tr)}</Text>
+            <Text style={[s.marginValue, {color: row.color}]}>{percent(row.probability, tr)}</Text>
           </View>
-          <View style={s.track}><View style={{height: 5, width: `${row.value * 100}%`, backgroundColor: row.color, borderRadius: 4}}/></View>
+          <View style={s.track}><View style={{height: 5, width: `${row.probability * 100}%`, backgroundColor: row.color, borderRadius: 4}}/></View>
           {row.actual && marker()}
         </View>)}</View>
         <View style={s.scenarioDivider}/>
@@ -207,8 +211,8 @@ export default function PreMatchForecast({fixtureId, tr, active, free, onOpenPla
     {section === 'goals' && details && <>
     <View style={s.frame}>
       <Text style={s.title}>{tr ? 'Toplam Gol Aralığı' : 'Total Goal Range'}</Text>
-      <View style={s.outcomeBar}>{ranges.map(range => <View key={range.label} style={{flex: range.value, backgroundColor: range.color}}/>)}</View>
-      <View style={s.odds}>{ranges.map(range => <View key={range.label} style={s.oddsCell}><Text style={[s.probability, {color: range.color}]}>{percent(range.value, tr)}</Text><Text style={s.caption}>{range.label}</Text>{actual?.range === range.index && actualLabel(tr ? `${actual.home + actual.away} gol atıldı` : `${actual.home + actual.away} goals scored`)}</View>)}</View>
+      <View style={s.outcomeBar}>{ranges.map(range => <View key={range.label} style={{flex: range.probability, backgroundColor: range.color}}/>)}</View>
+      <View style={s.odds}>{ranges.map(range => <View key={range.label} style={s.oddsCell}><Text style={[s.probability, {color: range.color}]}>{percent(range.probability, tr)}</Text><Text style={s.caption}>{range.label}</Text>{actual?.range === range.index && actualLabel(tr ? `${actual.home + actual.away} gol atıldı` : `${actual.home + actual.away} goals scored`)}</View>)}</View>
       <View style={s.scenarioDivider}/>
       <View style={s.scenarioRow}><Text style={s.scenarioLabel}>{tr ? 'Toplam 3+ Gol' : '3+ Total Goals'}</Text><Text style={[s.scenarioValue, {color: ACCENT}]}>{percent(details.over25, tr)}</Text></View>{actual && actualLabel(tr ? (actual.over25 ? '3+ gol oldu' : '3 golün altında kaldı') : (actual.over25 ? '3+ goals scored' : 'Fewer than 3 goals scored'))}
       <View style={s.track}><View style={{height: 5, width: `${details.over25 * 100}%`, backgroundColor: ACCENT, borderRadius: 4}}/></View>
@@ -256,9 +260,9 @@ export default function PreMatchForecast({fixtureId, tr, active, free, onOpenPla
       <View style={s.frame}>
         <Text style={s.title}>{tr ? 'Hangi Yarıda Daha Çok Gol Atılır?' : 'Which Half Will Have More Goals?'}</Text>
         {half ? <>
-          <View style={s.outcomeBar}>{halfOptions.map(option => <View key={option.key} style={{flex: option.value, backgroundColor: option.color}}/>)}</View>
-          <View style={s.halfOptions}>{halfOptions.map(option => <View key={option.key} style={[s.halfOption, option.value === Math.max(...halfOptions.map(item => item.value)) && {borderColor: `${option.color}90`, backgroundColor: `${option.color}12`}]}>
-            <Text style={s.caption}>{option.label}</Text><Text style={[s.halfValue, {color: option.color}]}>{percent(option.value, tr)}</Text>{actual?.moreGoalsHalf === option.key && marker()}
+          <View style={s.outcomeBar}>{halfOptions.map(option => <View key={option.key} style={{flex: option.probability, backgroundColor: option.color}}/>)}</View>
+          <View style={s.halfOptions}>{halfOptions.map(option => <View key={option.key} style={[s.halfOption, option.probability === Math.max(...halfOptions.map(item => item.probability)) && {borderColor: `${option.color}90`, backgroundColor: `${option.color}12`}]}>
+            <Text style={s.caption}>{option.label}</Text><Text style={[s.halfValue, {color: option.color}]}>{percent(option.probability, tr)}</Text>{actual?.moreGoalsHalf === option.key && marker()}
           </View>)}</View>
         </> : <Text style={s.caption}>{tr ? 'Yarı öngörüleri için yeterli veri bulunmuyor.' : 'There is not enough data for half-time forecasts.'}</Text>}
       </View>
@@ -267,12 +271,12 @@ export default function PreMatchForecast({fixtureId, tr, active, free, onOpenPla
       <View style={s.frame}>
         <Text style={s.title}>{tr ? 'Karşılıklı Gol' : 'Both Teams Score'}</Text>
         <View style={s.scenarioPair}>{[
-          {key: 'match', label: tr ? 'Maç Geneli' : 'Full Match', value: details.bothTeamsScore, actual: actual?.bothTeamsScore},
-          {key: 'first', label: tr ? 'İlk Yarı' : 'First Half', value: half?.firstHalfBothTeamsScore, actual: actual?.firstHalfBothTeamsScore},
+          {key: 'match', label: tr ? 'Maç Geneli' : 'Full Match', probability: details.bothTeamsScore, actual: actual?.bothTeamsScore},
+          {key: 'first', label: tr ? 'İlk Yarı' : 'First Half', probability: half?.firstHalfBothTeamsScore, actual: actual?.firstHalfBothTeamsScore},
         ].map(option => <View key={option.key} style={s.scenarioCard}>
           <Text style={s.scenarioLabel}>{option.label}</Text>{option.actual != null && marker(option.actual)}
-          <Text style={[s.scenarioValue, {color: option.value == null ? MUTED : ACCENT}]}>{option.value == null ? '—' : percent(option.value, tr)}</Text>
-          <View style={s.track}>{option.value != null && <View style={{height: 5, width: `${option.value * 100}%`, backgroundColor: ACCENT, borderRadius: 4}}/>}</View>
+          <Text style={[s.scenarioValue, {color: option.probability == null ? MUTED : ACCENT}]}>{option.probability == null ? '' : percent(option.probability, tr)}</Text>
+          <View style={s.track}>{option.probability != null && <View style={{height: 5, width: `${option.probability * 100}%`, backgroundColor: ACCENT, borderRadius: 4}}/>}</View>
         </View>)}</View>
         {!half && <Text style={s.caption}>{tr ? 'İlk yarı için yeterli veri bulunmuyor.' : 'There is not enough first-half data.'}</Text>}
       </View>
@@ -333,5 +337,23 @@ const getTheme = createThemedStyles((c: ThemeColors) => {
     legend: {flexDirection: 'row' as const, justifyContent: 'space-between' as const, gap: 10}, legendText: {fontSize: 10, fontWeight: '700' as const, flexShrink: 1}, histogram: {flexDirection: 'row' as const, gap: 6, alignItems: 'flex-end' as const}, goalColumn: {flex: 1, gap: 5}, goalBars: {flexDirection: 'row' as const, alignItems: 'flex-end' as const, justifyContent: 'center' as const, gap: 3, height: 97}, goalBarColumn: {flex: 1, alignItems: 'center' as const, justifyContent: 'flex-end' as const, gap: 4}, goalBarLabel: {fontSize: 8, color: MUTED},
     retry: {alignSelf: 'center' as const, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, padding: 12}, retryText: {color: ACCENT, fontWeight: '800' as const},
   };
-  return {s, ACCENT, BLUE, ACTUAL, TEXT, MUTED, LINE, CARD};
+  const {JADE, PANEL, CONTROL_LINE} = c;
+  const workspaceStyles = {
+    ...s,
+    frame: {...s.frame, padding:12, borderRadius:0, borderColor:LINE, backgroundColor:PANEL},
+    controls: {...s.controls, padding:12, borderRadius:0, borderColor:LINE, backgroundColor:PANEL},
+    selector: {...s.selector, minHeight:44, borderRadius:4, borderColor:CONTROL_LINE, backgroundColor:CARD},
+    options: {...s.options, borderRadius:0},
+    goalLegendCard: {...s.goalLegendCard, borderRadius:0},
+    outcomeBar: {...s.outcomeBar, borderRadius:0},
+    scoreCard: {...s.scoreCard, borderRadius:0, backgroundColor:CARD},
+    heatCell: {...s.heatCell, borderRadius:0},
+    marginCard: {...s.marginCard, borderRadius:0},
+    scenarioCard: {...s.scenarioCard, borderRadius:0},
+    halfTeamCard: {...s.halfTeamCard, borderRadius:0},
+    halfOption: {...s.halfOption, borderRadius:0},
+    track: {...s.track, borderRadius:0},
+    retryText: {...s.retryText, color:JADE},
+  };
+  return {s, workspaceStyles, JADE, WORKSPACE_BLUE: themeColor('#86AACC', 'text'), ACCENT, BLUE, ACTUAL, TEXT, MUTED, LINE};
 });

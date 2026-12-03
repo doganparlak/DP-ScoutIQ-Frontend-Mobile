@@ -6,10 +6,9 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { MainTabsParamList } from '@/types';
 import { LockKeyhole } from 'lucide-react-native';
 import React from 'react';
-import { AppState,Pressable,StyleSheet,Switch,Text,useWindowDimensions,View } from 'react-native';
+import { AppState,Pressable,StyleSheet,Text,useWindowDimensions,View } from 'react-native';
 import AdaptiveLeagueStandingsTable from './AdaptiveLeagueStandingsTable';
 import RewardUnlockButton from './RewardUnlockButton';
-import PlanManagementButton from './PlanManagementButton';
 import ReportRewardProvider from './ReportRewardProvider';
 import LeaguePerformanceUpgradeModal from './LeaguePerformanceUpgradeModal';
 
@@ -28,7 +27,7 @@ function periodLabel(start: string, end: string, tr: boolean) {
 }
 export default function LeaguePerformanceStandings({leagueId, seasonId, rows: officialRows, tr, scope, official = true}: {leagueId: number; seasonId: number; rows: LeagueStanding[]; tr: boolean; scope?: LeagueScope; official?: boolean}) {
   const themed = useThemedStyles(getModuleTheme);
-  const {standingRuleMeta, shared, styles, MUTED, ACCENT, themeColor} = themed;
+  const {standingRuleMeta, shared, styles, MUTED, ACCENT} = themed;
 
   const [upgrade, setUpgrade] = React.useState<
     {required: 'plus'; feature: 'biweekly'} |
@@ -40,7 +39,7 @@ export default function LeaguePerformanceStandings({leagueId, seasonId, rows: of
   const openPlans = () => navigation.navigate('Profile', {screen: 'ManagePlan'});
   const focused = useIsFocused();
   const {width} = useWindowDimensions();
-  const [playersEnabled, setPlayersEnabled] = React.useState(true);
+  const [playersEnabled, setPlayersEnabled] = React.useState(false);
   const [active, setActive] = React.useState(AppState.currentState === 'active');
   const [data, setData] = React.useState<LeagueInsights | null>(null);
   const canBiweekly = data?.access?.biweekly ?? false;
@@ -170,24 +169,40 @@ export default function LeaguePerformanceStandings({leagueId, seasonId, rows: of
     {busy && <Status busy text={tr ? 'İstatistikler ve en iyi oyuncular hazırlanıyor. Hazır olduğunda otomatik gösterilecek.' : 'Preparing statistics and top players. Results will appear automatically when ready.'} />}
     <SelectField label={scope ? (tr ? 'Aşama sıralama ölçütü' : 'Phase ordering metric') : (tr ? 'Sezon sıralama ölçütü' : 'Season ordering metric')} value={metric ? matchMetricLabel(metric.label, tr ? 'tr' : 'en') : defaultMetricLabel} onPress={() => setSelector('metric')} />
     {metric && <View style={[shared.row, {flexWrap: 'wrap'}]}>{official && metric.aggregation === 'total' && <Action label={perMatch ? (tr ? 'Maç başına' : 'Per match') : (scope ? (tr ? 'Toplam' : 'Total') : (tr ? 'Sezon toplamı' : 'Season total'))} onPress={() => setPerMatch(value => !value)} />}<Action label={direction === 'asc' ? (tr ? '↑ Artan' : '↑ Ascending') : (tr ? '↓ Azalan' : '↓ Descending')} onPress={() => setDirection(value => value === 'asc' ? 'desc' : 'asc')} /></View>}
-    {!official && <Text style={shared.hint}>{tr ? 'Maç başına ortalamalar · Yüzdeler oran olarak gösterilir · Eksik veri: —' : 'Per-match averages · Percentages remain rates · Missing data: —'}</Text>}
+    {!official && <Text style={shared.hint}>{tr ? 'Maç başına ortalamalar · Yüzdeler oran olarak gösterilir' : 'Per-match averages · Percentages remain rates'}</Text>}
     {showBiweekly && <SelectField label={tr ? 'İki haftalık dönem' : 'Two-week period'} valueContent={!canBiweekly ? <><Text style={styles.plusText}>PLUS</Text> / <Text style={styles.proText}>PRO</Text><Text style={{color: MUTED}}>{tr ? ' · Kilidi aç' : ' · Unlock'}</Text></> : undefined} value={!canBiweekly ? (tr ? 'PLUS / PRO · Kilidi aç' : 'PLUS / PRO · Unlock') : selectedPeriod ? periodLabel(selectedPeriod.period_start, selectedPeriod.period_end, tr) : (tr ? 'Tamamlanan dönemler yükleniyor…' : 'Loading completed periods…')} onPress={() => canBiweekly ? setSelector('period') : setUpgrade({required: 'plus', feature: 'biweekly'})} />}
     {data?.season.computed_at && <Text style={shared.hint}>{tr ? 'Son güncelleme' : 'Updated'}: {new Date(data.season.computed_at).toLocaleString(tr ? 'tr-TR' : 'en-GB')} · {data.season.fixture_count} {tr ? 'maç' : 'matches'}</Text>}
-    {unavailable && <View style={{gap: 8}}><Text style={[shared.hint, {color: themeColor('#FCD34D', 'text')}]}>{tr ? 'İstatistikler güncellenemedi. Varsa son hesaplama gösteriliyor.' : 'Statistics could not be updated. The last calculation is shown where available.'}</Text><Action label={tr ? 'Yeniden kontrol et' : 'Check again'} onPress={() => setRetry(value => value + 1)} /></View>}
+    {unavailable && <View style={{gap: 8}}><Text style={shared.hint}>{tr ? 'İstatistikler güncellenemedi. Varsa son hesaplama gösteriliyor.' : 'Statistics could not be updated. The last calculation is shown where available.'}</Text><Action label={tr ? 'Yeniden kontrol et' : 'Check again'} onPress={() => setRetry(value => value + 1)} /></View>}
     <View style={styles.winnersFrame}>
       <View style={{flexDirection: width >= 640 ? 'row' : 'column', gap: 14}}>
-        {showBiweekly && <View style={{flex: width >= 640 ? 1 : undefined, minWidth: 0}}>{!canBiweekly ? <View style={styles.lockedWinner}>
-          <View style={styles.lockedHeading}><View style={styles.lockedIcon}><LockKeyhole size={17} color={ACCENT} strokeWidth={2.3} /></View><Text style={styles.lockedTitle}>{tr ? 'Ligin İki Haftalık En İyisi' : 'League’s Two-Week Top Player'}</Text></View>
-          <Text style={styles.lockedText}>{tr ? <>İki haftanın öne çıkan oyuncularını <Text style={styles.plusText}>PLUS</Text> veya <Text style={styles.proText}>PRO</Text> ile keşfet.</> : <>Discover the two-week top players with <Text style={styles.plusText}>PLUS</Text> or <Text style={styles.proText}>PRO</Text>.</>}</Text>
-          {!upgrade && canWatch && activeRewardKey === 'biweekly' && <RewardUnlockButton
-            loading={!!reward.busy} disabled={!!reward.busy} onPress={() => void watchSelected()}/>}
-          {reward.available ? <View style={styles.planAction}><PlanManagementButton highlighted onPress={openPlans}/></View> :
-          <Pressable accessibilityRole="button" onPress={() => setUpgrade({required: 'plus', feature: 'biweekly'})} style={({pressed}) => [styles.unlockButton, pressed && {opacity: .82}]}><Text style={styles.unlockText}>{tr ? 'Kilidi aç' : 'Unlock'}</Text></Pressable>}
-        </View> : <Winner tone="biweekly" title={tr ? 'Ligin İki Haftalık En İyisi' : 'League’s Two-Week Top Player'} subtitle={periodCurrent && data?.biweekly ? `${periodLabel(data.biweekly.period_start, data.biweekly.period_end, tr)} · ${data.biweekly.fixture_count} ${tr ? 'maç' : 'matches'}` : undefined} player={periodCurrent ? data?.biweekly?.league_best_player : null} pending={biweeklyPending} unavailable={unavailable} tr={tr} onPlayer={setWinner} />}</View>}
+        {showBiweekly && <View style={{flex: width >= 640 ? 1 : undefined, minWidth: 0}}>{!canBiweekly ? <View style={styles.lockedWinner} testID="league-analysis-locked-award">
+          <View style={styles.lockedHeading}><Text style={styles.lockedTitle}>{tr ? 'İki haftanın oyuncusu' : 'Two-week top player'}</Text><LockKeyhole size={15} color={MUTED} /></View>
+          <View style={styles.lockedBody}>
+            <Text style={styles.lockedText}>{tr ? <>İki haftanın öne çıkan oyuncularını <Text style={styles.plusText}>PLUS</Text> veya <Text style={styles.proText}>PRO</Text> ile keşfet.</> : <>Discover the two-week top players with <Text style={styles.plusText}>PLUS</Text> or <Text style={styles.proText}>PRO</Text>.</>}</Text>
+            {!upgrade && canWatch && activeRewardKey === 'biweekly' && <RewardUnlockButton
+              loading={!!reward.busy} disabled={!!reward.busy} onPress={() => void watchSelected()}/>}
+            {reward.available ? <Action label={tr ? 'Planı yönet' : 'Manage plan'} onPress={openPlans} /> :
+            <Pressable accessibilityRole="button" onPress={() => setUpgrade({required: 'plus', feature: 'biweekly'})} style={({pressed}) => [styles.unlockButton, pressed && {opacity: .82}]}><Text style={styles.unlockText}>{tr ? 'Kilidi aç' : 'Unlock'}</Text></Pressable>}
+          </View>
+        </View> : <Winner title={tr ? 'İki haftanın oyuncusu' : 'Two-week top player'} subtitle={periodCurrent && data?.biweekly ? `${periodLabel(data.biweekly.period_start, data.biweekly.period_end, tr)} · ${data.biweekly.fixture_count} ${tr ? 'maç' : 'matches'}` : undefined} player={periodCurrent ? data?.biweekly?.league_best_player : null} pending={biweeklyPending} unavailable={unavailable} tr={tr} onPlayer={setWinner} />}</View>}
         <View style={{flex: width >= 640 ? 1 : undefined, minWidth: 0}}><Winner title={scope === 'qualifying' ? (tr ? 'Ön Elemelerin En İyisi' : 'Qualifiers Top Player') : scope === 'league' ? (tr ? 'Lig Aşamasının En İyisi' : 'League Phase Top Player') : scope === 'knockout' ? (tr ? 'Eleme Aşamasının En İyisi' : 'Knockout Phase Top Player') : (tr ? 'Ligin Sezonluk En İyisi' : 'League’s Season Top Player')} player={data?.season.league_best_player} pending={seasonPending} unavailable={unavailable} tr={tr} onPlayer={setWinner} /></View>
       </View>
     </View>
-    {!metric && <View style={shared.row}><Text style={[shared.text, {flex: 1}]}>{tr ? 'Takımların en iyi oyuncularını göster' : 'Show teams’ top players'}</Text><Switch accessibilityLabel={showBiweekly && canBiweekly ? (tr ? 'İki haftanın ve sezonun oyuncularını göster' : 'Show two-week and season players') : (tr ? 'Sezonun oyuncularını göster' : 'Show season players')} value={playersEnabled} onValueChange={setPlayersEnabled} trackColor={{false: MUTED, true: ACCENT}} /></View>}
+    {!metric && (
+      <Pressable
+        testID="league-analysis-team-players-toggle"
+        accessibilityRole="switch"
+        accessibilityState={{ checked: playersEnabled }}
+        accessibilityLabel={tr ? 'Takımların en iyi oyuncularını göster' : 'Show teams’ top players'}
+        onPress={() => setPlayersEnabled(value => !value)}
+        style={({ pressed }) => [styles.playerToggle, playersEnabled && styles.playerToggleOn, pressed && styles.playerTogglePressed]}
+      >
+        <Text style={styles.playerToggleLabel}>{tr ? 'Takımların en iyi oyuncularını göster' : 'Show teams’ top players'}</Text>
+        <Text style={[styles.playerToggleStatus, playersEnabled && styles.playerToggleStatusOn]}>
+          {playersEnabled ? (tr ? 'Açık' : 'On') : (tr ? 'Kapalı' : 'Off')}
+        </Text>
+      </Pressable>
+    )}
     <View style={[shared.row, {justifyContent: 'flex-start', flexWrap: 'wrap'}]}>{official && !rules.length && <Text style={shared.hint}>{tr ? 'Bu tablo için özel sıralama kuralı bulunmuyor.' : 'No position rules are available for this table.'}</Text>}{rules.map(rule => <Text key={rule.label} style={[styles.rule, {color: rule.color, borderColor: rule.color}]}>{rule.label}</Text>)}</View>
     <AdaptiveLeagueStandingsTable summaryStats={scope==='overall' && !official} phaseScoped={!!scope && scope !== 'overall'} official={official} rows={ordered} teams={teams} metric={metric} perMatch={usePerMatch} tr={tr} playerView={playerView} showSeason={playerView} showBiweekly={playerView && showBiweekly && canBiweekly} seasonPlayers={seasonPlayers} biweeklyPlayers={biweeklyPlayers} seasonPending={seasonPending} biweeklyPending={biweeklyPending} unavailable={unavailable} onPlayer={setWinner} />
     {!official && !rows.length && !busy && <Status text={tr ? 'Bu aşamada henüz tamamlanan maç yok.' : 'No completed matches in this phase yet.'} />}
@@ -196,28 +211,33 @@ export default function LeaguePerformanceStandings({leagueId, seasonId, rows: of
       reward={reward} onWatch={canWatch ? () => void watchSelected() : undefined}/> :
       <ReportRewardProvider reward={reward} onOpenPlans={openPlans}>{null}</ReportRewardProvider>}
     {winner && <LeaguePlayerCardModal key={winner.playerId} winner={winner} onClose={() => setWinner(null)} />}
-    {selector && <Selector title={selector === 'metric' ? (tr ? 'Sıralama Ölçütü' : 'Ordering Metric') : (tr ? 'İki Haftalık Dönem' : 'Two-Week Period')} tr={tr} selected={selector === 'metric' ? metric?.key || '' : period || data?.selectedPeriodStart || ''} options={selector === 'metric' ? [{key: '', label: defaultMetricLabel}, ...groupLeagueMetrics(metrics, tr).flatMap(group => group.metrics.map(item => ({key: item.key, label: matchMetricLabel(item.label, tr ? 'tr' : 'en'), category: group.label, locked: item.locked, rewardedUnlock: !!item.locked && reward.available, plan: leagueMetricPlan(item) === 'free' ? undefined : leagueMetricPlan(item) as 'plus' | 'pro'})))] : (data?.periods || []).map(p => ({key: p.period_start, label: periodLabel(p.period_start, p.period_end, tr)}))} onClose={() => setSelector(null)} onSelect={select} />}
+    {selector && <Selector workspace title={selector === 'metric' ? (tr ? 'Sıralama Ölçütü' : 'Ordering Metric') : (tr ? 'İki Haftalık Dönem' : 'Two-Week Period')} tr={tr} selected={selector === 'metric' ? metric?.key || '' : period || data?.selectedPeriodStart || ''} options={selector === 'metric' ? [{key: '', label: defaultMetricLabel}, ...groupLeagueMetrics(metrics, tr).flatMap(group => group.metrics.map(item => ({key: item.key, label: matchMetricLabel(item.label, tr ? 'tr' : 'en'), category: group.label, locked: item.locked, rewardedUnlock: !!item.locked && reward.available, plan: leagueMetricPlan(item) === 'free' ? undefined : leagueMetricPlan(item) as 'plus' | 'pro'})))] : (data?.periods || []).map(p => ({key: p.period_start, label: periodLabel(p.period_start, p.period_end, tr)}))} onClose={() => setSelector(null)} onSelect={select} />}
   </View>;
 }
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, MUTED, themeColor} = colors;
+  const {JADE: ACCENT, MUTED, TEXT, PANEL, CARD, LINE, SELECTED, themeColor} = colors;
   const standingRuleMeta = __getThemed_standingRuleMeta(colors);
   const shared = __getThemed_shared(colors);
   const styles = StyleSheet.create({
-  lockedWinner: {gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: themeColor('rgba(22,163,74,.33)', 'border'), backgroundColor: themeColor('rgba(22,163,74,.04)', 'surface')},
-  lockedHeading: {flexDirection: 'row', alignItems: 'center', gap: 9},
-  lockedIcon: {width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: themeColor('rgba(22,163,74,.4)', 'border'), backgroundColor: themeColor('rgba(22,163,74,.09)', 'surface'), alignItems: 'center', justifyContent: 'center'},
-  lockedTitle: {flex: 1, color: themeColor('#FCD34D', 'text'), fontSize: 13, fontWeight: '800'},
+  lockedWinner: {borderWidth: 1, borderColor: LINE, backgroundColor: PANEL},
+  lockedHeading: {flexDirection: 'row', alignItems: 'center', gap: 9, padding: 12, borderBottomWidth: 1, borderColor: LINE, backgroundColor: CARD},
+  lockedTitle: {flex: 1, color: TEXT, fontSize: 14, fontWeight: '600'},
+  lockedBody: {gap: 10, padding: 12},
   lockedText: {color: MUTED, fontSize: 13, lineHeight: 19, fontWeight: '600'},
   plusText: {color: themeColor('#38BDF8', 'text'), fontWeight: '900'},
   proText: {color: ACCENT, fontWeight: '900'},
-  unlockButton: {minHeight: 42, borderRadius: 12, borderWidth: 1, borderColor: ACCENT, backgroundColor: themeColor('rgba(22,163,74,.14)', 'surface'), alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12},
+  unlockButton: {minHeight: 42, borderWidth: 1, borderColor: ACCENT, backgroundColor: SELECTED, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12},
   unlockText: {color: ACCENT, fontSize: 12, fontWeight: '900', textTransform: 'uppercase'},
-  planAction: {flexDirection: 'row'},
   winnersFrame: {gap: 12},
-  rule: {fontSize: 10, fontWeight: '700', borderWidth: 1, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6},
+  playerToggle: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: LINE, backgroundColor: CARD },
+  playerToggleOn: { borderColor: ACCENT, backgroundColor: SELECTED },
+  playerTogglePressed: { opacity: 0.78 },
+  playerToggleLabel: { flex: 1, color: TEXT, fontSize: 13, fontWeight: '600' },
+  playerToggleStatus: { color: MUTED, fontSize: 12, fontWeight: '600' },
+  playerToggleStatusOn: { color: ACCENT },
+  rule: {fontSize: 10, fontWeight: '700', borderWidth: 1, borderRadius: 4, paddingHorizontal: 10, paddingVertical: 6},
 });
-  return {ACCENT, MUTED, standingRuleMeta, shared, styles, themeColor};
+  return {ACCENT, MUTED, standingRuleMeta, shared, styles};
 });

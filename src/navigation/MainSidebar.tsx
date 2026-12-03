@@ -1,71 +1,74 @@
 import ScoutWiseBrandMark from '@/components/ScoutWiseBrandMark';
 import { useTutorial } from '@/components/Tutorial';
-import { createThemedStyles,useThemedStyles,useThemeColors,type ThemeColors } from '@/theme';
+import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { BarChart3,BookMarked,BookOpenCheck,CalendarSearch,ChevronRight,CircleHelp,ClipboardList,CreditCard,Database,Gem,GitCompareArrows,Goal,LayoutDashboard,Menu,Search,Shield,ShieldCheck,Table2,Target,Trophy,UserRound,UsersRound,X } from 'lucide-react-native';
+import { BookOpenCheck,ChevronDown,CircleHelp,Compass,ClipboardList,CreditCard,Gem,GitCompareArrows,LayoutDashboard,Menu,UsersRound,X } from 'lucide-react-native';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-AccessibilityInfo,ActivityIndicator,Animated,Easing,findNodeHandle,Image,
+AccessibilityInfo,ActivityIndicator,Animated,Easing,findNodeHandle,
 Keyboard,Modal,PanResponder,Pressable,ScrollView,StyleSheet,Text,
 useWindowDimensions,View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 
-const logo = require('../../assets/scoutwise_logo.png');
-
-function SidebarBrandMark() {
-  const themed = useThemedStyles(getModuleTheme);
-  const {styles} = themed;
-  const {mode} = useThemeColors();
-  if (mode === 'light') return <ScoutWiseBrandMark style={styles.brandMark} />;
-
-  return (
-    <View style={styles.brandMark} accessible={false}>
-      <View style={styles.brandPole} />
-      <View style={styles.brandHandle} />
-      <View style={styles.brandLensMask}>
-        <Image source={logo} style={styles.brandLensImage} resizeMode="stretch" />
-      </View>
-    </View>
-  );
-}
-
-const items = [
-  { route: 'Profile', label: 'tabProfile', fallback: 'Panel', Icon: LayoutDashboard, group: 'navigationWorkspace', groupFallback: 'YOUR WORKSPACE' },
-  { route: 'MatchPool', label: 'matchPoolWorkspace', fallback: 'Match Center', Icon: CalendarSearch, group: '', groupFallback: '' },
-  { route: 'Chat', label: 'tabScoutWisePro', fallback: 'ScoutWise Pro', Icon: Gem, group: '', groupFallback: '' },
-  { route: 'Weekly', label: 'tabWeeklySearches', fallback: 'Weekly Searches', Icon: Search, group: 'interactionCenter', groupFallback: 'Interaction Center' },
-  { route: 'ScorePrediction', label: 'scorePredictionTitle', fallback: 'Score Prediction League', Icon: Goal, group: '', groupFallback: '' },
-  { route: 'DailyScout', label: 'dailyScoutChallengeTitle', fallback: 'Player Discovery League', Icon: Target, group: '', groupFallback: '' },
-  { route: 'Strategy', label: 'tabPlayerPool', fallback: 'Player Pool', Icon: UserRound, group: 'dataCenter', groupFallback: 'Data Center' },
-  { route: 'TeamPool', label: 'teamPoolWorkspace', fallback: 'Team Pool', Icon: Shield, group: '', groupFallback: '' },
-  { route: 'LeaguePool', label: 'leaguePoolWorkspace', fallback: 'League Pool', Icon: Trophy, group: '', groupFallback: '' },
-  { route: 'SeasonData', label: 'seasonDataWorkspace', fallback: 'Season Data', Icon: Database, group: '', groupFallback: '' },
-  { route: 'Matchup', label: 'matchupWorkspace', fallback: 'Matchup Center', Icon: GitCompareArrows, group: 'analysisCenter', groupFallback: 'Analysis Center' },
-  { route: 'SimilarPlayers', label: 'similarPlayersWorkspace', fallback: 'Similar Player Center', Icon: UsersRound, group: '', groupFallback: '' },
-  { route: 'TeamAnalysis', label: 'teamAnalysisWorkspace', fallback: 'Team Analysis Center', Icon: BarChart3, group: '', groupFallback: '' },
-  { route: 'LeaguePerformance', label: 'leaguePerformanceWorkspace', fallback: 'League Analysis Center', Icon: Table2, group: '', groupFallback: '' },
-  { route: 'Portfolio', label: 'portfolioWorkspace', fallback: 'Player Portfolio', Icon: ClipboardList, group: 'portfolioCenter', groupFallback: 'Portfolio Center' },
-  { route: 'TeamPortfolio', label: 'teamPortfolioWorkspace', fallback: 'Team Portfolio', Icon: ShieldCheck, group: '', groupFallback: '' },
-  { route: 'MatchPortfolio', label: 'matchPortfolioWorkspace', fallback: 'Match Portfolio', Icon: BookMarked, group: '', groupFallback: '' },
-  { route: 'ManagePlan', label: 'managePlan', fallback: 'Manage Plan', Icon: CreditCard, group: 'settingsGroup', groupFallback: 'Settings' },
-  { route: 'HelpCenter', label: 'helpCenter', fallback: 'Help Center', Icon: CircleHelp, group: '', groupFallback: '' },
+const startItems = [
+  { route: 'Profile', label: 'tabProfile', fallback: 'Panel', Icon: LayoutDashboard },
+  { route: 'Chat', label: 'tabScoutWisePro', fallback: 'ScoutWise Pro', Icon: Gem },
 ] as const;
+
+const workspaceItems = [
+  { route: 'Portfolio', label: 'portfolioTitle', fallback: 'Portfolio', Icon: ClipboardList },
+  { route: 'Matchup', label: 'compareWorkspace', fallback: 'Compare', Icon: GitCompareArrows },
+] as const;
+
+const engagementItems = [
+  { route: 'Weekly', label: 'tabWeeklySearches', fallback: 'Weekly Searches' },
+  { route: 'ScorePrediction', label: 'scorePredictionTitle', fallback: 'Score Prediction League' },
+  { route: 'DailyScout', label: 'dailyScoutChallengeTitle', fallback: 'Player Discovery League' },
+] as const;
+
+const accountItems = [
+  { route: 'ManagePlan', label: 'managePlan', fallback: 'Manage Plan', Icon: CreditCard },
+  { route: 'HelpCenter', label: 'helpCenter', fallback: 'Help Center', Icon: CircleHelp },
+] as const;
+
+const portfolioTabs = [
+  { route: 'Portfolio', label: 'portfolioPlayers', fallback: 'Players' },
+  { route: 'TeamPortfolio', label: 'portfolioTeams', fallback: 'Teams' },
+  { route: 'MatchPortfolio', label: 'portfolioMatches', fallback: 'Matches' },
+] as const;
+
+const comparisonTabs = [
+  { route: 'Matchup', label: 'matchupWorkspace', fallback: 'Matchups' },
+  { route: 'SimilarPlayers', label: 'similarPlayersWorkspace', fallback: 'Similar Players' },
+] as const;
+
+const exploreTabs = [
+  { route: 'Strategy', label: 'portfolioPlayers', fallback: 'Players', secondary: 'SeasonData', secondaryLabel: 'seasonDataWorkspace' },
+  { route: 'TeamPool', label: 'portfolioTeams', fallback: 'Teams', secondary: 'TeamAnalysis', secondaryLabel: 'teamAnalysisWorkspace' },
+  { route: 'LeaguePool', label: 'exploreLeagues', fallback: 'Leagues', secondary: 'LeaguePerformance', secondaryLabel: 'leaguePerformanceWorkspace' },
+  { route: 'MatchPool', label: 'portfolioMatches', fallback: 'Matches', secondary: null, secondaryLabel: '' },
+] as const;
+
+const items = [...startItems, ...exploreTabs, ...workspaceItems, ...engagementItems, ...accountItems];
+type DrawerItem = (typeof items)[number];
 
 type Props = BottomTabBarProps & { resolveChatAccess: () => Promise<boolean> };
 
 export default function MainSidebar({ state, navigation, resolveChatAccess }: Props) {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, TEXT, FEATURE_COLORS, ACCENT, themeColor} = themed;
+  const {styles, TEXT, JADE, MUTED, themeColor} = themed;
 
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const drawerWidth = Math.min(340, width - 48);
+  const drawerWidth = Math.min(312, width - 44);
   const tutorial = useTutorial();
   const [visible, setVisible] = React.useState(false);
+  const [exploreExpanded, setExploreExpanded] = React.useState(false);
+  const [engagementExpanded, setEngagementExpanded] = React.useState(false);
   const [pending, setPending] = React.useState(false);
   const [reduceMotion, setReduceMotion] = React.useState(false);
   const progress = React.useRef(new Animated.Value(0)).current;
@@ -74,9 +77,16 @@ export default function MainSidebar({ state, navigation, resolveChatAccess }: Pr
   const mounted = React.useRef(true);
   const selecting = React.useRef(false);
   const currentRoute = state.routes[state.index].name;
-  const currentItem = items.find((item) => item.route === currentRoute) ?? items[0];
+  const inPortfolio = portfolioTabs.some(tab => tab.route === currentRoute);
+  const exploreTab = exploreTabs.find(tab => tab.route === currentRoute || tab.secondary === currentRoute);
+  const inCompare = comparisonTabs.some(tab => tab.route === currentRoute);
+  const workspaceTabs = inPortfolio ? portfolioTabs : inCompare ? comparisonTabs : exploreTab ? exploreTabs : null;
+  const workspaceTabId = inPortfolio ? 'portfolio' : inCompare ? 'compare' : 'explore';
   const nestedState = state.routes[state.index].state as { index?: number; routes?: Array<{ name: string }> } | undefined;
   const nestedRoute = nestedState?.routes?.[nestedState.index ?? 0]?.name;
+  const accountRoute = currentRoute === 'Profile' ? accountItems.find(item => item.route === nestedRoute)?.route : undefined;
+  const sectionRoute = accountRoute ?? (inPortfolio ? 'Portfolio' : inCompare ? 'Matchup' : exploreTab ? 'Strategy' : currentRoute);
+  const currentItem = items.find(item => item.route === sectionRoute) ?? startItems[0];
   const tutorialPage = ({
     Profile: nestedRoute && nestedRoute !== 'MyProfile' ? null : 'panel',
     Chat: nestedRoute==='LegacyStrategy'?'proStrategy':nestedRoute==='ProMatchForecast'?'proForecast':nestedRoute==='ProPlans'?null:(tutorial.proGuidePage||'proWelcome'),
@@ -96,6 +106,16 @@ export default function MainSidebar({ state, navigation, resolveChatAccess }: Pr
     SimilarPlayers: 'similarPlayers',
     TeamAnalysis: 'teamAnalysis',
   } as Partial<Record<string, string | null>>)[currentRoute] ?? null;
+  const inProWorkspace = currentRoute === 'Chat';
+  const inEngagement = engagementItems.some(item => item.route === currentRoute);
+  const inAccountTools = accountItems.some(item => item.route === sectionRoute);
+  const useWorkspaceHeader = Boolean(workspaceTabs) || tutorialPage === 'panel' || inProWorkspace || inEngagement || inAccountTools;
+  const proTitle = inProWorkspace
+    ? nestedRoute === 'ProPlans' ? t('proPlanOptions', 'Pro Plans')
+      : tutorialPage === 'proStrategy' ? t('strategyTitle', 'Team Strategy')
+      : tutorialPage && !['proWelcome', 'proChat'].includes(tutorialPage) ? t(`${tutorialPage}GuideTitle`)
+      : t('proWelcomeGuideTitle', 'ScoutWise Pro')
+    : undefined;
   const tutorialFrame = 0;
   const previousRoute = React.useRef(currentRoute);
 
@@ -139,7 +159,7 @@ export default function MainSidebar({ state, navigation, resolveChatAccess }: Pr
     },
   }), [close]);
 
-  const select = async (item: typeof items[number]) => {
+  const select = async (item: DrawerItem) => {
     if (selecting.current) return;
     const route = state.routes.find((entry) => entry.name === item.route);
     if (!route) return;
@@ -151,7 +171,8 @@ export default function MainSidebar({ state, navigation, resolveChatAccess }: Pr
       close();
       return;
     }
-    if (currentRoute === item.route && item.route !== 'Chat') { close(); return; }
+    const selectedRoute = 'secondary' in item || item.route === 'Matchup' ? currentRoute : sectionRoute;
+    if (selectedRoute === item.route && item.route !== 'Chat') { close(); return; }
 
     if (item.route === 'Chat') {
       selecting.current = true;
@@ -166,35 +187,84 @@ export default function MainSidebar({ state, navigation, resolveChatAccess }: Pr
         selecting.current = false;
         if (mounted.current) setPending(false);
       }
+    } else if (item.route === 'Profile') {
+      navigation.navigate('Profile', { screen: 'MyProfile' });
     } else {
       navigation.navigate(item.route);
     }
     close();
   };
 
+  function openMenu() {
+    Keyboard.dismiss();
+    progress.setValue(0);
+    setExploreExpanded(Boolean(exploreTab));
+    setEngagementExpanded(inEngagement);
+    setVisible(true);
+  }
+
+  function renderItem(item: DrawerItem) {
+    const active = item.route === (exploreTab?.route ?? sectionRoute);
+    const Icon = 'Icon' in item ? item.Icon : null;
+    return (
+      <Pressable key={item.route} testID={`navigation-${item.route}`} accessibilityRole="button"
+        accessibilityState={{ selected: active, disabled: pending }} disabled={pending}
+        onPress={() => { void select(item); }}
+        style={({ pressed }) => [styles.navItem, !Icon && styles.childItem, active && styles.activeItem, pressed && styles.pressed]}>
+        {active && <View style={styles.activeMarker} />}
+        {Icon && <Icon size={19} strokeWidth={1.8} color={active ? JADE : MUTED} />}
+        <Text style={[styles.navLabel, active && styles.activeLabel]}>{t(item.label, item.fallback)}</Text>
+        {pending && item.route === 'Chat' && <ActivityIndicator size="small" color={JADE} />}
+      </Pressable>
+    );
+  }
+
+  function renderGroup({ testID, label, Icon, inGroup, expanded, toggle, children, separated = false }: {
+    testID: string; label: string; Icon: typeof Compass; inGroup: boolean; expanded: boolean;
+    toggle: () => void; children: readonly DrawerItem[]; separated?: boolean;
+  }) {
+    const active = inGroup && !expanded;
+    return (
+      <View style={separated && styles.groupSeparator}>
+        <Pressable testID={testID} accessibilityRole="button"
+          accessibilityState={{ expanded, disabled: pending }}
+          disabled={pending} onPress={toggle}
+          style={({ pressed }) => [styles.navItem, active && styles.activeItem, pressed && styles.pressed]}>
+          {active && <View style={styles.activeMarker} />}
+          <Icon size={19} strokeWidth={1.8} color={inGroup ? JADE : MUTED} />
+          <Text style={[styles.navLabel, active && styles.activeLabel]}>{label}</Text>
+          <ChevronDown size={16} color={MUTED} style={expanded && styles.chevronUp} />
+        </Pressable>
+        {expanded && children.map(renderItem)}
+      </View>
+    );
+  }
+
   return (
-    <View style={[styles.headerSafe, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
-      <View style={styles.header}>
+    <View style={[styles.headerSafe, useWorkspaceHeader && styles.portfolioHeaderSafe, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
+      <View style={[styles.header, useWorkspaceHeader && styles.portfolioHeader]}>
         <Pressable
           ref={menuRef}
           testID="navigation-menu"
           accessibilityRole="button"
           accessibilityLabel={t('navigationOpen', 'Open navigation menu')}
           accessibilityState={{ expanded: visible }}
-          onPress={() => { Keyboard.dismiss(); progress.setValue(0); setVisible(true); }}
-          style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+          onPress={openMenu}
+          style={({ pressed }) => [styles.iconButton, useWorkspaceHeader && styles.portfolioHeaderAction, pressed && styles.pressed]}
         >
           <Menu size={23} color={TEXT} />
         </Pressable>
         <View style={styles.headerTitle}>
-          <Text style={styles.wordmark} maxFontSizeMultiplier={1.3}>SCOUT<Text style={styles.green}>WISE</Text></Text>
-          <Text style={styles.currentSection} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-            {t(currentItem.label, currentItem.fallback)}
+          {!useWorkspaceHeader && <Text style={styles.wordmark} maxFontSizeMultiplier={1.3}>SCOUT<Text style={styles.green}>WISE</Text></Text>}
+          <Text style={useWorkspaceHeader ? styles.portfolioHeaderTitle : styles.currentSection}
+            numberOfLines={1} maxFontSizeMultiplier={1.3} adjustsFontSizeToFit={inProWorkspace || inEngagement} minimumFontScale={0.8}>
+            {proTitle ?? (exploreTab ? t('exploreTitle', 'Explore') : t(currentItem.label, currentItem.fallback))}
           </Text>
         </View>
         {tutorialPage && (
           <Pressable
             accessibilityRole="button"
+            testID="open-page-guide"
             accessibilityLabel={t('pageTutorialOpen', 'Open page guide')}
             accessibilityState={{ expanded: tutorial.active && tutorial.activePage === tutorialPage }}
             onPress={() => {
@@ -206,18 +276,66 @@ export default function MainSidebar({ state, navigation, resolveChatAccess }: Pr
             }}
             style={({ pressed }) => [
               styles.tutorialButton,
+              useWorkspaceHeader && styles.portfolioHeaderAction,
               tutorial.active && tutorial.activePage === tutorialPage && styles.tutorialButtonActive,
               pressed && styles.pressed,
             ]}
           >
-            <BookOpenCheck size={20} color={tutorial.active && tutorial.activePage === tutorialPage ? themeColor('#4ADE80', 'text') : themeColor('#A4B2A9', 'text')} />
+            {useWorkspaceHeader
+              ? <Text style={styles.portfolioTabLabel}>{t('portfolioGuide', 'Guide')}</Text>
+              : <BookOpenCheck size={20} color={tutorial.active && tutorial.activePage === tutorialPage ? themeColor('#4ADE80', 'text') : themeColor('#A4B2A9', 'text')} />}
           </Pressable>
         )}
-        <ScoutWiseBrandMark style={styles.headerLogo} accessible={false}/>
+        {!useWorkspaceHeader && <ScoutWiseBrandMark style={styles.headerLogo} accessible={false} />}
       </View>
 
-      <Modal
-        visible={visible}
+      {workspaceTabs && (
+        <View style={styles.portfolioTabs} accessibilityRole="tablist">
+          {workspaceTabs.map(tab => {
+            const active = tab.route === currentRoute || tab.route === exploreTab?.route;
+            return (
+              <Pressable
+                key={tab.route}
+                testID={`${workspaceTabId}-tab-${tab.route}`}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                onPress={() => {
+                  if (tab.route === currentRoute) return;
+                  Keyboard.dismiss();
+                  navigation.navigate(tab.route);
+                }}
+                style={({ pressed }) => [styles.portfolioTab, active && styles.portfolioTabActive, pressed && styles.pressed]}
+              >
+                <Text style={[styles.portfolioTabLabel, active && styles.portfolioTabLabelActive]}>
+                  {t(tab.label, tab.fallback)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+
+      {exploreTab?.secondary && (exploreTab.secondary !== 'SeasonData' || currentRoute === 'SeasonData') && (
+        <View style={styles.relatedBar}>
+          <Pressable
+            testID={`explore-related-${exploreTab.secondary}`}
+            accessibilityRole="button"
+            accessibilityState={{ selected: currentRoute === exploreTab.secondary }}
+            onPress={() => { if (exploreTab.secondary) navigation.navigate(exploreTab.secondary === currentRoute ? exploreTab.route : exploreTab.secondary); }}
+            style={({ pressed }) => [styles.relatedAction, pressed && styles.pressed]}
+          >
+            <Text style={styles.relatedLabel}>
+              {currentRoute === 'SeasonData'
+                ? t('backToPlayers', 'Back to Players')
+                : currentRoute === exploreTab.secondary ? t(exploreTab.label, exploreTab.fallback) : t(exploreTab.secondaryLabel)}
+            </Text>
+          </Pressable>
+        </View>
+      )}
+
+      {/* Tear down the native presentation after the close animation so it cannot intercept taps. */}
+      {visible && <Modal
+        visible
         transparent
         animationType="none"
         statusBarTranslucent
@@ -244,17 +362,15 @@ export default function MainSidebar({ state, navigation, resolveChatAccess }: Pr
             style={[styles.drawer, {
               width: drawerWidth,
               paddingTop: insets.top + 12,
-              paddingBottom: Math.max(insets.bottom, 16),
-              paddingLeft: Math.max(insets.left, 16),
+              paddingBottom: Math.max(insets.bottom, 10),
+              paddingLeft: Math.max(insets.left, 10),
               transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-drawerWidth, 0] }) }],
             }]}
           >
             <View style={styles.drawerHeading}>
               <View style={styles.drawerBrand}>
-              <SidebarBrandMark />
-              <Text style={[styles.wordmark, styles.drawerWordmark]} maxFontSizeMultiplier={1.2}>
-                SCOUT<Text style={styles.green}>WISE</Text>
-              </Text>
+                <ScoutWiseBrandMark style={styles.brandMark} />
+                <Text style={styles.drawerWordmark} maxFontSizeMultiplier={1.2}>ScoutWise</Text>
               </View>
               <Pressable
                 ref={closeRef}
@@ -267,48 +383,31 @@ export default function MainSidebar({ state, navigation, resolveChatAccess }: Pr
                 <X size={22} color={TEXT} />
               </Pressable>
             </View>
-            <ScrollView contentContainerStyle={styles.links} showsVerticalScrollIndicator={false}>
-              {items.map((item) => {
-                const active = item.route === currentRoute;
-                const pro = item.route === 'Chat';
-                const color = pro ? FEATURE_COLORS.pro : active ? themeColor('#4ADE80') : themeColor('#E5EBE7');
-                const featureActive = active && pro ? { borderColor: color, backgroundColor: themeColor('rgba(251,191,36,0.12)', 'surface') } : undefined;
-                return (
-                  <React.Fragment key={item.route}>
-                  {!!item.group && <Text style={[styles.sectionLabel, { marginTop: 12 }]}>{t(item.group, item.groupFallback)}</Text>}
-                  <Pressable
-                    testID={`navigation-${item.route}`}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active, disabled: pending }}
-                    disabled={pending}
-                    onPress={() => { void select(item); }}
-                    style={({ pressed }) => [styles.navItem, active && styles.activeItem, featureActive, pressed && styles.pressed]}
-                  >
-                    {active && <View style={[styles.activeMarker, pro && { backgroundColor: color }]} />}
-                    <View style={[styles.navIcon, pro && styles.proIcon, active && styles.activeIcon, featureActive]}><item.Icon size={21} color={color} /></View>
-                    <Text style={[styles.navLabel, { color }]}>{t(item.label, item.fallback)}</Text>
-                    {pending && item.route === 'Chat'
-                      ? <ActivityIndicator size="small" color={ACCENT} />
-                      : <ChevronRight size={16} color={active ? color : themeColor('#75847B', 'text')} />}
-                  </Pressable>
-                  </React.Fragment>
-                );
+            <ScrollView style={styles.menuScroll} contentContainerStyle={styles.links} showsVerticalScrollIndicator={false}>
+              {startItems.map(renderItem)}
+              {renderGroup({
+                testID: 'navigation-explore', label: t('exploreTitle', 'Explore'), Icon: Compass,
+                inGroup: Boolean(exploreTab), expanded: exploreExpanded,
+                toggle: () => setExploreExpanded(expanded => !expanded), children: exploreTabs,
+              })}
+              {workspaceItems.map(renderItem)}
+              {renderGroup({
+                testID: 'navigation-engagement', label: t('interactionCenter', 'Interaction Center'), Icon: UsersRound,
+                inGroup: inEngagement, expanded: engagementExpanded,
+                toggle: () => setEngagementExpanded(expanded => !expanded), children: engagementItems, separated: true,
               })}
             </ScrollView>
-            <View style={styles.footer}>
-              <View style={styles.footerDot} />
-              <Text style={styles.footerText}>{t('navigationTagline', 'Your Analysis Platform')}</Text>
-            </View>
+            <View style={styles.footer}>{accountItems.map(renderItem)}</View>
           </Animated.View>
         </View>
-      </Modal>
+      </Modal>}
     </View>
   );
 }
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, BG, TEXT, FEATURE_COLORS, themeColor} = colors;
+  const {ACCENT, BG, JADE, LINE, MUTED, RAIL, SELECTED, TEXT, themeColor} = colors;
 
   const styles = StyleSheet.create({
   headerSafe: { backgroundColor: BG, borderBottomWidth: 1, borderBottomColor: themeColor('rgba(22,163,74,0.2)', 'border') },
@@ -320,33 +419,40 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   wordmark: { color: TEXT, fontSize: 19, fontWeight: '900', letterSpacing: 0.4 },
   green: { color: ACCENT },
   currentSection: { color: themeColor('#A4B2A9', 'text'), fontSize: 12, fontWeight: '600' },
+  portfolioHeaderSafe: { backgroundColor: RAIL, borderBottomColor: LINE },
+  portfolioHeader: { minHeight: 62, paddingVertical: 6, gap: 8 },
+  portfolioHeaderTitle: { color: TEXT, fontSize: 24, fontWeight: '700', letterSpacing: -0.5 },
+  portfolioHeaderAction: { width: 'auto', minWidth: 44, height: 44, paddingHorizontal: 8, borderRadius: 0, borderWidth: 0, backgroundColor: 'transparent' },
+  portfolioTabs: { flexDirection: 'row', paddingHorizontal: 16, backgroundColor: RAIL },
+  portfolioTab: { flex: 1, minHeight: 44, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  portfolioTabActive: { borderBottomColor: JADE },
+  portfolioTabLabel: { color: MUTED, fontSize: 14, fontWeight: '600', textAlign: 'center' },
+  portfolioTabLabelActive: { color: TEXT },
+  relatedBar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: LINE },
+  relatedAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
+  relatedLabel: { color: JADE, fontSize: 13, fontWeight: '600' },
   headerLogo: { width: 52, height: 52 },
   overlay: { flex: 1 },
   scrim: { backgroundColor: themeColor('rgba(0,0,0,0.65)', 'surface') },
-  drawer: { flex: 1, backgroundColor: themeColor('#101A14', 'surface'), paddingRight: 16, borderRightWidth: 1, borderColor: themeColor('rgba(22,163,74,0.3)', 'border'), borderTopRightRadius: 28, borderBottomRightRadius: 28, shadowColor: themeColor('#000', 'fixed'), shadowOpacity: 0.35, shadowOffset: { width: 8, height: 0 }, shadowRadius: 24, elevation: 24 },
-  drawerHeading: { flexDirection: 'row', alignItems: 'center', gap: 7, padding: 10, borderRadius: 24, borderWidth: 1, borderColor: themeColor('rgba(22,163,74,0.24)', 'border'), backgroundColor: themeColor('rgba(255,255,255,0.025)', 'surface') },
-  brandMark: { width: 44, height: 48 },
-  brandPole: { position: 'absolute', top: 0, bottom: 0, left: 21, width: 2, borderRadius: 1, backgroundColor: themeColor('#FFFFFF', 'surface') },
-  brandHandle: { position: 'absolute', left: 1, bottom: 4, width: 16, height: 6, borderRadius: 1.5, backgroundColor: themeColor('#FFFFFF', 'surface'), transform: [{ rotate: '-45deg' }] },
-  brandLensMask: { position: 'absolute', left: 5, top: 6, width: 34, height: 34, borderRadius: 17, overflow: 'hidden' },
-  brandLensImage: { position: 'absolute', left: -5, top: -4, width: 44, height: 44 },
-  drawerBrand: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
-  drawerWordmark: { fontSize: 18, flexShrink: 1 },
-  closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: themeColor('rgba(255,255,255,0.04)', 'surface') },
-  links: { paddingTop: 28, gap: 12, paddingBottom: 24 },
-  sectionLabel: { color: themeColor('#94A79B', 'text'), fontSize: 10, fontWeight: '800', letterSpacing: 1.7, marginLeft: 4, marginBottom: 4 },
-  navItem: { minHeight: 68, paddingHorizontal: 12, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 17, borderWidth: 1, borderColor: themeColor('rgba(87,111,98,0.25)', 'border'), backgroundColor: themeColor('rgba(255,255,255,0.024)', 'surface'), overflow: 'hidden' },
-  proIcon: { borderColor: themeColor('rgba(251,191,36,0.28)', 'border'), backgroundColor: themeColor('rgba(251,191,36,0.09)', 'surface') },
-  activeItem: { borderColor: themeColor('rgba(22,163,74,0.62)', 'border'), backgroundColor: themeColor('rgba(22,163,74,0.14)', 'surface') },
-  activeMarker: { position: 'absolute', left: 0, top: 21, width: 3, height: 26, backgroundColor: ACCENT, borderTopRightRadius: 3, borderBottomRightRadius: 3 },
-  navIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 11, borderWidth: 1, borderColor: themeColor('rgba(255,255,255,0.06)', 'border'), backgroundColor: themeColor('rgba(255,255,255,0.025)', 'surface') },
-  activeIcon: { borderColor: themeColor('rgba(22,163,74,0.36)', 'border'), backgroundColor: themeColor('rgba(22,163,74,0.12)', 'surface') },
-  navLabel: { flex: 1, fontSize: 15, fontWeight: '800' },
-  footer: { borderRadius: 18, padding: 16, borderWidth: 1, borderColor: themeColor('rgba(22,163,74,0.24)', 'border'), backgroundColor: themeColor('rgba(22,163,74,0.07)', 'surface'), flexDirection: 'row', gap: 10, alignItems: 'center' },
-  footerDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: ACCENT },
-  footerText: { color: themeColor('#A4B2A9', 'text'), fontSize: 12, fontWeight: '600', flex: 1 },
+  drawer: { flex: 1, backgroundColor: RAIL, paddingRight: 10, borderRightWidth: 1, borderColor: LINE },
+  drawerHeading: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 8, borderBottomWidth: 1, borderColor: LINE },
+  drawerBrand: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  brandMark: { width: 27, height: 27 },
+  drawerWordmark: { color: TEXT, fontSize: 18, fontWeight: '700', flexShrink: 1 },
+  closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  menuScroll: { flex: 1, minHeight: 0 },
+  links: { paddingTop: 8, paddingBottom: 8, gap: 2 },
+  navItem: { minHeight: 46, paddingHorizontal: 10, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  childItem: { minHeight: 44, paddingLeft: 39 },
+  groupSeparator: { marginTop: 6, paddingTop: 6, borderTopWidth: 1, borderColor: LINE },
+  chevronUp: { transform: [{ rotate: '180deg' }] },
+  activeItem: { backgroundColor: SELECTED },
+  activeMarker: { position: 'absolute', left: 0, top: 8, bottom: 8, width: 2, backgroundColor: JADE },
+  navLabel: { flex: 1, minWidth: 0, color: TEXT, fontSize: 14, fontWeight: '600' },
+  activeLabel: { color: JADE },
+  footer: { paddingTop: 6, borderTopWidth: 1, borderColor: LINE },
   pressed: { opacity: 0.65 },
   disabled: { opacity: 0.4 },
 });
-  return {ACCENT, BG, TEXT, FEATURE_COLORS, styles, themeColor};
+  return {TEXT, JADE, MUTED, styles, themeColor};
 });

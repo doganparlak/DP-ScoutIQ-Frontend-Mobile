@@ -38,6 +38,19 @@ export function seasonMetricGroups(aggregate: SeasonAggregate) {
     }),
   })).filter((group) => group.rows.length);
 }
+const CAREER_METRIC_TITLES = {
+  contribution_impact: { tr: 'Katkı', en: 'Contribution' },
+  goalkeeping: { tr: 'Kalecilik', en: 'Goalkeeping' },
+  shooting: { tr: 'Şut', en: 'Shooting' },
+  passing: { tr: 'Pas', en: 'Passing' },
+  defending: { tr: 'Savunma', en: 'Defending' },
+  errors_discipline: { tr: 'Hatalar ve disiplin', en: 'Errors and discipline' },
+} satisfies Record<typeof CATEGORIES[number]['key'], { tr: string; en: string }>;
+
+export function careerMetricTitle(key: keyof typeof CAREER_METRIC_TITLES, tr: boolean) {
+  return CAREER_METRIC_TITLES[key][tr ? 'tr' : 'en'];
+}
+
 export function convertSeasonMetric(
   metric: string,
   value: number,

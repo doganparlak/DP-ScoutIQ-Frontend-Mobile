@@ -1,23 +1,76 @@
-import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
-import { StyleSheet,Text,View } from 'react-native';
-import TeamReportHeader from './TeamReportHeader';
+import { createThemedStyles, useThemedStyles, type ThemeColors } from '@/theme';
+import { StyleSheet, Text, View } from 'react-native';
 
-import type { Team } from '@/services/teamPool';
-type State={key:string;minutes:number;share:number};
+type ScoreState = { key: string; minutes: number; share: number };
 
-export default function TeamReportScoreFlow({team,profile,matches,tr}:{team:Team;profile?:{states:State[]};matches:number;tr:boolean}){
-  const themed = useThemedStyles(getModuleTheme);
-  const {s, states} = themed;
+const states = [
+  { key: 'ahead', tr: 'Öndeyken', en: 'Ahead' },
+  { key: 'level', tr: 'Beraberlikte', en: 'Level' },
+  { key: 'behind', tr: 'Gerideyken', en: 'Behind' },
+] as const;
 
- return <View style={{gap:12}}><TeamReportHeader team={team} matches={matches} tr={tr}/><View style={s.frame}>{profile?.states?.length?<><View style={s.stacked}>{states.map(state=>{const share=profile.states.find(r=>r.key===state.key)?.share||0;return share>0?<View key={state.key} style={{flex:share,backgroundColor:state.color}}/>:null;})}</View>{states.map(state=>{const row=profile.states.find(r=>r.key===state.key);return <View key={state.key} style={[s.tile,{borderColor:`${state.color}70`,backgroundColor:`${state.color}0B`}]}><View style={s.row}><Text style={[s.title,{color:state.color}]}>{tr?state.tr:state.en}</Text><Text style={[s.percent,{color:state.color}]}>{(row?.share||0).toFixed(1)}%</Text></View><View style={s.track}><View style={{width:`${Math.max(0,Math.min(100,row?.share||0))}%`,height:7,borderRadius:4,backgroundColor:state.color}}/></View><Text style={s.minutes}>{(row?.minutes||0).toLocaleString(tr?'tr-TR':'en-GB',{maximumFractionDigits:1})} {tr?'dakika':'minutes'}</Text></View>;})}</>:<Text style={s.caption}>{tr?'Skor akışı verisi bulunamadı.':'No score-flow data available.'}</Text>}</View></View>;
+export default function TeamReportScoreFlow({ profile, tr }: { profile?: { states: ScoreState[] }; tr: boolean }) {
+  const { styles } = useThemedStyles(getModuleTheme);
+  const locale = tr ? 'tr-TR' : 'en-GB';
+  const scoreStates = profile?.states ?? [];
+  const rows = states.map(state => {
+    const values = scoreStates.find(row => row.key === state.key);
+    return { ...state, share: values?.share ?? 0, minutes: values?.minutes ?? 0 };
+  });
+
+  if (!scoreStates.length) {
+    return <View style={styles.panel}><Text style={styles.empty}>
+      {tr ? 'Skor akışı verisi bulunamadı.' : 'No score-flow data available.'}
+    </Text></View>;
+  }
+
+  const totalMinutes = rows.reduce((total, state) => total + state.minutes, 0);
+  const minutesLabel = (minutes: number) =>
+    `${minutes.toLocaleString(locale, { maximumFractionDigits: 1 })} ${tr ? 'dakika' : 'minutes'}`;
+
+  return (
+    <View style={styles.panel} testID="team-report-score-flow">
+      <View style={styles.header}>
+        <Text style={styles.summaryLabel}>{tr ? 'Skora Göre Oynanan Süre' : 'Time by Score State'}</Text>
+        <Text style={styles.total}>{minutesLabel(totalMinutes)}</Text>
+        <Text style={styles.caption}>{tr ? 'Toplam kayıtlı süre' : 'Total recorded time'}</Text>
+      </View>
+      {rows.map(row => {
+        const share = Math.max(0, Math.min(row.share, 100));
+        return (
+          <View key={row.key} style={styles.row} testID={`team-report-score-state-${row.key}`}>
+            <View style={styles.rowHeader}>
+              <View style={styles.detail}>
+                <Text style={styles.label}>{tr ? row.tr : row.en}</Text>
+                <Text style={styles.caption}>{minutesLabel(row.minutes)}</Text>
+              </View>
+              <Text style={styles.share}>{row.share.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</Text>
+            </View>
+            <View style={styles.track} accessible={false}>
+              <View style={[styles.fill, { width: `${share}%` }]} />
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
 }
 
-
-const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, CARD, MUTED, TEXT, themeColor} = colors;
-
-  const states=[{key:'ahead',tr:'Öndeyken',en:'Ahead',color:themeColor('#22C55E', 'text')},{key:'level',tr:'Beraberlikte',en:'Level',color:themeColor('#94A3B8', 'text')},{key:'behind',tr:'Gerideyken',en:'Behind',color:themeColor('#F87171', 'text')}];
-
-  const s=StyleSheet.create({frame:{gap:16,borderWidth:1,borderColor:`${ACCENT}70`,borderRadius:18,padding:14,backgroundColor:CARD},rule:{height:4,borderRadius:3,backgroundColor:ACCENT},name:{fontSize:21,color:ACCENT,fontWeight:'900'},caption:{fontSize:12,color:MUTED},stacked:{flexDirection:'row',height:16,borderRadius:8,overflow:'hidden'},tile:{borderWidth:1,borderRadius:16,padding:14,gap:14},row:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:10},title:{fontSize:17,fontWeight:'800',flexShrink:1},percent:{fontSize:24,fontWeight:'900'},track:{height:7,borderRadius:4,backgroundColor:themeColor('#FFFFFF08', 'surface')},minutes:{fontSize:14,color:TEXT,fontWeight:'700'}});
-  return {ACCENT, CARD, MUTED, TEXT, states, s, themeColor};
-});
+const getModuleTheme = createThemedStyles(({ JADE, LINE, MUTED, PANEL, RAIL, TEXT }: ThemeColors) => ({
+  styles: StyleSheet.create({
+    panel: { flexGrow: 1, borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    header: { flexGrow: 1, justifyContent: 'center', minHeight: 130, padding: 18, gap: 6, backgroundColor: RAIL },
+    summaryLabel: { color: TEXT, fontSize: 15, fontWeight: '600' },
+    total: { color: TEXT, fontSize: 29, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    row: { flexGrow: 1, minHeight: 104, justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 16, gap: 14,
+      borderTopWidth: StyleSheet.hairlineWidth, borderColor: LINE },
+    rowHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    detail: { flex: 1, gap: 4 },
+    label: { color: TEXT, fontSize: 15, fontWeight: '600' },
+    caption: { color: MUTED, fontSize: 13, lineHeight: 18 },
+    share: { color: TEXT, fontSize: 24, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    track: { height: 6, backgroundColor: LINE, overflow: 'hidden' },
+    fill: { height: '100%', backgroundColor: JADE },
+    empty: { color: MUTED, fontSize: 13, lineHeight: 19, padding: 14 },
+  }),
+}));

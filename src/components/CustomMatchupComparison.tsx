@@ -29,12 +29,16 @@ type Metric = ComparisonRow & {
 export default function CustomMatchupComparison({
   entries,
   worldCupMode = false,
+  workspace = false,
 }: {
+  workspace?: boolean;
   entries: SearchResultRow[];
   worldCupMode?: boolean;
 }) {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, MUTED, ACCENT, DANGER, TEXT} = themed;
+  const {MUTED, DANGER, TEXT} = themed;
+  const ACCENT = workspace ? themed.JADE : themed.ACCENT;
+  const styles = workspace ? themed.workspaceStyles : themed.styles;
 
   const { t, i18n } = useTranslation(),
     tr = i18n.language.startsWith("tr");
@@ -257,7 +261,7 @@ export default function CustomMatchupComparison({
                   style={styles.chip}
                 >
                   <Text style={styles.chipText}>{metricLabel(metric)}</Text>
-                  <X size={14} color={DANGER} />
+                  <X size={14} color={workspace ? MUTED : DANGER} />
                 </Pressable>
               ))}
             </View>
@@ -267,6 +271,7 @@ export default function CustomMatchupComparison({
           <MetricSection
             key={group}
             defaultPlot
+            workspace={workspace}
             allowPlotType={!risk}
             controls={controls}
             group={{
@@ -310,7 +315,7 @@ export default function CustomMatchupComparison({
                 hitSlop={12}
                 onPress={() => setPicker(null)}
               >
-                <X size={22} color={DANGER} />
+                <X size={22} color={workspace ? MUTED : DANGER} />
               </Pressable>
             </View>
             <ScrollView contentContainerStyle={{ gap: 6 }}>
@@ -429,5 +434,14 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     borderRadius: 10,
   },
 });
-  return {ACCENT, CARD, DANGER, LINE, MUTED, PANEL, TEXT, styles, themeColor};
+  const workspaceStyles = StyleSheet.create({
+    ...styles,
+    select: { ...styles.select, borderRadius: 0 },
+    add: { ...styles.add, borderRadius: 0, backgroundColor: colors.SELECTED, borderColor: LINE },
+    addText: { ...styles.addText, color: colors.JADE },
+    chip: { ...styles.chip, borderRadius: 0 },
+    modal: { ...styles.modal, borderRadius: 0, borderColor: LINE },
+    option: { ...styles.option, borderRadius: 0 },
+  });
+  return {ACCENT, JADE: colors.JADE, CARD, DANGER, LINE, MUTED, PANEL, TEXT, styles, workspaceStyles, themeColor};
 });

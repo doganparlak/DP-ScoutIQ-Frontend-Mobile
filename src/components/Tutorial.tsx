@@ -1,6 +1,6 @@
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import {
-ArrowDown,ArrowLeft,ArrowRight,ArrowUp,BarChart3,BookMarked,BookOpenCheck,
+ArrowDown,ArrowLeft,ArrowRight,ArrowUp,BarChart3,BookMarked,
 CalendarSearch,ChartNoAxesCombined,ClipboardList,ClipboardPenLine,Compass,Database,
 GitCompareArrows,
 Goal,
@@ -100,7 +100,7 @@ const EmbeddedGuideContext = React.createContext<EmbeddedGuideValue | null>(null
 
 export function TutorialProvider({ children }: { children: React.ReactNode }) {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, themeColor} = themed;
+  const {styles, JADE} = themed;
 
   const [active, setActive] = React.useState(false);
   const [matchGuidePage,setMatchGuidePage]=React.useState('matchDaily');
@@ -132,7 +132,7 @@ export function TutorialProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const guides = React.useMemo<Guide[]>(() => [
-    { page: 'panel', route: 'Profile', title: t('tabProfile', 'Panel'), Icon: LayoutDashboard, summary: t('helpGuidePanelSummary'), details: [t('helpGuidePanel1'), t('helpGuidePanel2')] },
+    { page: 'panel', route: 'Profile', title: t('tabProfile', 'Panel'), Icon: LayoutDashboard, summary: t('helpGuidePanelSummary'), details: [t('helpGuidePanel1'), t('helpGuidePanel2'), t('helpGuidePanel3')] },
     { page: 'proChat', route: 'Chat', nestedRoute: 'ProHome', title: t('tabScoutWisePro', 'ScoutWise Pro'), Icon: MessageSquareText, summary: t('tutorialProChatSummary'), details: [] },
     { page: 'proWelcome', route: 'Chat', nestedRoute: 'ProHome', title: t('proWelcomeGuideTitle'), Icon: MessageSquareText, summary: t('proWelcomeGuideStep1'), details: [] },
     { page: 'proForecast', route: 'Chat', nestedRoute: 'ProMatchForecast', title: t('proForecastGuideTitle'), Icon: ChartNoAxesCombined, summary: t('proForecastGuideStep1'), details: [] },
@@ -160,23 +160,27 @@ export function TutorialProvider({ children }: { children: React.ReactNode }) {
     { page: 'scorePrediction', route: 'ScorePrediction', title: t('scorePredictionRankingTitle'), Icon: Trophy, summary: t('scorePredictionGuide2'), details: [] },
     { page: 'playerPool', route: 'Strategy', title: t('tabPlayerPool', 'Player Pool'), Icon: UserRound, summary: t('tutorialPlayerPoolSearch'), details: [] },
     { page: 'playerPool', route: 'Strategy', title: t('playerCard', 'Player Card'), Icon: UserRound, summary: t('tutorialPlayerPoolCard'), details: [] },
-    { page: 'playerPool', route: 'Strategy', title: t('matchupWorkspace', 'Matchup Center'), Icon: GitCompareArrows, summary: t('tutorialPlayerPoolMatchup'), details: [] },
+    { page: 'playerPool', route: 'Strategy', title: t('matchupWorkspace', 'Matchups'), Icon: GitCompareArrows, summary: t('tutorialPlayerPoolMatchup'), details: [] },
     { page: 'teamPool', route: 'TeamPool', title: t('teamPoolWorkspace', 'Team Pool'), Icon: Shield, summary: t('tutorialTeamPoolSearch'), details: [t('helpGuideTeamPool4')] },
     { page: 'teamPool', route: 'TeamPool', title: t('teamCard', 'Team Card'), Icon: Shield, summary: t('tutorialTeamPoolAnalyze'), details: [] },
     { page: 'leaguePool', route: 'LeaguePool', title: t('leaguePoolWorkspace', 'League Pool'), Icon: Trophy, summary: t('tutorialLeaguePoolSearch'), details: [] },
-    { page: 'leaguePool', route: 'LeaguePool', title: t('matchupWorkspace', 'Matchup Center'), Icon: GitCompareArrows, summary: t('tutorialLeaguePoolMatchup'), details: [] },
+    { page: 'leaguePool', route: 'LeaguePool', title: t('matchupWorkspace', 'Matchups'), Icon: GitCompareArrows, summary: t('tutorialLeaguePoolMatchup'), details: [] },
     { page: 'matchDaily', route: 'MatchPool', title: t('matchDailyGuideTitle'), Icon: CalendarSearch, summary: t('tutorialMatchDailyBrowse'), details: [] },
     { page: 'matchDaily', route: 'MatchPool', title: t('matchDailyGuideTitle'), Icon: CalendarSearch, summary: t('tutorialMatchDailyActions'), details: [] },
     { page: 'matchTeam', route: 'MatchPool', title: t('matchTeamGuideTitle'), Icon: CalendarSearch, summary: t('tutorialMatchPoolSearch'), details: [] },
     { page: 'matchTeam', route: 'MatchPool', title: t('matchCard', 'Match Card'), Icon: CalendarSearch, summary: t('tutorialMatchPoolCard'), details: [] },
-    { page: 'seasonData', route: 'SeasonData', title: t('seasonDataWorkspace', 'Season Data'), Icon: Database, summary: t('tutorialSeasonSearch'), details: [] },
-    { page: 'seasonData', route: 'SeasonData', title: t('careerHistory', 'Career History'), Icon: Database, summary: t('tutorialSeasonHistory'), details: [] },
-    { page: 'seasonData', route: 'SeasonData', title: t('matchupWorkspace', 'Matchup Center'), Icon: GitCompareArrows, summary: t('tutorialSeasonMatchup'), details: [] },
-    { page: 'playerPortfolio', route: 'Portfolio', title: t('portfolioWorkspace', 'Player Portfolio'), Icon: ClipboardList, summary: t('tutorialPlayerPortfolioSummary'), details: [] },
-    { page: 'teamPortfolio', route: 'TeamPortfolio', title: t('teamPortfolioWorkspace'), Icon: ShieldCheck, summary: t('tutorialTeamPortfolioFilters'), details: [t('tutorialTeamPortfolioRows')] },
-    { page: 'matchPortfolio', route: 'MatchPortfolio', title: t('matchPortfolioWorkspace', 'Match Portfolio'), Icon: BookMarked, summary: t('helpGuideMatchPortfolioSummary'), details: [t('helpGuideMatchPortfolio2'), t('helpGuideMatchPortfolio3')] },
-    { page: 'matchup', route: 'Matchup', title: t('matchupWorkspace', 'Matchup Center'), Icon: GitCompareArrows, summary: t('helpGuideMatchupSummary'), details: [t('helpGuideMatchup1')] },
-    { page: 'matchup', route: 'Matchup', title: t('matchupWorkspace', 'Matchup Center'), Icon: GitCompareArrows, summary: t('helpGuideMatchup2'), details: [t('helpGuideMatchup3')] },
+    { page: 'seasonData', route: 'SeasonData', title: t('careerHistory', 'Career History'), Icon: Database, summary: t('tutorialSeasonSearch'), details: [] },
+    { page: 'seasonData', route: 'SeasonData', title: t('seasonRecordGuideHeading', 'Season Records'), Icon: Database, summary: t('tutorialSeasonHistory'), details: [] },
+    { page: 'seasonData', route: 'SeasonData', title: t('seasonStatisticsGuideHeading', 'Season Statistics'), Icon: GitCompareArrows, summary: t('tutorialSeasonMatchup'), details: [] },
+    { page: 'playerPortfolio', route: 'Portfolio', title: t('portfolioFilters'), Icon: Search, summary: t('tutorialPlayerPortfolioFilters'), details: [] },
+    { page: 'playerPortfolio', route: 'Portfolio', title: t('portfolioSavedPlayers'), Icon: ClipboardList, summary: t('tutorialPlayerPortfolioSummary'), details: [] },
+    { page: 'playerPortfolio', route: 'Portfolio', title: t('portfolioBuildLineup'), Icon: UsersRound, summary: t('tutorialPlayerPortfolioLineup'), details: [] },
+    { page: 'teamPortfolio', route: 'TeamPortfolio', title: t('portfolioFilters'), Icon: Search, summary: t('tutorialTeamPortfolioFilters'), details: [] },
+    { page: 'teamPortfolio', route: 'TeamPortfolio', title: t('teamCard', 'Team Card'), Icon: ShieldCheck, summary: t('tutorialTeamPortfolioRows'), details: [] },
+    { page: 'matchPortfolio', route: 'MatchPortfolio', title: t('portfolioFilters'), Icon: Search, summary: t('helpGuideMatchPortfolio1'), details: [] },
+    { page: 'matchPortfolio', route: 'MatchPortfolio', title: t('matchCard', 'Match Card'), Icon: BookMarked, summary: t('helpGuideMatchPortfolio2'), details: [] },
+    { page: 'matchup', route: 'Matchup', title: t('matchupWorkspace', 'Matchups'), Icon: GitCompareArrows, summary: t('helpGuideMatchupSummary'), details: [t('helpGuideMatchup1')] },
+    { page: 'matchup', route: 'Matchup', title: t('matchupWorkspace', 'Matchups'), Icon: GitCompareArrows, summary: t('helpGuideMatchup2'), details: [t('helpGuideMatchup3')] },
     { page: 'similarPlayers', route: 'SimilarPlayers', title: t('similarPlayersFiltersTitle'), Icon: Search, summary: t('tutorialSimilarPlayersFilters'), details: [] },
     { page: 'similarPlayers', route: 'SimilarPlayers', title: t('similarPlayersResultsTitle'), Icon: UsersRound, summary: t('tutorialSimilarPlayersResults'), details: [] },
     { page: 'teamAnalysis', route: 'TeamAnalysis', title: t('teamAnalysisWorkspace', 'Team Analysis Center'), Icon: BarChart3, summary: t('helpGuideTeamAnalysisSummary'), details: [t('helpGuideTeamAnalysis1'), t('helpGuideTeamAnalysis2')] },
@@ -256,22 +260,12 @@ export function TutorialProvider({ children }: { children: React.ReactNode }) {
       onRequestClose={() => void completeWelcome()}
     >
       <View style={styles.modalBackdrop}>
-        <View style={styles.introCard}>
-          <View style={styles.introGlow} />
-          <View style={styles.introGuideIconLarge}>
-            <BookOpenCheck size={25} color={themeColor("#4ADE80", 'text')} />
-          </View>
-          <Text style={styles.introEyebrow}>{t('tutorialWelcomeEyebrow')}</Text>
-          <Text style={styles.introTitle}>
+        <View testID="onboarding-welcome-dialog" style={styles.modalCard} accessibilityViewIsModal>
+          <Text accessibilityRole="header" style={styles.introTitle}>
             {t('tutorialWelcomeBeforeBrand')}<Text style={styles.introWise}>Wise</Text>{t('tutorialWelcomeAfterBrand')}
           </Text>
           <Text style={styles.introBody}>{t('tutorialWelcomeBody')}</Text>
-          <View style={styles.introGuideHint}>
-            <View style={styles.introHeaderGuideIcon}>
-              <BookOpenCheck size={20} color={themeColor("#4ADE80", 'text')} />
-            </View>
-            <Text style={styles.introGuideHintText}>{t('tutorialWelcomeGuideHint')}</Text>
-          </View>
+          <Text style={styles.introGuideHintText}>{t('tutorialWelcomeGuideHint')}</Text>
           <Pressable
             accessibilityRole="button"
             disabled={welcomeSaving}
@@ -279,7 +273,7 @@ export function TutorialProvider({ children }: { children: React.ReactNode }) {
             style={({ pressed }) => [styles.introWelcomeButton, (pressed || welcomeSaving) && styles.pressed]}
           >
             {welcomeSaving
-              ? <ActivityIndicator size="small" color={themeColor("#07110B", 'onAccent')} />
+              ? <ActivityIndicator size="small" color={JADE} />
               : <Text style={styles.introPrimaryText}>{t('tutorialWelcomeAction')}</Text>}
           </Pressable>
         </View>
@@ -324,16 +318,20 @@ export function useMatchPageGuide(page:string){
 
 export function TutorialPageGuide({ page, frame = 0, onShow, summaryLines = 3, enabled=true }: { page: string; frame?: number; onShow?: (y: number) => void; summaryLines?: number; enabled?: boolean }) {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, ACCENT, TEXT, themeColor} = themed;
+  const {styles, ACCENT, JADE, MUTED, TEXT, themeColor} = themed;
 
   const guide = React.useContext(EmbeddedGuideContext);
   const guideScroll=React.useContext(GuideScrollContext),guideRef=React.useRef<View>(null);
   const { t } = useTranslation();
   if (!enabled || !guide?.active || guide.current.page !== page || guide.frameIndex !== frame) return null;
   const Icon = guide.current.Icon;
+  const showProgress = page !== 'panel' || guide.frameTotal > 1;
+  const portfolio = page === 'playerPortfolio' || page === 'teamPortfolio' || page === 'matchPortfolio';
+  const workspaceGuide = portfolio || page.startsWith('pro') || ['panel', 'weekly', 'scorePrediction', 'daily', 'matchup', 'similarPlayers', 'playerPool', 'teamPool', 'leaguePool', 'matchDaily', 'matchTeam', 'seasonData', 'teamAnalysis', 'leaguePerformance'].includes(page);
   return <View
+    testID={workspaceGuide ? `workspace-guide-${page}-${frame}` : undefined}
     ref={guideRef}
-    style={styles.embeddedGuideCard}
+    style={[styles.embeddedGuideCard, workspaceGuide && styles.portfolioGuide]}
     onLayout={event => {
       if(onShow){onShow(event.nativeEvent.layout.y);return;}
       if(!guideScroll)return;
@@ -343,19 +341,19 @@ export function TutorialPageGuide({ page, frame = 0, onShow, summaryLines = 3, e
       });
     }}
   >
-    <View style={styles.guideTrack}><View style={[styles.guideTrackFill, { width: `${((guide.frameIndex + 1) / guide.frameTotal) * 100}%` }]} /></View>
+    {showProgress && <View style={styles.guideTrack}><View style={[styles.guideTrackFill, workspaceGuide && { backgroundColor: JADE }, { width: `${((guide.frameIndex + 1) / guide.frameTotal) * 100}%` }]} /></View>}
     <View style={styles.guideIdentity}>
-      <View style={styles.guideIcon}><Icon size={20} color={ACCENT} /></View>
+      {!workspaceGuide && <View style={styles.guideIcon}><Icon size={20} color={ACCENT} /></View>}
       <View style={styles.guideTitleWrap}>
         <Text numberOfLines={1} style={styles.guideTitle}>{guide.current.title}</Text>
-        <Text style={styles.guideFrameCount}>{guide.frameIndex + 1}/{guide.frameTotal}</Text>
+        {showProgress && <Text style={[styles.guideFrameCount, workspaceGuide && { color: JADE }]}>{guide.frameIndex + 1}/{guide.frameTotal}</Text>}
       </View>
-      <Pressable accessibilityLabel={t('tutorialClose', 'Close guide')} onPress={guide.finish} hitSlop={6} style={({ pressed }) => [styles.guideCloseButton, pressed && styles.pressed]}><X size={16} color={themeColor("#F87171", 'text')} /></Pressable>
+      <Pressable accessibilityLabel={t('tutorialClose', 'Close guide')} onPress={guide.finish} hitSlop={6} style={({ pressed }) => [styles.guideCloseButton, workspaceGuide && styles.portfolioGuideClose, pressed && styles.pressed]}><X size={16} color={workspaceGuide ? MUTED : themeColor("#F87171", 'text')} /></Pressable>
     </View>
-    <Text numberOfLines={summaryLines} style={styles.guideSummary}>{guide.current.summary.split(/\b(PLUS|PRO)\b/g).map((part,index)=><Text key={index} style={part==='PRO'?{color:ACCENT,fontWeight:'800'}:part==='PLUS'?{color:themeColor('#38BDF8','text'),fontWeight:'800'}:undefined}>{part}</Text>)}</Text>
+    <Text numberOfLines={workspaceGuide ? undefined : summaryLines} style={styles.guideSummary}>{guide.current.summary.split(/\b(PLUS|PRO)\b/g).map((part,index)=><Text key={index} style={part==='PRO'?{color:workspaceGuide ? JADE : ACCENT,fontWeight:'800'}:part==='PLUS'?{color:themeColor('#38BDF8','text'),fontWeight:'800'}:undefined}>{part}</Text>)}</Text>
     <View style={styles.guideActions}>
-      <Pressable disabled={guide.frameIndex === 0} onPress={guide.previous} accessibilityLabel={t('tutorialPrevious', 'Previous')} style={({ pressed }) => [styles.guideBack, guide.frameIndex === 0 && styles.guideDisabled, pressed && styles.pressed]}><ArrowLeft size={16} color={TEXT} /></Pressable>
-      <Pressable onPress={guide.next} style={({ pressed }) => [styles.guidePrimary, pressed && styles.pressed]}><Text style={styles.guidePrimaryText}>{guide.frameIndex === guide.frameTotal - 1 ? t('tutorialDone', 'Done') : t('tutorialNext', 'Next')}</Text><ArrowRight size={16} color={themeColor("#07110B", 'onAccent')} /></Pressable>
+      <Pressable disabled={guide.frameIndex === 0} onPress={guide.previous} accessibilityLabel={t('tutorialPrevious', 'Previous')} style={({ pressed }) => [styles.guideBack, workspaceGuide && styles.portfolioGuideBack, guide.frameIndex === 0 && styles.guideDisabled, pressed && styles.pressed]}><ArrowLeft size={16} color={TEXT} /></Pressable>
+      <Pressable testID={workspaceGuide ? "workspace-guide-next" : undefined} accessibilityRole="button" onPress={guide.next} style={({ pressed }) => [styles.guidePrimary, workspaceGuide && styles.portfolioGuidePrimary, pressed && styles.pressed]}><Text style={[styles.guidePrimaryText, workspaceGuide && styles.portfolioGuidePrimaryText]}>{guide.frameIndex === guide.frameTotal - 1 ? t('tutorialDone', 'Done') : t('tutorialNext', 'Next')}</Text><ArrowRight size={16} color={workspaceGuide ? JADE : themeColor("#07110B", 'onAccent')} /></Pressable>
     </View>
   </View>;
 }
@@ -450,21 +448,21 @@ export function ProfileTutorialModal({ visible, onDone, onSkip }: ProfileTutoria
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onSkip}>
       <View style={styles.modalBackdrop}>
-        <View style={styles.modalCard}>
+        <View testID="onboarding-panel-dialog" style={styles.modalCard} accessibilityViewIsModal>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalEyebrow}>{t('tutorialProfileEyebrow', 'My Profile')}</Text>
-            <Pressable onPress={onSkip} hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}>
+            <Text style={styles.modalEyebrow}>{t('tutorialProfileEyebrow', 'Dashboard')}</Text>
+            <Pressable testID="onboarding-panel-skip" accessibilityRole="button" onPress={onSkip} style={styles.modalSkip}>
               <Text style={styles.modalSkipText}>{t('skipTutorial', 'Skip tutorial')}</Text>
             </Pressable>
           </View>
-          <Text style={styles.modalTitle}>{t('tutorialProfilePortfolioTitle', 'Your player portfolio lives here')}</Text>
+          <Text accessibilityRole="header" style={styles.modalTitle}>{t('tutorialProfilePortfolioTitle', 'Your account and workspace')}</Text>
           <Text style={styles.modalBody}>
             {t(
               'tutorialProfilePortfolioBody',
-              'You can see the players you added to your portfolio here, filter that portfolio, and create scouting reports by pressing the report icon on a player.',
+              'Resume a recent search or open your main workspaces from Quick Access.',
             )}
           </Text>
-          <Pressable onPress={onDone} style={({ pressed }) => [styles.modalButton, pressed && styles.pressed]}>
+          <Pressable accessibilityRole="button" onPress={onDone} style={({ pressed }) => [styles.modalButton, pressed && styles.pressed]}>
             <Text style={styles.modalButtonText}>{t('next', 'Next')}</Text>
           </Pressable>
         </View>
@@ -475,7 +473,7 @@ export function ProfileTutorialModal({ visible, onDone, onSkip }: ProfileTutoria
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, LINE, MUTED, PANEL, TEXT, themeColor} = colors;
+  const {ACCENT, JADE, LINE, MUTED, PANEL, SELECTED, TEXT, themeColor} = colors;
 
   const styles = StyleSheet.create({
   hintWrap: {
@@ -485,10 +483,9 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   },
   hintCard: {
     width: '100%',
-    borderRadius: 18,
     borderWidth: 1,
-    borderColor: themeColor('rgba(22, 163, 74, 0.38)', 'border'),
-    backgroundColor: themeColor('#142019', 'surface'),
+    borderColor: LINE,
+    backgroundColor: PANEL,
     padding: 14,
   },
   hintTopRow: {
@@ -501,9 +498,8 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   hintBadge: {
     alignSelf: 'flex-start',
     overflow: 'hidden',
-    borderRadius: 999,
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.16)', 'surface'),
-    color: ACCENT,
+    backgroundColor: SELECTED,
+    color: JADE,
     fontSize: 11,
     fontWeight: '900',
     paddingHorizontal: 9,
@@ -516,7 +512,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     fontWeight: '900',
   },
   hintTitle: {
-    color: ACCENT,
+    color: JADE,
     fontSize: 15,
     fontWeight: '900',
   },
@@ -528,7 +524,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     lineHeight: 21,
   },
   hintBodyStrong: {
-    color: ACCENT,
+    color: JADE,
     fontWeight: '900',
   },
   targetRow: {
@@ -538,7 +534,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     marginTop: 10,
   },
   targetText: {
-    color: ACCENT,
+    color: JADE,
     fontSize: 13,
     fontWeight: '900',
   },
@@ -547,12 +543,13 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     marginTop: 12,
     minHeight: 40,
     justifyContent: 'center',
-    borderRadius: 999,
-    backgroundColor: ACCENT,
+    backgroundColor: SELECTED,
+    borderWidth: 1,
+    borderColor: JADE,
     paddingHorizontal: 16,
   },
   hintButtonText: {
-    color: themeColor('#07110B', 'onAccent'),
+    color: JADE,
     fontSize: 13,
     fontWeight: '900',
   },
@@ -563,6 +560,11 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     padding: 22,
     backgroundColor: themeColor('rgba(0,0,0,0.72)', 'surface'),
   },
+  portfolioGuide: { borderRadius: 0, borderColor: LINE, backgroundColor: PANEL },
+  portfolioGuideClose: { borderRadius: 0, borderWidth: 0, backgroundColor: 'transparent', width: 44, height: 44 },
+  portfolioGuideBack: { borderRadius: 0, width: 44, minHeight: 44 },
+  portfolioGuidePrimary: { borderRadius: 0, minHeight: 44, backgroundColor: SELECTED },
+  portfolioGuidePrimaryText: { color: JADE, fontSize: 12, fontWeight: '600' },
   embeddedGuideCard: {
     width: '100%',
     borderRadius: 16,
@@ -595,198 +597,26 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   guidePrimary: { flex: 1, minHeight: 35, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center', borderRadius: 11, paddingHorizontal: 6, backgroundColor: ACCENT },
   guidePrimaryText: { color: themeColor('#07110B', 'onAccent'), fontSize: 10, fontWeight: '900' },
   guideDisabled: { opacity: .35 },
-  modalCard: {
-    width: '100%',
-    maxWidth: 420,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: LINE,
-    backgroundColor: PANEL,
-    padding: 20,
-  },
-  introCard: {
-    width: '100%',
-    maxWidth: 430,
-    overflow: 'hidden',
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: themeColor('rgba(22, 163, 74, 0.42)', 'border'),
-    backgroundColor: themeColor('#101815', 'surface'),
-    padding: 22,
-    shadowColor: themeColor('#000', 'fixed'),
-    shadowOpacity: 0.35,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 14 },
-    elevation: 24,
-  },
-  introGlow: {
-    position: 'absolute',
-    top: -54,
-    right: -42,
-    width: 142,
-    height: 142,
-    borderRadius: 999,
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.18)', 'surface'),
-  },
-  introEyebrow: {
-    marginTop: 12,
-    alignSelf: 'flex-start',
-    overflow: 'hidden',
-    borderRadius: 999,
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.16)', 'surface'),
-    color: ACCENT,
-    fontSize: 12,
-    fontWeight: '900',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    textTransform: 'uppercase',
-  },
-  introTitle: {
-    marginTop: 14,
-    color: TEXT,
-    fontSize: 25,
-    lineHeight: 31,
-    fontWeight: '900',
-  },
-  introWise: { color: ACCENT },
-  introGuideIconLarge: {
-    width: 54,
-    height: 54,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: themeColor('rgba(22,163,74,.52)', 'border'),
-    backgroundColor: themeColor('rgba(22,163,74,.14)', 'surface'),
-  },
-  introBody: {
-    marginTop: 10,
-    color: MUTED,
-    fontSize: 15,
-    lineHeight: 22,
-    fontWeight: '600',
-  },
-  introGuideHint: {
-    marginTop: 17,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: themeColor('rgba(126,148,135,.22)', 'border'),
-    backgroundColor: themeColor('rgba(255,255,255,.025)', 'surface'),
-    padding: 12,
-  },
-  introHeaderGuideIcon: {
-    width: 38,
-    height: 38,
-    flexShrink: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: themeColor('rgba(22,163,74,.62)', 'border'),
-    backgroundColor: themeColor('rgba(22,163,74,.14)', 'surface'),
-  },
-  introGuideHintText: {
-    flex: 1,
-    color: themeColor('#DCE5DF', 'text'),
-    fontSize: 13,
-    lineHeight: 19,
-    fontWeight: '700',
-  },
-  introWelcomeButton: {
-    minHeight: 48,
-    marginTop: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 999,
-    backgroundColor: ACCENT,
-    paddingHorizontal: 16,
-  },
-  introActions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 20,
-  },
-  introSecondaryButton: {
-    flex: 1,
-    minHeight: 46,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: LINE,
-    paddingHorizontal: 12,
-  },
-  introPrimaryButton: {
-    flex: 1,
-    minHeight: 46,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 999,
-    backgroundColor: ACCENT,
-    paddingHorizontal: 12,
-  },
-  introSecondaryText: {
-    color: TEXT,
-    fontSize: 13,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-  introPrimaryText: {
-    color: themeColor('#07110B', 'onAccent'),
-    fontSize: 13,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  modalEyebrow: {
-    color: ACCENT,
-    fontSize: 12,
-    fontWeight: '900',
-    textTransform: 'uppercase',
-  },
-  modalSkipText: {
-    color: MUTED,
-    fontSize: 13,
-    fontWeight: '900',
-  },
-  modalTitle: {
-    marginTop: 10,
-    color: TEXT,
-    fontSize: 23,
-    fontWeight: '900',
-  },
-  modalBody: {
-    marginTop: 10,
-    color: MUTED,
-    fontSize: 15,
-    fontWeight: '600',
-    lineHeight: 22,
-  },
-  modalButton: {
-    alignSelf: 'flex-end',
-    marginTop: 20,
-    minHeight: 44,
-    justifyContent: 'center',
-    borderRadius: 14,
-    backgroundColor: ACCENT,
-    paddingHorizontal: 18,
-  },
-  modalButtonText: {
-    color: themeColor('#07110B', 'onAccent'),
-    fontSize: 14,
-    fontWeight: '900',
-  },
+  modalCard: { width: '100%', maxWidth: 420, borderWidth: 1, borderColor: LINE, backgroundColor: PANEL, padding: 16, gap: 8 },
+  introTitle: { color: TEXT, fontSize: 21, lineHeight: 28, fontWeight: '600' },
+  introWise: { color: JADE },
+  introBody: { color: MUTED, fontSize: 14, lineHeight: 21 },
+  introGuideHintText: { color: TEXT, fontSize: 13, lineHeight: 19, backgroundColor: SELECTED, padding: 10 },
+  introWelcomeButton: { minHeight: 44, marginTop: 4, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: JADE, backgroundColor: SELECTED, paddingHorizontal: 12 },
+  introPrimaryText: { color: JADE, fontSize: 13, fontWeight: '600', textAlign: 'center' },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  modalEyebrow: { color: MUTED, fontSize: 13, fontWeight: '600', flexShrink: 1 },
+  modalSkip: { minHeight: 44, paddingHorizontal: 6, justifyContent: 'center', flexShrink: 1 },
+  modalSkipText: { color: JADE, fontSize: 13, fontWeight: '600' },
+  modalTitle: { color: TEXT, fontSize: 19, lineHeight: 25, fontWeight: '600' },
+  modalBody: { color: MUTED, fontSize: 14, lineHeight: 21 },
+  modalButton: { alignSelf: 'flex-end', marginTop: 4, minHeight: 44, justifyContent: 'center',
+    borderWidth: 1, borderColor: JADE, backgroundColor: SELECTED, paddingHorizontal: 14 },
+  modalButtonText: { color: JADE, fontSize: 14, fontWeight: '600' },
   pressed: {
     opacity: 0.9,
   },
 });
-  return {ACCENT, LINE, MUTED, PANEL, TEXT, styles, themeColor};
+  return {ACCENT, JADE, LINE, MUTED, PANEL, TEXT, styles, themeColor};
 });

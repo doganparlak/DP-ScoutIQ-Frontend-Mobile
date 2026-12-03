@@ -1,107 +1,181 @@
-import { formatNarrativeNumbers } from '@/utils/narrativeNumbers';
-import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
-import { Activity,BrickWall,DraftingCompass,LogIn,ShieldAlert,Star,UserRound } from 'lucide-react-native';
+import { getProPlayerPercentiles } from '@/services/api';
+import { createThemedStyles, useThemedStyles } from '@/theme';
+import {
+  CONTRIBUTION_IMPACT_METRICS, DEFENDING_METRICS, ERRORS_DISCIPLINE_METRICS, GK_METRICS,
+  PASSING_METRICS, SHOOTING_METRICS, toSpiderPoints, type EnterpriseMetricUnit,
+} from '@/utils/proSpiderRanges';
+import { reportPercentileCompetition, reportPercentileRows, type DomesticPercentiles } from '@/utils/reportPercentiles';
+import { careerMetricTitle } from '@/utils/seasonData';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable,Text,View } from 'react-native';
-import { TutorialPageGuide } from './Tutorial';
-
-import { CONTRIBUTION_IMPACT_METRICS,DEFENDING_METRICS,ERRORS_DISCIPLINE_METRICS,GK_METRICS,PASSING_METRICS,SHOOTING_METRICS,toSpiderPoints,type EnterpriseMetricUnit } from '@/utils/proSpiderRanges';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChatPitchMap } from './ChatVisualsBlock';
 import LeaguePlayerCardModal from './LeaguePlayerCardModal';
-import GoalkeeperGlovesIcon from './ProGoalkeeperGlovesIcon';
 import ProMetricChart from './ProMetricChart';
-import ReportPercentileTiles, {ReportPercentileScopeSwitch} from './ReportPercentileTiles';
-import {getProPlayerPercentiles} from '@/services/api';
-import {reportPercentileCompetition, type DomesticPercentiles} from '@/utils/reportPercentiles';
+import ReportPercentileTiles, { ReportPercentileScopeSwitch } from './ReportPercentileTiles';
+import { TutorialPageGuide } from './Tutorial';
 import type { ProInspection } from './ProWorkspaceControls';
-import { getThemed_proStyles as __getThemed_proStyles } from './ProWorkspaceControls';
 
-export default function ProPlayerInspection({guideActive=true, value, onCheckFit, onFindSimilar}: {guideActive?:boolean;value: ProInspection; onCheckFit: () => void; onFindSimilar: () => void}) {
-  const themed = useThemedStyles(getModuleTheme);
-  const {proStyles, ACCENT, FRAME_TITLE, LINE, MUTED, themeColor} = themed;
+const categories = [
+  { key: 'contribution_impact', metrics: CONTRIBUTION_IMPACT_METRICS },
+  { key: 'goalkeeping', metrics: GK_METRICS },
+  { key: 'shooting', metrics: SHOOTING_METRICS },
+  { key: 'passing', metrics: PASSING_METRICS },
+  { key: 'defending', metrics: DEFENDING_METRICS },
+  { key: 'errors_discipline', metrics: ERRORS_DISCIPLINE_METRICS },
+] as const;
 
-  const {t, i18n} = useTranslation(), tr = i18n.language.startsWith('tr');
-  const [unitsByCategory, setUnitsByCategory] = React.useState<Record<string,EnterpriseMetricUnit>>({});
+export default function ProPlayerInspection({ guideActive = true, value, onCheckFit, onFindSimilar }: {
+  guideActive?: boolean; value: ProInspection; onCheckFit: () => void; onFindSimilar: () => void;
+}) {
+  const { styles, JADE } = useThemedStyles(getStyles);
+  const { t, i18n } = useTranslation();
+  const tr = i18n.language.startsWith('tr');
+  const player = value.entry.player;
   const playerId = value.entry.id;
+  const [unitsByCategory, setUnitsByCategory] = React.useState<Record<string, EnterpriseMetricUnit>>({});
   const [scope, setScope] = React.useState('annual');
   const [role, setRole] = React.useState('');
   const [attempt, setAttempt] = React.useState(0);
-  const [percentileResult, setPercentileResult] = React.useState<{playerId: string; attempt: number; data?: DomesticPercentiles; error?: boolean}>();
+  const [percentileResult, setPercentileResult] = React.useState<{ playerId: string; attempt: number; data?: DomesticPercentiles; error?: boolean }>();
+
   React.useEffect(() => {
-    setScope('annual'); setRole(''); setUnitsByCategory({});
+    setScope('annual');
+    setRole('');
+    setUnitsByCategory({});
   }, [playerId]);
   React.useEffect(() => {
-    let cancelled = false;
+    let active = true;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);
     getProPlayerPercentiles(playerId, controller.signal)
       .then(data => {
         if (!Array.isArray(data.competitions)) throw new Error('Invalid percentile data');
-        if (!cancelled) setPercentileResult({playerId, attempt, data});
+        if (active) setPercentileResult({ playerId, attempt, data });
       })
-      .catch(() => {if (!cancelled) setPercentileResult({playerId, attempt, error: true});})
+      .catch(() => { if (active) setPercentileResult({ playerId, attempt, error: true }); })
       .finally(() => clearTimeout(timeout));
-    return () => {cancelled = true; clearTimeout(timeout); controller.abort();};
+    return () => { active = false; clearTimeout(timeout); controller.abort(); };
   }, [playerId, attempt]);
+
   const currentPercentiles = percentileResult?.playerId === playerId && percentileResult.attempt === attempt ? percentileResult : undefined;
   const percentileData = currentPercentiles?.data;
+  const leagueOptions = (percentileData?.competitions ?? []).filter(league =>
+    categories.some(({ key, metrics }) => reportPercentileRows(league, '', key, 'per90', metrics, percentileData?.minimumMinutes).rows.length > 0),
+  );
   const competition = reportPercentileCompetition(percentileData, scope);
+  const source = value.sourceStats ?? player.stats;
+  const averageMinutes = toSpiderPoints(source, ['Minutes Played'])[0]?.value;
+  const matchCount = value.matchCount || toSpiderPoints(source, ['Match Count'])[0]?.value;
+  const units = [
+    { key: 'perMatch', label: tr ? 'Maç Başı' : 'Per Match', available: true },
+    { key: 'per90', label: tr ? '90 Dakika' : 'Per 90', available: (averageMinutes ?? 0) > 0 },
+    { key: 'total', label: tr ? 'Toplam' : 'Total', available: (matchCount ?? 0) > 0 },
+  ] as const;
 
-  const titles: Record<string,string> = {goalkeeping:t('chartGK','Goalkeeping'), contribution_impact:t('contribution_impact','Contribution & Impact'), shooting:t('shooting','Shooting'), passing:t('passing','Passing'), defending:t('defending','Defending'), errors_discipline:t('errors_discipline','Errors & Discipline')};
-  const icons: Record<string,React.ComponentType<{size?:number;color?:string}>>={goalkeeping:GoalkeeperGlovesIcon,contribution_impact:Star,shooting:LogIn,passing:DraftingCompass,defending:BrickWall,errors_discipline:ShieldAlert};
-  const categoryMetrics={contribution_impact:CONTRIBUTION_IMPACT_METRICS,goalkeeping:GK_METRICS,shooting:SHOOTING_METRICS,passing:PASSING_METRICS,defending:DEFENDING_METRICS,errors_discipline:ERRORS_DISCIPLINE_METRICS};
-  const categories=Object.entries(categoryMetrics).map(([key,metrics])=>({key,metrics}));
-  const stats=value.sourceStats || value.entry.player.stats;
-  const units=[{key:'perMatch',label:tr?'Maç Başı':'Per Match'},{key:'per90',label:tr?'90 Dakika':'Per 90'},{key:'total',label:tr?'Toplam':'Total'}] as const;
-  const hasPositions=Object.keys(value.entry.player.meta?.positionCounts || {}).length || value.entry.player.meta?.positionNamesSeen?.length;
-  return <>
-    <TutorialPageGuide page='proInspect' frame={0} enabled={guideActive} summaryLines={0}/>
-    <TutorialPageGuide page='proInspect' frame={1} enabled={guideActive} summaryLines={0}/>
-    <View style={proStyles.frame}><View style={proStyles.heading}><UserRound size={21} color={ACCENT}/><Text style={FRAME_TITLE}>{tr?'Oyuncu Kartı':'Player Card'}</Text></View><LeaguePlayerCardModal inline proMode onFindSimilar={onFindSimilar} initialEntry={value.entry} onCheckFit={onCheckFit} onClose={()=>{}}/></View>
-    {!!hasPositions && <View style={proStyles.frame}><ChatPitchMap player={value.entry.player} pro/></View>}
-    {!currentPercentiles && <Text accessibilityRole="text" style={proStyles.hint}>{tr ? 'Lig persentilleri yükleniyor…' : 'Loading league percentiles…'}</Text>}
-    {currentPercentiles?.error && <View style={{gap: 8}}>
-      <Text style={proStyles.hint}>{tr ? 'Lig persentilleri yüklenemedi.' : 'League percentiles could not be loaded.'}</Text>
-      <Pressable accessibilityRole="button" onPress={() => setAttempt(previous => previous + 1)} style={{alignSelf: 'flex-start', paddingVertical: 8}}>
-        <Text style={{color: ACCENT, fontWeight: '800'}}>{tr ? 'Yeniden dene' : 'Retry'}</Text>
-      </Pressable>
-    </View>}
-    {categories.map(category => {
-      const unit = unitsByCategory[category.key] || 'per90';
-      const points = toSpiderPoints(stats, [...category.metrics], {unit, matchCount: value.matchCount});
-      const Icon = icons[category.key] || Activity;
-      if (!points.length) return null;
-      return <View key={category.key} style={proStyles.frame}>
-        <View style={proStyles.heading}><Icon size={21} color={ACCENT}/><Text style={[FRAME_TITLE, {flex: 1}]}>{titles[category.key] || category.key}</Text></View>
-        <View style={{flexDirection: 'row', gap: 6}}>{units.map(({key, label}) => {
-          const disabled = key === 'total' && !competition && !value.matchCount;
-          return <Pressable key={key} accessibilityRole="button" accessibilityState={{selected: unit === key, disabled}}
-            disabled={disabled} onPress={() => setUnitsByCategory(previous => ({...previous, [category.key]: key}))}
-            style={{flex: 1, minWidth: 0, borderWidth: 1, borderColor: unit === key ? ACCENT : LINE, borderRadius: 12, minHeight: 42, padding: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: unit === key ? themeColor('rgba(22,163,74,.08)', 'surface') : 'transparent', opacity: disabled ? .4 : 1}}>
-            <Text style={{color: unit === key ? ACCENT : MUTED, fontSize: 12, fontWeight: '800', textAlign: 'center'}}>{label}</Text>
-          </Pressable>;
-        })}</View>
-        <ReportPercentileScopeSwitch competitions={percentileData?.competitions || []} scope={scope} onChange={setScope}/>
-        {competition ? <ReportPercentileTiles competition={competition} groupKey={category.key} metricLabels={category.metrics}
-          role={role} onRoleChange={setRole} unit={unit} minimumMinutes={percentileData?.minimumMinutes}/>
-          : <>
-            <ProMetricChart points={points} lowerIsBetter={category.key === 'errors_discipline'}/>
-            {!!value.insights[category.key] && <View style={{borderTopWidth: 1, borderColor: themeColor('rgba(22,163,74,.24)', 'border'), paddingTop: 12, gap: 8, width: '100%', minWidth: 0}}>
-              <Text style={{color: ACCENT, fontSize: 12, fontWeight: '800'}}>{tr ? 'ScoutWise Perspektifi' : 'ScoutWise Perspective'}</Text>
-              <Text style={{color: themeColor('#DCE8E0', 'text'), fontSize: 13, lineHeight: 21, width: '100%', flexShrink: 1}}>{formatNarrativeNumbers(value.insights[category.key], tr ? 'tr' : 'en')}</Text>
-            </View>}
-          </>}
-      </View>;
-    })}
-    {!value.categories.length&&<Text style={proStyles.hint}>{tr?'Bu oyuncunun analiz edilebilir performans verisi henüz mevcut değil.':'Performance metrics are not yet available for this player.'}</Text>}
-  </>;
+  const metricSections = categories.flatMap(category => {
+    const availableUnits = competition ? units.filter(unit =>
+      reportPercentileRows(competition, role, category.key, unit.key, category.metrics, percentileData?.minimumMinutes).rows.length > 0,
+    ) : units;
+    const preferred = unitsByCategory[category.key] ?? 'per90';
+    const unit = availableUnits.find(item => item.key === preferred && (competition || item.available))
+      ?? availableUnits.find(item => competition || item.available);
+    if (!unit) return [];
+    const points = competition ? [] : toSpiderPoints(source, category.metrics, {
+      unit: unit.key, matchCount, averageMinutes,
+    }).filter(point => Number.isFinite(point.value) && point.value !== 0);
+    if (!competition && !points.length) return [];
+    return [{ ...category, availableUnits, unit: unit.key, points }];
+  });
+
+  const hasPositions = Object.values(player.meta?.positionCounts ?? {}).some(count => count > 0)
+    || Boolean(player.meta?.positionNamesSeen?.length);
+
+  return (
+    <View style={styles.page} testID="pro-player-inspection">
+      <TutorialPageGuide page="proInspect" frame={0} enabled={guideActive} />
+      <View style={styles.panel}>
+        <View style={styles.header}><Text accessibilityRole="header" style={styles.heading}>{t('playerCard', 'Player Card')}</Text></View>
+        <View style={styles.cardBody}>
+          <LeaguePlayerCardModal inline workspace proMode onFindSimilar={onFindSimilar}
+            initialEntry={value.entry} onCheckFit={onCheckFit} onClose={() => {}} />
+        </View>
+      </View>
+      {hasPositions && (
+        <View style={styles.panel}>
+          <View style={styles.header}><Text accessibilityRole="header" style={styles.heading}>{t('pitchMap', 'Pitch Map')}</Text></View>
+          <View style={styles.body}><ChatPitchMap player={player} workspace /></View>
+        </View>
+      )}
+      <TutorialPageGuide page="proInspect" frame={1} enabled={guideActive} />
+      {(!currentPercentiles || currentPercentiles.error || leagueOptions.length > 0) && (
+        <View style={styles.panel}>
+          <View style={styles.header}><Text accessibilityRole="header" style={styles.heading}>{tr ? 'Veri Kapsamı' : 'Data Scope'}</Text></View>
+          <View style={styles.body}>
+            {!currentPercentiles ? <View style={styles.status}>
+              <ActivityIndicator color={JADE} size="small" />
+              <Text style={styles.note}>{tr ? 'Lig verileri yükleniyor…' : 'Loading league data…'}</Text>
+            </View> : currentPercentiles.error ? <View style={styles.status}>
+              <Text style={styles.note}>{tr ? 'Lig verileri yüklenemedi.' : 'League data could not be loaded.'}</Text>
+              <Pressable accessibilityRole="button" onPress={() => setAttempt(previous => previous + 1)} style={styles.retry}>
+                <Text style={styles.retryText}>{tr ? 'Yeniden dene' : 'Retry'}</Text>
+              </Pressable>
+            </View> : <ReportPercentileScopeSwitch workspace competitions={leagueOptions} scope={scope} onChange={next => { setRole(''); setScope(next); }} />}
+          </View>
+        </View>
+      )}
+      {metricSections.map(category => (
+        <View key={category.key} style={styles.panel} testID={`pro-inspection-category-${category.key}`}>
+          <View style={styles.header}>
+            <Text accessibilityRole="header" style={styles.heading}>{careerMetricTitle(category.key, tr)}</Text>
+          </View>
+          <View style={styles.body}>
+            <View style={styles.units}>
+              {category.availableUnits.map(option => {
+                const active = option.key === category.unit;
+                const disabled = !competition && !option.available;
+                return (
+                  <Pressable key={option.key} testID={`pro-inspection-unit-${category.key}-${option.key}`}
+                    accessibilityRole="button" accessibilityState={{ selected: active, disabled }} disabled={disabled}
+                    onPress={() => setUnitsByCategory(previous => ({ ...previous, [category.key]: option.key }))}
+                    style={[styles.unit, active && styles.selected, disabled && styles.disabled]}>
+                    <Text style={[styles.unitLabel, active && styles.selectedLabel]}>{option.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {competition ? (
+              <ReportPercentileTiles workspace competition={competition} groupKey={category.key} metricLabels={category.metrics}
+                role={role} onRoleChange={setRole} unit={category.unit} minimumMinutes={percentileData?.minimumMinutes} />
+            ) : <ProMetricChart points={category.points} lowerIsBetter={category.key === 'errors_discipline'} />}
+          </View>
+        </View>
+      ))}
+      {!metricSections.length && (
+        <Text style={styles.note}>{tr ? 'Bu kapsamda gösterilebilecek performans verisi yok.' : 'No performance data is available for this scope.'}</Text>
+      )}
+    </View>
+  );
 }
 
-
-const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, FRAME_TITLE, LINE, MUTED, themeColor} = colors;
-  const proStyles = __getThemed_proStyles(colors);
-
-  return {ACCENT, FRAME_TITLE, LINE, MUTED, proStyles, themeColor};
-});
+const getStyles = createThemedStyles(({ CARD, JADE, LINE, MUTED, PANEL, RAIL, SELECTED, TEXT }) => ({
+  JADE,
+  styles: StyleSheet.create({
+    page: { gap: 12 },
+    panel: { backgroundColor: PANEL, borderWidth: 1, borderColor: LINE },
+    header: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8, backgroundColor: RAIL, borderBottomWidth: 1, borderColor: LINE },
+    heading: { color: TEXT, fontSize: 15, fontWeight: '600' },
+    body: { padding: 12, gap: 10 },
+    cardBody: { padding: 12 },
+    status: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+    note: { color: MUTED, fontSize: 13, lineHeight: 18 },
+    retry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+    retryText: { color: JADE, fontSize: 13, fontWeight: '600' },
+    units: { flexDirection: 'row', gap: 4, padding: 3, backgroundColor: CARD, borderWidth: 1, borderColor: LINE },
+    unit: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5, paddingVertical: 5 },
+    unitLabel: { color: MUTED, fontSize: 12, fontWeight: '600', textAlign: 'center' },
+    selected: { backgroundColor: SELECTED },
+    selectedLabel: { color: JADE },
+    disabled: { opacity: 0.48 },
+  }),
+}));

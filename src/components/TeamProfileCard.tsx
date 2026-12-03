@@ -1,3 +1,4 @@
+import { tableCellValue } from '@/utils/tableCellValue';
 import { Team } from "@/services/teamPool";
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import {
@@ -26,6 +27,7 @@ export default function TeamProfileCard({
   saved = false,
   saving = false,
   reportBusy = false,
+  portfolio = false,
 }: {
   team: Team;
   tr: boolean;
@@ -33,7 +35,7 @@ export default function TeamProfileCard({
   onFixtures?: () => void;
   onSave?: () => void;
   onOpenReport?: () => void;
-  saved?: boolean; saving?: boolean; reportBusy?: boolean;
+  saved?: boolean; saving?: boolean; reportBusy?: boolean; portfolio?: boolean;
 }) {
   const themed = useThemedStyles(getModuleTheme);
   const {s, ACCENT} = themed;
@@ -41,14 +43,14 @@ export default function TeamProfileCard({
   return (
     <>
       {(onAnalyze || onSave || onOpenReport || onFixtures) && <View style={s.actions}>
-        {onSave && <Pressable accessibilityRole="button" disabled={saved || saving} accessibilityState={{disabled: saved || saving, busy: saving}} onPress={onSave} style={[s.button, {flex:1.2}, (saved || saving) && {opacity: .65}]}>{saved ? <Check size={18} color={ACCENT} /> : <BookmarkPlus size={18} color={ACCENT} />}<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={s.actionText}>{saved ? (tr ? 'Kaydedildi' : 'Saved') : saving ? (tr ? 'Kaydediliyor…' : 'Saving…') : (tr ? 'Kaydet' : 'Save')}</Text></Pressable>}
-        {onFixtures && <Pressable accessibilityRole="button" onPress={onFixtures} style={s.button}><ListChecks size={18} color={ACCENT}/><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={s.actionText}>{tr ? 'Fikstür' : 'Fixtures'}</Text></Pressable>}
-        {onOpenReport && <Pressable accessibilityRole="button" disabled={reportBusy} onPress={onOpenReport} style={[s.button, reportBusy && {opacity: .5}]}><FileText size={18} color={ACCENT} /><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={s.actionText}>{reportBusy ? (tr ? 'Rapor yükleniyor…' : 'Loading report…') : (tr ? 'Raporu Aç' : 'Open Report')}</Text></Pressable>}
-        {onAnalyze && <Pressable accessibilityRole="button" onPress={onAnalyze} style={s.button}><BarChart3 size={18} color={ACCENT} /><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={s.actionText}>{tr ? 'Analiz' : 'Analyze'}</Text></Pressable>}
+        {onSave && <Pressable accessibilityRole="button" disabled={saved || saving} accessibilityState={{disabled: saved || saving, busy: saving}} onPress={onSave} style={[s.button, portfolio && s.portfolioButton, {flex:1.2}, (saved || saving) && {opacity: .65}]}>{saved ? <Check size={18} color={ACCENT} /> : !portfolio && <BookmarkPlus size={18} color={ACCENT} />}<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[s.actionText, portfolio && s.portfolioActionText]}>{saved ? (tr ? 'Kaydedildi' : 'Saved') : saving ? (tr ? 'Kaydediliyor…' : 'Saving…') : (tr ? 'Kaydet' : 'Save')}</Text></Pressable>}
+        {onFixtures && <Pressable accessibilityRole="button" onPress={onFixtures} style={[s.button, portfolio && s.portfolioButton]}>{!portfolio && <ListChecks size={18} color={ACCENT}/>}<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[s.actionText, portfolio && s.portfolioActionText]}>{tr ? 'Fikstür' : 'Fixtures'}</Text></Pressable>}
+        {onOpenReport && <Pressable accessibilityRole="button" disabled={reportBusy} onPress={onOpenReport} style={[s.button, portfolio && s.portfolioButton, reportBusy && {opacity: .5}]}>{!portfolio && <FileText size={18} color={ACCENT} />}<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[s.actionText, portfolio && s.portfolioActionText]}>{reportBusy ? (tr ? 'Rapor yükleniyor…' : 'Loading report…') : (tr ? 'Raporu Aç' : 'Open Report')}</Text></Pressable>}
+        {onAnalyze && <Pressable accessibilityRole="button" onPress={onAnalyze} style={[s.button, portfolio && s.portfolioButton]}>{!portfolio && <BarChart3 size={18} color={ACCENT} />}<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[s.actionText, portfolio && s.portfolioActionText]}>{tr ? 'Analiz' : 'Analyze'}</Text></Pressable>}
       </View>}
-    <View style={s.card}>
+    <View style={[s.card, portfolio && s.portfolioCard]}>
       <View style={s.identity}>
-        <View style={s.logo}>
+        <View style={[s.logo, portfolio && s.portfolioLogo]}>
           {team.logoUrl ? (
             <Image
               source={{ uri: team.logoUrl }}
@@ -60,8 +62,8 @@ export default function TeamProfileCard({
           )}
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={s.eyebrow}>{tr ? "TAKIM PROFİLİ" : "TEAM PROFILE"}</Text>
-          <Text style={s.name}>{team.name}</Text>
+          {!portfolio && <Text style={s.eyebrow}>{tr ? "TAKIM PROFİLİ" : "TEAM PROFILE"}</Text>}
+          <Text style={[s.name, portfolio && s.portfolioName]}>{team.name}</Text>
           <Text style={s.label}>
             {team.country}
             {team.city ? ` · ${team.city}` : ""}
@@ -77,12 +79,12 @@ export default function TeamProfileCard({
           [UserCog, tr ? "Teknik Direktör" : "Head Coach", team.coachName],
           [MapPin, tr ? "Stadyum" : "Stadium", team.stadiumName],
         ].map(([Icon, label, value]: any) => (
-          <View key={label} style={s.tile}>
+          <View key={label} style={[s.tile, portfolio && s.portfolioTile]}>
             <View style={s.identity}>
-              <Icon size={16} color={ACCENT} />
+              {!portfolio && <Icon size={16} color={ACCENT} />}
               <Text style={[s.label, { flex: 1 }]}>{label}</Text>
             </View>
-            <Text style={s.value}>{value || "—"}</Text>
+            <Text style={s.value}>{tableCellValue(value)}</Text>
           </View>
         ))}
       </View>
@@ -93,9 +95,15 @@ export default function TeamProfileCard({
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, CARD, LINE, MUTED, TEXT, themeColor} = colors;
+  const {ACCENT, CARD, JADE, LINE, MUTED, PANEL, TEXT, themeColor} = colors;
 
   const s = StyleSheet.create({
+  portfolioButton: { borderRadius: 0, borderColor: LINE, backgroundColor: CARD },
+  portfolioActionText: { color: JADE, fontWeight: '600' },
+  portfolioCard: { borderRadius: 0, borderWidth: 0, padding: 0, backgroundColor: PANEL },
+  portfolioLogo: { borderRadius: 0, borderColor: LINE, backgroundColor: CARD },
+  portfolioName: { fontWeight: '700' },
+  portfolioTile: { borderRadius: 0, backgroundColor: CARD },
   card: {
     backgroundColor: CARD,
     borderWidth: 1,

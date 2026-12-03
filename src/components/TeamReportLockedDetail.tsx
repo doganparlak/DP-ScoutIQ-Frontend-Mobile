@@ -1,22 +1,23 @@
 import { ReportRewardContext } from '@/ads/useReportReward';
 import { useContext, useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
-import ActionSpinner from './ActionSpinner';
+import RewardUnlockButton from './RewardUnlockButton';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
-import { CreditCard, LockKeyhole, Play } from 'lucide-react-native';
+import { LockKeyhole } from 'lucide-react-native';
 import { Pressable,StyleSheet,Text,View } from 'react-native';
 
 
 type LockedDetailKind='attack'|'defense'|'strengths'|'weaknesses'|'standout'|'momentum'|'teamRisks'|'thirdTeamAnalysis'|'secondStandout'|'matchForecast'|'thirdSquadPlayer'|'opponentData';
-export default function TeamReportLockedDetail({tr,accent,onOpenPlans,kind,titleOverride,messageOverride}:{tr:boolean;accent?:string;onOpenPlans:()=>void;kind:LockedDetailKind;titleOverride?:string;messageOverride?:string}){
+export default function TeamReportLockedDetail({ tr, onOpenPlans, kind, titleOverride, messageOverride }: {
+  tr: boolean;
+  onOpenPlans: () => void;
+  kind: LockedDetailKind;
+  titleOverride?: string;
+  messageOverride?: string;
+}) {
   const reward = useContext(ReportRewardContext);
- const {t} = useTranslation();
- const canWatch = reward?.available && reward.activeSection === kind;
- const loading = reward?.busy === kind;
- useEffect(() => { if (canWatch) reward?.prepare(kind); }, [canWatch, kind, reward]);
- const themed = useThemedStyles(getModuleTheme);
-  const {ACCENT, s} = themed;
-  accent ??= ACCENT;
+  const canWatch = reward?.available && reward.activeSection === kind;
+  useEffect(() => { if (canWatch) reward?.prepare(kind); }, [canWatch, kind, reward]);
+  const { MUTED, styles } = useThemedStyles(getModuleTheme);
 
  const titles:Record<LockedDetailKind,{tr:string;en:string}>={
   attack:{tr:'Detaylı Takım Planı',en:'Detailed Team Plan'},defense:{tr:'Detaylı Takım Planı',en:'Detailed Team Plan'},strengths:{tr:'Detaylı Değerlendirme',en:'Detailed Assessment'},weaknesses:{tr:'Detaylı Değerlendirme',en:'Detailed Assessment'},
@@ -42,22 +43,43 @@ export default function TeamReportLockedDetail({tr,accent,onOpenPlans,kind,title
   matchForecast:{tr:"Skor farkı dağılımı, gol dağılımı, devre bazlı gol ve karşılıklı gol için PLUS veya PRO'ya geç.",en:'Switch to PLUS or PRO to unlock goal margin distribution, goal distribution, goals by half and both teams to score.'},
  };
  const message=messageOverride ?? messages[kind][tr?'tr':'en'];
- return <View style={[s.card,{borderColor:`${accent}55`,backgroundColor:`${accent}0A`}]}>
-  <View style={s.heading}><View style={[s.icon,{borderColor:`${accent}66`,backgroundColor:`${accent}18`}]}><LockKeyhole size={16} color={accent} strokeWidth={2.3}/></View><Text style={[s.title,{color:accent}]}>{title}</Text></View>
-  <Text style={s.message}>{message.split(/\b(PLUS|PRO)\b/gi).map((part,index)=>part.toUpperCase()==='PLUS'?<Text key={index} style={s.plus}>PLUS</Text>:part.toUpperCase()==='PRO'?<Text key={index} style={s.pro}>PRO</Text>:part)}</Text>
-  {canWatch && <Pressable accessibilityRole="button" accessibilityState={{busy: loading, disabled: !!reward.busy}}
-   disabled={!!reward.busy} onPress={() => void reward.watch(kind)} style={({pressed}) => [s.button,s.rewardButton,pressed&&{opacity:.82}]}>
-   {loading ? <ActionSpinner size={15} color="#FFF"/> : <Play size={16} color="#FFF" strokeWidth={2.4}/>}
-   <Text style={[s.buttonText,s.actionText]}>{loading ? t('scoutingRewardLoading') : t('scoutingRewardWatch')}</Text>
-  </Pressable>}
-  <Pressable accessibilityRole="button" onPress={onOpenPlans} style={({pressed})=>[s.button,{borderColor:accent,backgroundColor:`${accent}18`},canWatch&&s.planButton,pressed&&{opacity:.8}]}>{canWatch&&<CreditCard size={16} color="#FFF" strokeWidth={2.2}/>}<Text style={[s.buttonText,{color:accent},canWatch&&s.actionText]}>{tr?'Plan Yönetimi':'Manage Plan'}</Text></Pressable>
- </View>;
+  return (
+    <View style={styles.card} testID={`report-locked-${kind}`}>
+      <View style={styles.heading}>
+        <View style={styles.icon}><LockKeyhole size={16} color={MUTED} strokeWidth={2.3} /></View>
+        <Text style={styles.title}>{title}</Text>
+      </View>
+      <Text style={styles.message}>{message.split(/\b(PLUS|PRO)\b/gi).map((part, index) => {
+        const plan = part.toUpperCase();
+        if (plan === 'PLUS') return <Text key={index} style={styles.plus}>PLUS</Text>;
+        if (plan === 'PRO') return <Text key={index} style={styles.pro}>PRO</Text>;
+        return part;
+      })}</Text>
+      {canWatch && reward && <RewardUnlockButton loading={reward.busy === kind} disabled={!!reward.busy}
+        onPress={() => void reward.watch(kind)} />}
+      <Pressable accessibilityRole="button" onPress={onOpenPlans}
+        style={({ pressed }) => [styles.planButton, pressed && styles.pressed]}>
+        <Text style={[styles.planLabel, canWatch && styles.secondaryLabel]}>{tr ? 'Plan Yönetimi' : 'Manage Plan'}</Text>
+      </Pressable>
+    </View>
+  );
 }
 
-
-const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, MUTED, themeColor} = colors;
-
-  const s=StyleSheet.create({card:{gap:9,padding:12,borderRadius:14,borderWidth:1,borderStyle:'dashed'},heading:{flexDirection:'row',alignItems:'center',gap:8},icon:{width:30,height:30,borderRadius:15,borderWidth:1,alignItems:'center',justifyContent:'center'},title:{flex:1,fontSize:13,fontWeight:'900'},message:{color:MUTED,fontSize:12,lineHeight:18,fontWeight:'600'},plus:{color:themeColor('#38BDF8','text'),fontWeight:'900'},pro:{color:ACCENT,fontWeight:'900'},button:{minHeight:39,borderRadius:11,borderWidth:1,alignItems:'center',justifyContent:'center',paddingHorizontal:12},rewardButton:{flexDirection:'row',gap:8,backgroundColor:'#166534',borderColor:'#166534'},planButton:{flexDirection:'row',gap:8,backgroundColor:'#1E40AF',borderColor:'#3B82F6'},actionText:{color:'#FFF',textTransform:'none'},buttonText:{fontSize:11,fontWeight:'900',textTransform:'uppercase'}});
-  return {ACCENT, MUTED, s, themeColor};
-});
+const getModuleTheme = createThemedStyles(({ JADE, LINE, MUTED, PANEL, RAIL, TEXT, themeColor }: ThemeColors) => ({
+  MUTED,
+  styles: StyleSheet.create({
+    card: { gap: 10, padding: 12, borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    heading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    icon: { width: 30, height: 30, borderWidth: 1, borderColor: LINE, backgroundColor: RAIL,
+      alignItems: 'center', justifyContent: 'center' },
+    title: { flex: 1, color: TEXT, fontSize: 14, lineHeight: 19, fontWeight: '600' },
+    message: { color: MUTED, fontSize: 13, lineHeight: 19 },
+    plus: { color: themeColor('#86AACC', 'text'), fontWeight: '700' },
+    pro: { color: JADE, fontWeight: '700' },
+    planButton: { minHeight: 44, borderWidth: 1, borderColor: LINE, backgroundColor: RAIL,
+      alignItems: 'center', justifyContent: 'center', padding: 10 },
+    planLabel: { color: JADE, fontSize: 13, fontWeight: '600' },
+    secondaryLabel: { color: MUTED },
+    pressed: { opacity: .82 },
+  }),
+}));

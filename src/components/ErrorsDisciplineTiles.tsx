@@ -9,6 +9,7 @@ import type { SpiderPoint } from './SpiderChart';
 
 type Props = {
   hideTitle?: boolean;
+  workspace?: boolean;
   expandable?: boolean;
   accent?: string;
   framed?: boolean;
@@ -47,6 +48,7 @@ function formatValue(v: number, label: string) {
 export default function ErrorsDisciplineTiles({
   title = 'Errors & Discipline',
   hideTitle = false,
+  workspace = false,
   expandable = true,
   accent,
   framed = false,
@@ -57,10 +59,11 @@ export default function ErrorsDisciplineTiles({
   defaultCollapsed = true,
 }: Props) {
   const themed = useThemedStyles(getModuleTheme);
-  const {ACCENT, DANGER, CARD, TEXT, MUTED, themeColor} = themed;
+  const {ACCENT, DANGER, CARD, TEXT, MUTED, LINE, workspaceRisk, themeColor} = themed;
   accent ??= ACCENT;
 
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language.startsWith('tr') ? 'tr-TR' : 'en-GB';
   const AutoIcon = Icon ?? ShieldAlert;
 
   const [collapsed, setCollapsed] = React.useState(defaultCollapsed);
@@ -101,6 +104,7 @@ export default function ErrorsDisciplineTiles({
   };
 
   const colorFor = (sev: 'good' | 'warn' | 'bad') => {
+    if (workspace) return workspaceRisk[sev];
     if (sev === 'good') return ACCENT;
     if (sev === 'warn') return themeColor('#F59E0B'); // amber-500
     return DANGER;
@@ -116,22 +120,22 @@ export default function ErrorsDisciplineTiles({
   const shown = collapsed && canToggle ? tiles.slice(0, collapsedCount) : tiles;
 
   return (
-    <View style={{ backgroundColor: CARD, borderRadius: 16, padding: 12, gap: 10 }}>
+    <View style={{ backgroundColor: CARD, borderRadius: workspace ? 0 : 16, padding: 12, gap: 10 }}>
       {/* Header pill */}
       {!hideTitle && <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           alignSelf: 'flex-start',
-          backgroundColor: accent,
-          borderRadius: 999,
-          paddingHorizontal: 14,
-          paddingVertical: 6,
+          backgroundColor: workspace ? undefined : accent,
+          borderRadius: workspace ? 0 : 999,
+          paddingHorizontal: workspace ? 0 : 14,
+          paddingVertical: workspace ? 0 : 6,
           gap: 8,
         }}
       >
-        <AutoIcon size={18} color={themeColor("white", 'text')} />
-        <Text style={{ color: TEXT, fontWeight: '700', fontSize: 16 }}>{title}</Text>
+        {!workspace && <AutoIcon size={18} color={themeColor("white", 'text')} />}
+        <Text accessibilityRole="header" style={{ color: TEXT, fontWeight: '700', fontSize: 16 }}>{title}</Text>
       </View>}
 
       {shown.map((m) => {
@@ -141,7 +145,7 @@ export default function ErrorsDisciplineTiles({
         const labelTr = String(t(`metric.${m.label}`, { defaultValue: m.label }));
 
         return (
-          <View key={m.label} style={[{ marginTop: 6 }, framed && {padding:14, borderWidth:1, borderColor:`${accent}55`, borderRadius:16, backgroundColor:`${accent}08`}]}>
+          <View key={m.label} style={[workspace ? { borderWidth: 1, borderColor: LINE, padding: 10 } : { marginTop: 6 }, framed && {padding:14, borderWidth:1, borderColor:`${accent}55`, borderRadius:16, backgroundColor:`${accent}08`}]}>
             {/* Top row: label + severity + value */}
             <View
               style={{
@@ -156,23 +160,31 @@ export default function ErrorsDisciplineTiles({
                   {labelTr}
                 </Text>
 
-                <Text style={{ color: sevColor, fontSize: 12, marginTop: 2, fontWeight: '700' }}>
+                {!workspace && <Text style={{ color: sevColor, fontSize: 12, marginTop: 2, fontWeight: '700' }}>
                   {sevText}
-                </Text>
+                </Text>}
               </View>
 
               <Text style={{ color: TEXT, fontSize: 14, fontWeight: '800' }}>
-                {formatValue(m.value, m.label)}
+                {workspace
+                  ? m.label.includes('(%)')
+                    ? m.value.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%'
+                    : m.value.toLocaleString(locale, { maximumFractionDigits: 2 })
+                  : formatValue(m.value, m.label)}
               </Text>
             </View>
 
             {/* Risk bar (fills as it gets WORSE) */}
             <View
+              accessible={workspace}
+              accessibilityRole={workspace ? 'progressbar' : undefined}
+              accessibilityLabel={workspace ? `${labelTr}, ${sevText}` : undefined}
+              accessibilityValue={workspace ? { min: 0, max: 100, now: Math.round(m.risk * 100) } : undefined}
               style={{
                 marginTop: 8,
-                height: 7,
-                borderRadius: 999,
-                backgroundColor: themeColor('#272a2a', 'surface'),
+                height: workspace ? 4 : 7,
+                borderRadius: workspace ? 0 : 999,
+                backgroundColor: workspace ? workspaceRisk.track : themeColor('#272a2a', 'surface'),
                 overflow: 'hidden',
               }}
             >
@@ -186,14 +198,14 @@ export default function ErrorsDisciplineTiles({
             </View>
 
             {/* Hint line */}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+            {!workspace && <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
               <Text style={{ color: MUTED, fontSize: 11 }}>
                 {t('riskBetter', { defaultValue: 'Better' })}
               </Text>
               <Text style={{ color: MUTED, fontSize: 11 }}>
                 {t('riskWorse', { defaultValue: 'Worse' })}
               </Text>
-            </View>
+            </View>}
           </View>
         );
       })}
@@ -208,7 +220,7 @@ export default function ErrorsDisciplineTiles({
             alignSelf: 'flex-start',
             paddingVertical: 6,
             paddingHorizontal: 10,
-            borderRadius: 10,
+            borderRadius: workspace ? 0 : 10,
           }}
         >
           <Text style={{ color: MUTED, fontWeight: '800' }}>
@@ -226,8 +238,10 @@ export default function ErrorsDisciplineTiles({
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, TEXT, CARD, MUTED, DANGER, themeColor} = colors;
-
-
-  return {ACCENT, TEXT, CARD, MUTED, DANGER, themeColor};
+  const { ACCENT, JADE, TEXT, CARD, MUTED, DANGER, LINE, mode, themeColor } = colors;
+  // Enterprise Career History chart colors in each theme.
+  const workspaceRisk = mode === 'light'
+    ? { good: JADE, warn: '#9C6404', bad: '#B45151', track: '#D3DFD9' }
+    : { good: JADE, warn: '#F59E0B', bad: '#F87171', track: '#303D3A' };
+  return { ACCENT, TEXT, CARD, MUTED, DANGER, LINE, workspaceRisk, themeColor };
 });

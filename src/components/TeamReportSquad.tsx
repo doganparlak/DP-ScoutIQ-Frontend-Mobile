@@ -1,9 +1,7 @@
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
-import { Activity,LayoutGrid,RefreshCw,Users } from 'lucide-react-native';
 import { useMemo,useState } from 'react';
 import { Pressable,StyleSheet,Text,View } from 'react-native';
 import TeamReportLockedDetail from './TeamReportLockedDetail';
-import TeamReportHeader from './TeamReportHeader';
 
 import type { Team } from '@/services/teamPool';
 import ReportPlayerPortrait from './ReportPlayerPortrait';
@@ -39,41 +37,172 @@ export function aggregateSquad(reports:Report[],teamId:string,tr:boolean){
  const starters=ranked.filter(p=>p.starts>0).length,subs=ranked.filter(p=>p.bench>0).length;
  return {ranked,formations:[...formations.entries()].sort((a,b)=>b[1]-a[1]),positions:[...positions.entries()].sort((a,b)=>b[1]-a[1]),rating:rated.length?rated.reduce((sum,p)=>sum+p.rating!,0)/rated.length:null,rotation:starters+subs?Math.round(subs/(starters+subs)*100):0};
 }
-export default function TeamReportSquad({team,reports,matches,tr,playersPage=false,perspectives={},onOpenLockedPlayerPlans}:{team:Team;reports:Report[];matches:number;tr:boolean;playersPage?:boolean;perspectives?:Record<string,Perspective>;onOpenLockedPlayerPlans?:()=>void}){
-  const themed = useThemedStyles(getModuleTheme);
-  const {DANGER, ACCENT, s, MUTED, themeColor} = themed;
+export default function TeamReportSquad({
+  team, reports, tr, playersPage = false, perspectives = {}, onOpenLockedPlayerPlans,
+}: {
+  team: Team;
+  reports: Report[];
+  tr: boolean;
+  playersPage?: boolean;
+  perspectives?: Record<string, Perspective>;
+  onOpenLockedPlayerPlans?: () => void;
+}) {
+  const { JADE, styles } = useThemedStyles(getModuleTheme);
+  const [mode, setMode] = useState<'featured' | 'development'>('featured');
+  const squad = useMemo(() => aggregateSquad(reports, team.id, tr), [reports, team.id, tr]);
+  const locale = tr ? 'tr-TR' : 'en-GB';
 
- const [mode,setMode]=useState<'featured'|'development'>('featured'),[logoFailed,setLogoFailed]=useState(false);
- const squad=useMemo(()=>aggregateSquad(reports,team.id,tr),[reports,team.id,tr]);
- const accent=playersPage&&mode==='development'?DANGER:ACCENT;
- const distribution=(title:string,rows:[string,number][],total:number,color:string,unit:string)=> <View style={[s.frame,{borderColor:`${color}70`}]}><Text style={s.title}>{title}</Text>{rows.map(([name,count])=><View key={name} style={{gap:8}}><View style={s.row}><Text style={[s.text,{flex:1}]}>{name}</Text><Text style={[s.caption,{color}]}>{count} {unit} · {total?Math.round(count/total*100):0}%</Text></View><View style={s.track}><View style={{height:6,borderRadius:3,backgroundColor:color,width:`${count/(rows[0]?.[1]||1)*100}%`}}/></View></View>)}{!rows.length&&<Text style={s.caption}>{tr?'Veri bulunamadı.':'No data available.'}</Text>}</View>;
- const selected=Object.entries(perspectives).filter(([,p])=>p.selectionType===mode).slice(0,3);
- const showThirdPlayerLock = selected.length === 3 && !!onOpenLockedPlayerPlans;
- return <View style={{gap:12}}>
-  <TeamReportHeader team={team} matches={matches} tr={tr} accent={accent} showCoach/>
-  {playersPage?<>
-   <View style={s.switch}>{(['featured','development'] as const).map(value=><Pressable key={value} accessibilityRole="tab" accessibilityState={{selected:mode===value}} onPress={()=>setMode(value)} style={[s.option,mode===value&&{backgroundColor:`${value==='featured'?ACCENT:DANGER}25`,borderColor:value==='featured'?ACCENT:DANGER}]}><Text style={[s.optionText,{color:mode===value?accent:MUTED}]}>{value==='featured'?(tr?'Öne Çıkan Oyuncular':'Standout Players'):(tr?'Gelişime Açık Oyuncular':'Development Players')}</Text></Pressable>)}</View>
-   <Text style={s.caption}>{tr?'En az 90 dakika oynayan oyuncular · Dakika ağırlıklı puan':'Players with at least 90 minutes · Minute-weighted rating'}</Text>
-   {selected.slice(0, showThirdPlayerLock ? 2 : 3).map(([id,p])=>{const player=squad.ranked.find(row=>row.id===id);return <View key={id} style={[s.frame,{borderColor:`${accent}90`,backgroundColor:`${accent}08`}]}><View style={s.row}><ReportPlayerPortrait imageUrl={player?.imageUrl} accent={accent} size={49}/><View style={{flex:1,gap:6}}><Text style={s.name}>{player?.name||'—'}</Text><Text style={s.caption}>{player?.position||'—'} · {Math.round(player?.minutes||0)} {tr?'dk.':'min'}</Text></View><View style={[s.rating,{borderColor:accent}]}><Text style={[s.ratingValue,{color:accent}]}>{(p.rating??player?.rating)?.toFixed(2)??'—'}</Text><Text style={s.caption}>{tr?'Puan':'Rating'}</Text></View></View></View>;})}
-   {showThirdPlayerLock && <TeamReportLockedDetail tr={tr} accent={accent} kind="thirdSquadPlayer" onOpenPlans={onOpenLockedPlayerPlans}/>}
-   {!selected.length&&<View style={s.frame}><Text style={s.caption}>{tr?'Bu grupta değerlendirmeye uygun oyuncu bulunamadı.':'No eligible players in this group.'}</Text></View>}
-  </>:<>
-   <View style={s.grid}>{[
-    {Icon:Users,label:tr?'Sahaya Çıkan Oyuncu':'Players Appeared',value:squad.ranked.length,color:themeColor('#38BDF8', 'text')},
-    {Icon:Activity,label:tr?'90+ Dk. Oyuncu Puanı':'90+ Min Player Score',value:squad.rating?.toFixed(2)||'—',color:themeColor('#F59E0B', 'text')},
-    {Icon:RefreshCw,label:tr?'Rotasyon Seviyesi':'Rotation Level',value:`${squad.rotation}%`,color:themeColor('#F472B6', 'text')},
-    {Icon:LayoutGrid,label:tr?'En Çok Kullanılan Diziliş':'Most-used Formation',value:squad.formations[0]?.[0]||'—',color:ACCENT},
-   ].map(({Icon,label,value,color})=><View key={label} style={[s.stat,{borderColor:`${color}70`}]}><View style={s.row}><Icon size={20} color={color}/><Text style={[s.ratingValue,{color,flex:1,textAlign:'right'}]}>{value}</Text></View><Text style={s.caption}>{label}</Text></View>)}</View>
-   {distribution(tr?'Diziliş Tercihleri':'Formation Choices',squad.formations,squad.formations.reduce((sum,r)=>sum+r[1],0),ACCENT,tr?'maç':'matches')}
-   {distribution(tr?'Pozisyon Dağılımı':'Position Distribution',squad.positions,squad.ranked.length,themeColor('#38BDF8'),tr?'oyuncu':'players')}
-  </>}
- </View>;
+  const distribution = (title: string, rows: [string, number][], total: number, unit: string) => (
+    <View style={styles.panel}>
+      <View style={styles.header}><Text style={styles.title}>{title}</Text></View>
+      {rows.map(([name, count]) => {
+        const share = total ? count / total * 100 : 0;
+        return (
+          <View key={name} style={styles.distributionRow}>
+            <View style={styles.row}>
+              <Text style={[styles.name, styles.grow]}>{name}</Text>
+              <Text style={styles.caption}>{count} {unit}</Text>
+              <Text style={styles.share}>{Math.round(share)}%</Text>
+            </View>
+            <View style={styles.track} accessible={false}>
+              <View style={[styles.fill, { width: `${share}%` }]} />
+            </View>
+          </View>
+        );
+      })}
+      {!rows.length && <Text style={styles.empty}>{tr ? 'Veri bulunamadı.' : 'No data available.'}</Text>}
+    </View>
+  );
+
+  if (playersPage) {
+    const selected = Object.entries(perspectives).filter(([, player]) => player.selectionType === mode).slice(0, 3);
+    const showThirdPlayerLock = selected.length === 3 && !!onOpenLockedPlayerPlans;
+    return (
+      <View style={[styles.page, styles.assessments]}>
+        <View style={styles.controls} accessibilityRole="tablist">
+          {(['featured', 'development'] as const).map(value => (
+            <Pressable key={value} accessibilityRole="tab" accessibilityState={{ selected: mode === value }}
+              onPress={() => setMode(value)} style={[styles.option, mode === value && styles.selected]}>
+              <Text style={[styles.optionLabel, mode === value && styles.selectedLabel]}>{value === 'featured'
+                ? (tr ? 'Öne Çıkan Oyuncular' : 'Standout Players')
+                : (tr ? 'Gelişime Açık Oyuncular' : 'Development Players')}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={styles.caption}>{tr
+          ? 'En az 90 dakika oynayan oyuncular · Dakika ağırlıklı puan'
+          : 'Players with at least 90 minutes · Minute-weighted rating'}</Text>
+        {selected.slice(0, showThirdPlayerLock ? 2 : 3).map(([id, perspective]) => {
+          const player = squad.ranked.find(row => row.id === id);
+          const rating = perspective.rating ?? player?.rating;
+          const usage = player && [
+            { label: tr ? 'Oynanan Süre' : 'Time Played', value: `${Math.round(player.minutes)} ${tr ? 'dk.' : 'min'}` },
+            { label: tr ? 'İlk 11' : 'Starts', value: player.starts },
+            { label: tr ? 'Yedekten' : 'Substitute', value: player.bench },
+          ];
+          return (
+            <View key={id} style={[styles.panel, selected.length > 1 && styles.assessmentCard]} testID={`team-report-assessed-player-${id}`}>
+              <View style={styles.assessmentHeader}>
+                <ReportPlayerPortrait workspace imageUrl={player?.imageUrl} accent={JADE} size={54} />
+                <View style={styles.details}>
+                  <Text style={styles.assessedName}>{player?.name}</Text>
+                  {!!player?.position && <Text style={styles.caption}>{player.position}</Text>}
+                </View>
+                {rating != null && (
+                  <View style={styles.rating}>
+                    <Text style={styles.ratingValue}>{rating.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+                    <Text style={styles.caption}>{tr ? 'Puan' : 'Rating'}</Text>
+                  </View>
+                )}
+              </View>
+              {usage && <View style={styles.usage}>
+                {usage.map(({ label, value }) => (
+                  <View key={label} style={styles.usageCell}>
+                    <Text style={styles.summaryValue}>{value}</Text>
+                    <Text style={styles.usageLabel}>{label}</Text>
+                  </View>
+                ))}
+              </View>}
+            </View>
+          );
+        })}
+        {showThirdPlayerLock && <TeamReportLockedDetail tr={tr} kind="thirdSquadPlayer" onOpenPlans={onOpenLockedPlayerPlans} />}
+        {!selected.length && <View style={styles.panel}><Text style={styles.empty}>{tr
+          ? 'Bu grupta değerlendirmeye uygun oyuncu bulunamadı.'
+          : 'No eligible players in this group.'}</Text></View>}
+      </View>
+    );
+  }
+
+  const summary = [
+    { label: tr ? 'Sahaya Çıkan Oyuncu' : 'Players Used', value: squad.ranked.length },
+    { label: tr ? '90+ Dk. Oyuncu Puanı' : '90+ Min Player Rating', value: squad.rating?.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
+    { label: tr ? 'Rotasyon Seviyesi' : 'Rotation Level', value: `${squad.rotation}%` },
+    { label: tr ? 'En Çok Kullanılan Diziliş' : 'Most-used Formation', value: squad.formations[0]?.[0] },
+  ];
+
+  return (
+    <View style={styles.page} testID="team-report-squad-summary">
+      {!!team.coachName && (
+        <View style={[styles.panel, styles.person]}>
+          <ReportPlayerPortrait workspace imageUrl={team.coachImageUrl} accent={JADE} size={45} />
+          <View style={styles.details}>
+            <Text style={styles.caption}>{tr ? 'Teknik Direktör' : 'Head Coach'}</Text>
+            <Text style={styles.name}>{team.coachName}</Text>
+          </View>
+        </View>
+      )}
+      <View style={styles.panel}>
+        <View style={styles.header}><Text style={styles.title}>{tr ? 'Kadro Özeti' : 'Squad Summary'}</Text></View>
+        {summary.map(item => (
+          <View key={item.label} style={styles.summaryRow}>
+            <Text style={[styles.caption, styles.grow]}>{item.label}</Text>
+            <Text style={styles.summaryValue}>{item.value ?? ''}</Text>
+          </View>
+        ))}
+      </View>
+      {distribution(tr ? 'Diziliş Tercihleri' : 'Formation Choices', squad.formations,
+        squad.formations.reduce((sum, [, count]) => sum + count, 0), tr ? 'maç' : 'matches')}
+      {distribution(tr ? 'Pozisyon Dağılımı' : 'Position Distribution', squad.positions,
+        squad.ranked.length, tr ? 'oyuncu' : 'players')}
+    </View>
+  );
 }
 
-
-const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, CARD, DANGER, LINE, MUTED, TEXT, themeColor} = colors;
-
-  const s=StyleSheet.create({frame:{borderWidth:1,borderColor:`${ACCENT}60`,borderRadius:18,backgroundColor:CARD,padding:14,gap:15},row:{flexDirection:'row',alignItems:'center',gap:10},name:{color:TEXT,fontSize:19,fontWeight:'900'},title:{color:TEXT,fontSize:17,fontWeight:'800'},text:{color:TEXT,fontSize:14,fontWeight:'700'},caption:{color:MUTED,fontSize:11,fontWeight:'600',flexShrink:1},grid:{flexDirection:'row',flexWrap:'wrap',gap:10},stat:{flexBasis:'45%',flexGrow:1,borderWidth:1,borderRadius:16,padding:12,gap:12,backgroundColor:CARD},track:{height:6,borderRadius:3,backgroundColor:themeColor('#FFFFFF09', 'surface')},switch:{flexDirection:'row',gap:5,borderWidth:1,borderColor:LINE,borderRadius:18,padding:5},option:{flex:1,borderWidth:1,borderColor:'transparent',borderRadius:13,padding:11,justifyContent:'center'},optionText:{fontSize:12,fontWeight:'800',textAlign:'center'},rating:{padding:10,borderWidth:1,borderRadius:14,alignItems:'center',gap:4},ratingValue:{fontSize:24,fontWeight:'900'},explanation:{color:TEXT,fontSize:14,lineHeight:23}});
-  return {ACCENT, CARD, DANGER, LINE, MUTED, TEXT, s, themeColor};
-});
+const getModuleTheme = createThemedStyles(({ JADE, LINE, MUTED, PANEL, RAIL, SELECTED, TEXT }: ThemeColors) => ({
+  JADE,
+  styles: StyleSheet.create({
+    page: { gap: 12 },
+    panel: { borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    header: { paddingHorizontal: 14, paddingVertical: 12, backgroundColor: RAIL },
+    title: { fontSize: 15, fontWeight: '600', color: TEXT },
+    name: { color: TEXT, fontSize: 15, fontWeight: '600' },
+    caption: { color: MUTED, fontSize: 13, lineHeight: 18 },
+    grow: { flex: 1 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    person: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 12 },
+    details: { flex: 1, gap: 4 },
+    summaryRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 12, paddingHorizontal: 14, paddingVertical: 10,
+      borderTopWidth: StyleSheet.hairlineWidth, borderColor: LINE },
+    summaryValue: { color: TEXT, fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    distributionRow: { paddingHorizontal: 14, paddingVertical: 12, gap: 9, borderTopWidth: StyleSheet.hairlineWidth, borderColor: LINE },
+    share: { minWidth: 40, textAlign: 'right', fontSize: 14, fontWeight: '600', color: JADE, fontVariant: ['tabular-nums'] },
+    track: { height: 5, backgroundColor: LINE },
+    fill: { height: '100%', backgroundColor: JADE },
+    controls: { flexDirection: 'row', padding: 4, gap: 4, borderWidth: 1, borderColor: LINE, backgroundColor: RAIL },
+    option: { flex: 1, minHeight: 44, justifyContent: 'center', padding: 6, borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    selected: { backgroundColor: SELECTED, borderColor: JADE },
+    optionLabel: { color: MUTED, fontSize: 12, fontWeight: '600', textAlign: 'center' },
+    selectedLabel: { color: JADE },
+    assessments: { flexGrow: 1 },
+    assessmentCard: { flexGrow: 1 },
+    assessmentHeader: { flexGrow: 1, minHeight: 84, flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12, backgroundColor: RAIL },
+    assessedName: { color: TEXT, fontSize: 17, lineHeight: 22, fontWeight: '600' },
+    usage: { flexDirection: 'row', borderTopWidth: 1, borderColor: LINE },
+    usageCell: { flex: 1, alignItems: 'flex-start', justifyContent: 'center', minHeight: 66, gap: 4, paddingHorizontal: 12, paddingVertical: 10 },
+    usageLabel: { color: MUTED, fontSize: 12, lineHeight: 16 },
+    rating: { borderLeftWidth: 1, borderColor: LINE, paddingLeft: 12, alignItems: 'flex-end', gap: 3 },
+    ratingValue: { color: JADE, fontSize: 20, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    empty: { color: MUTED, fontSize: 13, lineHeight: 18, padding: 14 },
+  }),
+}));

@@ -21,18 +21,19 @@ import { getSharedMatchupComparison } from "@/services/leaguePool";
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import { preserveComparisonIdentity } from "@/utils/comparisonGroups";
 import { useFocusEffect,useIsFocused,useNavigation } from "@react-navigation/native";
-import { ArrowUpRight,BadgeCheck,ClipboardList,Database,Gem,Trophy,UserRound,UsersRound } from "lucide-react-native";
+import { BadgeCheck } from "lucide-react-native";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { Alert,Modal,Pressable,StyleSheet,Text,View } from "react-native";
 import type { SearchResultRow } from "./CandidatePlayers";
 import ComparisonModal from "./ComparisonModal";
 import MatchupCenter from "./MatchupCenter";
+import MatchupSelectionPanel from "./MatchupSelectionPanel";
 import MatchupWorkspaceControls from "./MatchupWorkspaceControls";
 import ReportRewardProvider from './ReportRewardProvider';
 import RewardUnlockButton from './RewardUnlockButton';
 import PlanManagementButton from './PlanManagementButton';
-import { TutorialPageGuide,useTutorial } from "./Tutorial";
+import { TutorialHint,TutorialPageGuide,useTutorial } from "./Tutorial";
 
 
 export default function SharedMatchupCenter({
@@ -43,7 +44,7 @@ export default function SharedMatchupCenter({
   tutorialOnShow?: (y: number) => void;
 }) {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, FRAME_STRIPE, ACCENT, FRAME_TITLE, FEATURE_COLORS, MUTED} = themed;
+  const {styles, ACCENT} = themed;
 
   const tutorial = useTutorial();
   const isFocused = useIsFocused();
@@ -125,10 +126,11 @@ export default function SharedMatchupCenter({
   const canWatch = !!rewardSection && reward.available && !reward.isUnlocked(rewardSection);
   React.useEffect(() => { if (canWatch && rewardSection) reward.prepare(rewardSection); }, [canWatch, rewardSection, reward]);
   const playerSources = [
-    { route: 'Strategy', label: tr ? 'Oyuncu\nHavuzu' : 'Player\nPool', Icon: UserRound },
-    { route: 'LeaguePool', label: tr ? 'Lig\nHavuzu' : 'League\nPool', Icon: Trophy },
-    { route: 'SeasonData', label: tr ? 'Sezon\nVerileri' : 'Season\nData', Icon: Database },
-  ] as const;
+    { key: 'players', label: tr ? 'Oyuncular' : 'Players', onPress: () => navigation.navigate('Strategy') },
+    { key: 'leagues', label: tr ? 'Ligler' : 'Leagues', onPress: () => navigation.navigate('LeaguePool') },
+    { key: 'portfolio', label: tr ? 'Portföy' : 'Portfolio', onPress: () => navigation.navigate('Portfolio') },
+    { key: 'pro', label: 'ScoutWise Pro', onPress: () => navigation.navigate('Chat', { screen: 'ProHome' }) },
+  ];
   const resolvePlan = async () => {
     try {
       const me = await getMe();
@@ -291,75 +293,42 @@ export default function SharedMatchupCenter({
     };
   };
   const showBanner = workspace && isFocused && isFree && !tutorial.active;
+  const playerTutorial = tutorial.active && tutorial.stage === 'playerPool';
   return (
     <>
-      {workspace && !needsPlayers && (
-        <MatchupWorkspaceControls
-          rows={shared.rows}
-          mode={shared.mode}
-          onMode={changeMode}
-          hideModeSwitch
-          custom={customEnabled}
-          onCustom={(value) => void changeCustom(value)}
-          sources={sources}
-          onSources={setSources}
-          onSourceOptions={setSourceOptions}
-        />
-      )}
       {workspace && <TutorialPageGuide page="matchup" frame={0} onShow={tutorialOnShow} />}
-      {showBanner && <InlineBannerSlot canLoad tr={tr} onClose={() => setBannerPrompt(true)} />}
-      <BannerAdFreePrompt visible={showBanner && bannerPrompt} tr={tr} onClose={() => setBannerPrompt(false)} />
-      {workspace && <TutorialPageGuide page="matchup" frame={1} onShow={tutorialOnShow} />}
-      {workspace && needsPlayers && (
-        <View style={styles.emptyPanel}>
-          <View style={FRAME_STRIPE} />
-          <View style={styles.emptyHeading}>
-            <UsersRound size={20} color={ACCENT} />
-            <Text style={[FRAME_TITLE, { flex: 1 }]}>
-              {entries.length === 0
-                ? (tr ? 'Karşılaştırmaya Başla' : 'Start Comparing')
-                : (tr ? 'Bir Kayıt Daha Ekle' : 'Add Another Entry')}
-            </Text>
-          </View>
-          <Text style={styles.body}>
-            {entries.length === 1
-              ? (tr ? 'Karşılaştırmak için bir kayıt daha ekle.' : 'Add one more entry to compare.')
-              : (tr ? 'Bir kaynaktan oyuncu seç ve kartındaki eşleşme butonuyla buraya ekle.' : 'Choose a player from a source and add them here using the matchup button on their card.')}
-          </Text>
-          <View style={styles.sourceActions}>
-            {playerSources.map(({ route, label, Icon }) => (
-              <Pressable key={route} accessibilityRole="button" onPress={() => navigation.navigate(route)}
-                style={({ pressed }) => [styles.sourceAction, pressed && { opacity: 0.7 }]}>
-                <View style={styles.sourceActionTop}>
-                  <View style={styles.sourceIcon}><Icon size={20} color={ACCENT} /></View>
-                  <ArrowUpRight size={14} color={ACCENT} />
-                </View>
-                <Text style={styles.sourceActionText} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.5}>{label}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <Text style={styles.body}>
-            {tr
-              ? 'ScoutWise Pro veya portföyündeki oyuncu kartlarından da ekleyebilirsin.'
-              : 'You can also add players from cards in ScoutWise Pro or your portfolio.'}
-          </Text>
-          <View style={styles.sourceActions}>
-            <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Chat', { screen: 'ProHome' })}
-              style={({ pressed }) => [styles.sourceAction, styles.secondaryAction, pressed && { opacity: 0.7 }]}>
-              <View style={[styles.sourceIcon, { backgroundColor: `${FEATURE_COLORS.pro}14` }]}><Gem size={20} color={FEATURE_COLORS.pro} /></View>
-              <Text style={[styles.sourceActionText,styles.secondaryActionText]} numberOfLines={2} maxFontSizeMultiplier={1.5}>ScoutWise <Text style={{ color: FEATURE_COLORS.pro }}>Pro</Text></Text>
-              <ArrowUpRight size={14} color={MUTED}/>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Portfolio')}
-              style={({ pressed }) => [styles.sourceAction, styles.secondaryAction, pressed && { opacity: 0.7 }]}>
-              <View style={styles.sourceIcon}><ClipboardList size={20} color={ACCENT} /></View>
-              <Text style={[styles.sourceActionText,styles.secondaryActionText]} numberOfLines={2} maxFontSizeMultiplier={1.5}>{tr ? 'Oyuncu Portföyü' : 'Player Portfolio'}</Text>
-              <ArrowUpRight size={14} color={MUTED}/>
-            </Pressable>
-          </View>
-        </View>
-      )}
-      {(!workspace || entries.length > 0) && <MatchupCenter
+      {workspace && playerTutorial && <TutorialHint
+        visible={tutorial.playerPoolStep === 'launchMatchup'}
+        title={t('tutorialLaunchMatchupTitle', 'Launch the matchup')}
+        body={t('tutorialLaunchMatchupBody', 'Both players are ready. Launch the comparison.')}
+        onSkipAll={() => void tutorial.skipTutorial()}
+        targetLabel={tr ? 'Karşılaştır' : 'Compare'}
+        arrow="down"
+      />}
+      {workspace ? (
+        <MatchupSelectionPanel
+          rows={shared.rows}
+          sources={sourceLabels}
+          onRemove={shared.removeAt}
+          onCompare={() => void launch()}
+          removeLocked={playerTutorial}
+          compareLocked={playerTutorial && tutorial.playerPoolStep !== 'launchMatchup'}
+          loading={loading}
+          tr={tr}
+          shortcuts={playerSources}
+          controls={!needsPlayers && <MatchupWorkspaceControls
+            rows={shared.rows}
+            mode={shared.mode}
+            onMode={changeMode}
+            hideModeSwitch
+            custom={customEnabled}
+            onCustom={value => void changeCustom(value)}
+            sources={sources}
+            onSources={setSources}
+            onSourceOptions={setSourceOptions}
+          />}
+        />
+      ) : <MatchupCenter
         row1={shared.rows[0]}
         row2={shared.rows[1]}
         row3={shared.rows[2]}
@@ -380,8 +349,14 @@ export default function SharedMatchupCenter({
         onRemoveRow3={() => shared.removeAt(2)}
         onRemoveRow4={() => shared.removeAt(3)}
       />}
+      {showBanner && <InlineBannerSlot canLoad tr={tr} onClose={() => setBannerPrompt(true)} />}
+      <BannerAdFreePrompt visible={showBanner && bannerPrompt} tr={tr} onClose={() => setBannerPrompt(false)} />
+      {workspace && <TutorialPageGuide page="matchup" frame={1} onShow={tutorialOnShow} />}
       <ComparisonModal
+        workspace={workspace}
         customRadarMode={customEnabled}
+        tutorialVisible={playerTutorial && tutorial.playerPoolStep === 'comparison'}
+        onTutorialSkipAll={() => void tutorial.skipTutorial()}
         visible={open}
         loading={loading}
         error={error}
@@ -482,19 +457,9 @@ export default function SharedMatchupCenter({
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, BG, CARD, LINE, MUTED, PANEL, TEXT, FRAME_STRIPE, FRAME_TITLE, FEATURE_COLORS, themeColor} = colors;
+  const {JADE: ACCENT, CARD, LINE, MUTED, PANEL, TEXT, themeColor} = colors;
 
   const styles = StyleSheet.create({
-  emptyPanel: { padding: 16, gap: 14, borderRadius: 20, borderWidth: 1, borderColor: ACCENT, backgroundColor: PANEL },
-  emptyHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sourceActions: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
-  sourceAction: { flex: 1, minWidth: 0, minHeight: 98, padding: 10, gap: 10, borderRadius: 14,
-    borderWidth: 1, borderColor: themeColor('rgba(22,163,74,0.48)', 'border'), backgroundColor: themeColor('rgba(22,163,74,0.08)', 'surface') },
-  sourceActionTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
-  sourceIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: themeColor('rgba(22,163,74,0.10)', 'surface'), alignItems: 'center', justifyContent: 'center' },
-  sourceActionText: { minHeight: 36, color: TEXT, fontSize: 12, lineHeight: 18, fontWeight: '700' },
-  secondaryAction: { minHeight:64, flexDirection:'row',alignItems:'center',gap:8,borderColor:LINE,backgroundColor:CARD },
-  secondaryActionText:{flex:1,minWidth:0,minHeight:0,lineHeight:16},
   backdrop: {
     flex: 1,
     justifyContent: "center",
@@ -503,19 +468,17 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   },
   prompt: {
     backgroundColor: PANEL,
-    borderRadius: 22,
     borderWidth: 1,
-    borderColor: ACCENT,
+    borderColor: LINE,
     padding: 22,
     gap: 16,
   },
   upgradeIconWrap: {
     width: 42,
     height: 42,
-    borderRadius: 21,
     borderWidth: 1,
-    borderColor: themeColor("rgba(36,245,166,0.42)", 'border'),
-    backgroundColor: themeColor("rgba(22,163,74,0.14)", 'surface'),
+    borderColor: LINE,
+    backgroundColor: CARD,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -531,11 +494,10 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     backgroundColor: CARD,
     borderWidth: 1,
     borderColor: LINE,
-    borderRadius: 12,
     padding: 10,
     alignItems: "center",
     justifyContent: "center",
   },
 });
-  return {ACCENT, BG, CARD, LINE, MUTED, PANEL, TEXT, FRAME_STRIPE, FRAME_TITLE, FEATURE_COLORS, styles, themeColor};
+  return {ACCENT, styles};
 });

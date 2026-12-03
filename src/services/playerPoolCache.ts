@@ -1,7 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { SearchResultRow } from '@/components/CandidatePlayers';
 import type { PlayerPoolSearchInput } from './api';
-export type CachedPlayerSearch = {payload:PlayerPoolSearchInput;rows:SearchResultRow[];selectedId:string|null};
+export type CachedPlayerSearch = {payload:PlayerPoolSearchInput;rows:SearchResultRow[];selectedId:string|null;fetchedAt?:number;language?:string};
+const SEARCH_FRESHNESS_MS = 5 * 60 * 1000;
+
+export function isPlayerSearchFresh(search: CachedPlayerSearch, language: string): boolean {
+  const age = Date.now() - (search.fetchedAt ?? 0);
+  return search.language === language && age >= 0 && age < SEARCH_FRESHNESS_MS;
+}
+
 const key=(userId:number)=>`player-pool:last-search:v1:${userId}`;
 const defaultKey=(userId:number)=>`player-pool:default-search:v1:${userId}`;
 let writes:Promise<void>=Promise.resolve();

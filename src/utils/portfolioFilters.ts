@@ -5,21 +5,27 @@ export type PortfolioFilters = {
   values: Record<string, string>;
   status: '' | 'loan' | 'permanent';
   roles: string[];
+  selections: Record<PortfolioSelectorKey, string[]>;
 };
 
-type PortfolioPlayer = PlayerContract & {
-  name: string; nationality?: string; team?: string;
+export const PORTFOLIO_SELECTOR_KEYS = ['country', 'team', 'league'] as const;
+export type PortfolioSelectorKey = typeof PORTFOLIO_SELECTOR_KEYS[number];
+export type PortfolioFacetPlayer = { nationality?: string; team?: string; league?: string };
+
+export function portfolioFacetValue(player: PortfolioFacetPlayer, key: PortfolioSelectorKey) {
+  return (key === 'country' ? player.nationality : player[key])?.trim() || '';
+}
+
+type PortfolioPlayer = PlayerContract & PortfolioFacetPlayer & {
+  name: string;
   age?: number; form?: number; potential?: number; rolesShort: string[];
 };
-const fold = (value: string) => value.trim().replace(/ı/g, 'i').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-
 export function matchesPortfolioFilters(player: PortfolioPlayer, filters: PortfolioFilters): boolean {
-  const { values, status, roles } = filters;
-  if (!(['name', 'country', 'team'] as const).every(key => {
-    const actual = key === 'country' ? player.nationality : player[key];
-    if (key === 'name') return playerNameMatchesSearch(actual, values[key] || '');
-    return !values[key] || fold(actual ?? '').includes(fold(values[key]));
-  })) return false;
+  const { values, status, roles, selections } = filters;
+  if (!playerNameMatchesSearch(player.name, values.name || '')) return false;
+  if (!PORTFOLIO_SELECTOR_KEYS.every(key =>
+    selections[key].length === 0 || selections[key].includes(portfolioFacetValue(player, key)),
+  )) return false;
   for (const key of ['age'] as const) {
     const value = player[key];
     for (const bound of ['min', 'max'] as const) {

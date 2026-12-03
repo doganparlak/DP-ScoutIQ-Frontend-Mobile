@@ -1,8 +1,9 @@
+import { tableCellValue } from '@/utils/tableCellValue';
 import BannerAdFreePrompt from './BannerAdFreePrompt';
 import InlineBannerSlot from '@/ads/InlineBannerSlot';
 import {useMatchWatchlist} from '@/hooks/useMatchWatchlist';
 import {usePortfolioTeamIds} from '@/hooks/usePortfolioTeamIds';
-import {dailyFixtureKickoff as kickoff,orderDailyCompetitions} from '@/utils/dailyFixtureOrder';
+import {dailyFixtureKickoff as kickoff,localDay,orderDailyCompetitions} from '@/utils/dailyFixtureOrder';
 import {TutorialPageGuide,useTutorial} from '@/components/Tutorial';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import {useIsFocused} from '@react-navigation/native';
@@ -12,7 +13,6 @@ import {ActivityIndicator,AppState,FlatList,Image,Modal,Platform,Pressable,Refre
 import {getDailyFixtures,getMatchCalendarBounds,isLiveMatch,matchSaveType,matchStateLabel,type DailyFixtures,type MatchCalendarBounds,type MatchFixture} from '@/services/matchPool';
 import {createThemedStyles,useThemedStyles,type ThemeColors} from '@/theme';
 
-export const localDay = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 const dayDate=(key:string)=>new Date(`${key}T12:00:00`);
 const shiftDay=(key:string,days:number)=>{const value=dayDate(key);value.setDate(value.getDate()+days);return localDay(value);};
 const live=isLiveMatch;
@@ -23,7 +23,7 @@ function Logo({url,league=false,size=23}:{url?:string|null;league?:boolean;size?
  React.useEffect(()=>setFailed(false),[url]);
  return url&&!failed?<Image source={{uri:url}} resizeMode="contain" style={{width:size,height:size}} onError={()=>setFailed(true)}/>:league?<Trophy size={size} color={ACCENT}/>:<Shield size={size-1} color={ACCENT}/>;
 }
-export default function DailyFixtureBrowser({tr,onSelect,onFixtures,onOpenReport,reportBusy=false,showBanners=false}:{tr:boolean;onSelect:(fixture:MatchFixture)=>void;onFixtures:(fixtures:MatchFixture[])=>void;onOpenReport:(fixture:MatchFixture)=>void;reportBusy?:boolean;showBanners?:boolean}){
+export default function DailyFixtureBrowser({tr,onSelect,onFixtures,onOpenReport,reportBusy=false,showBanners=false,todayRequest}:{tr:boolean;todayRequest?:number;onSelect:(fixture:MatchFixture)=>void;onFixtures:(fixtures:MatchFixture[])=>void;onOpenReport:(fixture:MatchFixture)=>void;reportBusy?:boolean;showBanners?:boolean}){
  const {s,ACCENT,TEXT,MUTED,DANGER}=useThemedStyles(getTheme);
  const tutorial=useTutorial();
  const focused=useIsFocused();const [foreground,setForeground]=React.useState(AppState.currentState==='active');
@@ -35,6 +35,13 @@ export default function DailyFixtureBrowser({tr,onSelect,onFixtures,onOpenReport
  const [calendarError,setCalendarError]=React.useState(false);const [calendarRetry,setCalendarRetry]=React.useState(0);
  const watchlist=useMatchWatchlist(focused&&foreground,refresh,tr);
  const [liveOnly,setLiveOnly]=React.useState(false);
+ React.useEffect(() => {
+  if (todayRequest === undefined) return;
+  const today = localDay();
+  setDay(today);
+  setAnchor(today);
+  setLiveOnly(false);
+ }, [todayRequest]);
  const portfolioTeamIds=usePortfolioTeamIds(focused&&foreground,refresh);
  const locale=tr?'tr-TR':'en-GB';
  const dates=React.useMemo(()=>Array.from({length:21},(_,i)=>shiftDay(anchor,i-10)),[anchor]);
@@ -114,7 +121,7 @@ export default function DailyFixtureBrowser({tr,onSelect,onFixtures,onOpenReport
   <View style={s.datePanel}>
    <View style={s.dateHeading}>
     <Pressable accessibilityRole="button" accessibilityLabel={tr?'Önceki gün':'Previous day'} disabled={!bounds||day<=bounds.minDate} onPress={()=>choose(shiftDay(day,-1))} style={s.icon}><ChevronLeft color={ACCENT} size={21}/></Pressable>
-    <Pressable accessibilityRole="button" accessibilityLabel={tr?'Tarih seç':'Choose date'} disabled={!bounds} onPress={()=>{setDraft(dayDate(day));setCalendar(true);}} style={s.dateButton}><CalendarDays color={ACCENT} size={20}/><Text style={s.title}>{dateTitle}</Text></Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={tr?'Tarih seç':'Choose date'} disabled={!bounds} onPress={()=>{setDraft(dayDate(day));setCalendar(true);}} style={s.dateButton}><Text style={s.title}>{dateTitle}</Text></Pressable>
     <Pressable accessibilityRole="button" accessibilityLabel={tr?'Yalnızca canlı maçlar':'Live matches only'} accessibilityState={{selected:liveOnly}} onPress={()=>setLiveOnly(value=>!value)} style={[s.liveFilter,liveOnly&&s.selected]}><Timer size={17} strokeWidth={1.7} color={liveOnly?ACCENT:MUTED}/><Text style={{fontSize:12,fontWeight:'700',color:liveOnly?ACCENT:MUTED}}>{tr?'Canlı':'Live'}</Text></Pressable>
     <Pressable accessibilityRole="button" accessibilityLabel={tr?'Sonraki gün':'Next day'} disabled={!bounds||day>=bounds.maxDate} onPress={()=>choose(shiftDay(day,1))} style={s.icon}><ChevronRight color={ACCENT} size={21}/></Pressable>
    </View>
@@ -132,7 +139,7 @@ export default function DailyFixtureBrowser({tr,onSelect,onFixtures,onOpenReport
    ListEmptyComponent={loading&&!refreshing?<ActivityIndicator color={ACCENT} style={{padding:36}}/>:<View style={s.empty}>{liveOnly?<Timer size={32} color={ACCENT}/>:<CalendarDays size={32} color={ACCENT}/>}<Text style={s.title}>{error?(tr?'Maçlar yüklenemedi':'Could not load matches'):liveOnly?(tr?'Bu tarihte canlı maç yok.':'No live matches on this date.'):(tr?'Bu tarihte maç bulunmuyor':'No matches on this date')}</Text><Text style={{color:MUTED,textAlign:'center'}}>{liveOnly?(tr?'Tüm maçları görmek için kronometreye tekrar dokun.':'Tap the stopwatch again to show all matches.'):(tr?'Başka bir gün seçebilir veya Takım Fikstürü’nden arayabilirsin.':'Choose another date or use Team Fixtures.')}</Text></View>}
    renderItem={({item})=>{const playing=live(item);const phase=matchSaveType(item);const reportType=phase==='pre_match'&&item.forecastAvailable!==true?null:phase;const upcoming=['NS','TBA','POSTP','POST','DELAYED','CANC','CANCL','ABAN'].includes(item.state.code.toUpperCase());return <View style={s.fixture}><View style={{flexDirection:'row',alignItems:'center'}}><Pressable testID={`daily-match-${item.fixtureId}`} accessibilityRole="button" accessibilityLabel={`${item.homeTeam.name}, ${item.awayTeam.name}, ${matchStateLabel(item,tr)}`} onPress={()=>onSelect(item)} style={({pressed})=>[s.match,{flex:1},pressed&&{opacity:.7}]}>
     <View style={s.time}><Text style={[s.timeText,playing&&{color:ACCENT}]}>{playing?(item.minute?`${item.minute}′`:tr?'Canlı':'Live'):kickoff(item).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'})}</Text><Text style={{color:playing?ACCENT:MUTED,fontSize:10,textAlign:'center'}}>{matchStateLabel(item,tr)}</Text></View>
-    <View style={{flex:1,gap:10}}>{[item.homeTeam,item.awayTeam].map(team=><View key={team.id} style={s.team}><Logo url={team.imageUrl}/><Text numberOfLines={2} style={[s.teamName,{color:TEXT}]}>{team.name}</Text>{portfolioTeamIds.has(team.id)&&<ShieldCheck size={13} color={ACCENT} accessible accessibilityRole="image" accessibilityLabel={tr?'Takım Portföyünde':'In Team Portfolio'}/>}<Text style={[s.score,playing&&{color:ACCENT}]}>{upcoming?'–':team.score??'–'}</Text></View>)}</View>
+    <View style={{flex:1,gap:10}}>{[item.homeTeam,item.awayTeam].map(team=><View key={team.id} style={s.team}><Logo url={team.imageUrl}/><Text numberOfLines={2} style={[s.teamName,{color:TEXT}]}>{team.name}</Text>{portfolioTeamIds.has(team.id)&&<ShieldCheck size={13} color={ACCENT} accessible accessibilityRole="image" accessibilityLabel={tr?'Takım Portföyünde':'In Team Portfolio'}/>}<Text style={[s.score,playing&&{color:ACCENT}]}>{upcoming ? '' : tableCellValue(team.score)}</Text></View>)}</View>
    </Pressable>
    <Pressable accessibilityRole="button" accessibilityLabel={watchlist.ids.has(item.fixtureId)?(tr?'Takipten çıkar':'Unfollow match'):(tr?'Maçı takip et':'Follow match')} accessibilityState={{selected:watchlist.ids.has(item.fixtureId),disabled:watchlist.pending.has(item.fixtureId)}} disabled={watchlist.pending.has(item.fixtureId)} onPress={()=>watchlist.toggle(item.fixtureId)} style={{width:36,minHeight:44,alignItems:'center',justifyContent:'center',opacity:watchlist.pending.has(item.fixtureId)?0.5:1}}>{watchlist.pending.has(item.fixtureId)?<ActivityIndicator size="small" color={ACCENT}/>:<View style={[s.starBadge,watchlist.ids.has(item.fixtureId)&&s.starBadgeSelected]}><Star size={13} strokeWidth={1.5} strokeLinejoin="round" color={watchlist.ids.has(item.fixtureId)?ACCENT:MUTED} fill={watchlist.ids.has(item.fixtureId)?ACCENT:'transparent'}/></View>}</Pressable>
    <Pressable accessibilityRole="button" accessibilityLabel={`${tr?'Maçı aç':'Open match'}: ${item.name}`} onPress={()=>onSelect(item)} style={{width:28,minHeight:44,marginRight:7,alignItems:'center',justifyContent:'center'}}><ChevronRight size={14} strokeWidth={1.6} color={MUTED}/></Pressable>
@@ -146,10 +153,10 @@ export default function DailyFixtureBrowser({tr,onSelect,onFixtures,onOpenReport
  </View>;
 }
 const getTheme=createThemedStyles((colors:ThemeColors)=>{
- const {ACCENT,TEXT,MUTED,DANGER,PANEL,CARD,LINE,themeColor}=colors;
+ const {JADE: ACCENT,TEXT,MUTED,DANGER,PANEL,CARD,LINE,themeColor}=colors;
  const s=StyleSheet.create({
- liveFilter:{minHeight:36,paddingHorizontal:12,paddingVertical:6,flexDirection:'row',alignItems:'center',gap:6,borderWidth:1,borderColor:LINE,borderRadius:18,backgroundColor:PANEL},
- starBadge:{width:22,height:22,borderRadius:11,alignItems:'center',justifyContent:'center'},starBadgeSelected:{borderColor:ACCENT,backgroundColor:themeColor('rgba(22,163,74,.12)','surface')},
- datePanel:{margin:16,marginBottom:8,padding:8,borderRadius:18,borderWidth:1,borderColor:ACCENT,backgroundColor:PANEL,gap:5},dateHeading:{flexDirection:'row',alignItems:'center',gap:4},dateButton:{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,paddingVertical:6,paddingHorizontal:8,borderRadius:12},icon:{padding:8,minWidth:40,minHeight:40,alignItems:'center',justifyContent:'center'},title:{color:TEXT,fontSize:15,fontWeight:'800',flexShrink:1},day:{width:60,marginRight:6,paddingVertical:7,gap:2,borderRadius:11,alignItems:'center',borderWidth:1,borderColor:LINE,backgroundColor:CARD},selected:{borderColor:ACCENT,backgroundColor:themeColor('rgba(22,163,74,.12)','surface')},dayLabel:{color:MUTED,fontSize:11,fontWeight:'700'},dayNumber:{color:TEXT,fontSize:16,fontWeight:'900'},leagueHeading:{backgroundColor:PANEL,borderWidth:1,borderColor:ACCENT,borderRadius:12,padding:12,flexDirection:'row',alignItems:'center',gap:9},leagueText:{color:ACCENT,fontSize:13,fontWeight:'800',flex:1},fixture:{borderBottomWidth:1,borderBottomColor:LINE,backgroundColor:PANEL},match:{flexDirection:'row',alignItems:'center',gap:12,padding:13},reportButton:{marginHorizontal:13,marginBottom:12,minHeight:40,paddingVertical:8,paddingHorizontal:12,borderRadius:10,borderWidth:1,borderColor:LINE,backgroundColor:themeColor('rgba(22,163,74,.05)','surface'),flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7},reportLabel:{color:ACCENT,fontSize:12,fontWeight:'800',flexShrink:1,textAlign:'center'},time:{width:61,gap:5,alignItems:'center'},timeText:{color:TEXT,fontSize:12,fontWeight:'800'},team:{flexDirection:'row',alignItems:'center',gap:9},teamName:{flex:1,fontSize:13,fontWeight:'700'},score:{color:TEXT,fontSize:16,fontWeight:'900',minWidth:24,textAlign:'center'},empty:{padding:30,gap:14,alignItems:'center'},backdrop:{flex:1,justifyContent:'center',padding:18,backgroundColor:themeColor('rgba(0,0,0,.7)','surface')},calendar:{padding:16,borderRadius:20,borderWidth:1,borderColor:ACCENT,backgroundColor:PANEL},
+ liveFilter:{minHeight:36,paddingHorizontal:12,paddingVertical:6,flexDirection:'row',alignItems:'center',gap:6,borderWidth:1,borderColor:LINE,borderRadius:0,backgroundColor:PANEL},
+ starBadge:{width:22,height:22,borderRadius:4,alignItems:'center',justifyContent:'center'},starBadgeSelected:{borderColor:ACCENT,backgroundColor:themeColor('rgba(22,163,74,.12)','surface')},
+ datePanel:{margin:16,marginBottom:8,padding:8,borderRadius:0,borderWidth:1,borderColor:LINE,backgroundColor:PANEL,gap:5},dateHeading:{flexDirection:'row',alignItems:'center',gap:4},dateButton:{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,paddingVertical:6,paddingHorizontal:8,borderRadius:0},icon:{padding:8,minWidth:40,minHeight:40,alignItems:'center',justifyContent:'center'},title:{color:TEXT,fontSize:15,fontWeight:'800',flexShrink:1},day:{width:60,marginRight:6,paddingVertical:7,gap:2,borderRadius:4,alignItems:'center',borderWidth:1,borderColor:LINE,backgroundColor:CARD},selected:{borderColor:ACCENT,backgroundColor:themeColor('rgba(22,163,74,.12)','surface')},dayLabel:{color:MUTED,fontSize:11,fontWeight:'700'},dayNumber:{color:TEXT,fontSize:16,fontWeight:'900'},leagueHeading:{backgroundColor:PANEL,borderWidth:1,borderColor:ACCENT,borderRadius:0,padding:12,flexDirection:'row',alignItems:'center',gap:9},leagueText:{color:ACCENT,fontSize:13,fontWeight:'800',flex:1},fixture:{borderBottomWidth:1,borderBottomColor:LINE,backgroundColor:PANEL},match:{flexDirection:'row',alignItems:'center',gap:12,padding:13},reportButton:{marginHorizontal:13,marginBottom:12,minHeight:40,paddingVertical:8,paddingHorizontal:12,borderRadius:0,borderWidth:1,borderColor:LINE,backgroundColor:themeColor('rgba(22,163,74,.05)','surface'),flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7},reportLabel:{color:ACCENT,fontSize:12,fontWeight:'800',flexShrink:1,textAlign:'center'},time:{width:61,gap:5,alignItems:'center'},timeText:{color:TEXT,fontSize:12,fontWeight:'800'},team:{flexDirection:'row',alignItems:'center',gap:9},teamName:{flex:1,fontSize:13,fontWeight:'700'},score:{color:TEXT,fontSize:16,fontWeight:'900',minWidth:24,textAlign:'center'},empty:{padding:30,gap:14,alignItems:'center'},backdrop:{flex:1,justifyContent:'center',padding:18,backgroundColor:themeColor('rgba(0,0,0,.7)','surface')},calendar:{padding:16,borderRadius:0,borderWidth:1,borderColor:LINE,backgroundColor:PANEL},
  });return{s,ACCENT,TEXT,MUTED,DANGER};
 });

@@ -8,21 +8,23 @@ import { Image,Text,View } from "react-native";
 import type { PlayerData } from "@/types";
 import { finite } from "@/utils/comparisonGroups";
 import { sportmonksLeagueImage,sportmonksTeamImage } from "@/utils/sportmonksImages";
-import { getThemed_scoreColor as __getThemed_scoreColor,getThemed_comparisonStyles as __getThemed_styles,compactPlayerName,roleDistribution,uppercaseLabel,type ComparisonTheme } from "./comparisonAppearance";
+import { getThemed_workspaceComparisonStyles, getThemed_scoreColor as __getThemed_scoreColor,getThemed_comparisonStyles as __getThemed_styles,compactPlayerName,roleDistribution,uppercaseLabel,type ComparisonTheme } from "./comparisonAppearance";
 
 function IdentityValue({
   value,
   imageUrl,
   kind,
   color,
+  workspace = false,
 }: {
   value: string;
   imageUrl?: string;
   kind: "team" | "league";
   color: string;
+  workspace?: boolean;
 }) {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles} = themed;
+  const styles = workspace ? themed.workspaceStyles : themed.styles;
 
   const [failed, setFailed] = React.useState(false);
   React.useEffect(() => setFailed(false), [imageUrl]);
@@ -36,9 +38,9 @@ function IdentityValue({
           onError={() => setFailed(true)}
           style={styles.identityPillLogo}
         />
-      ) : (
+      ) : !workspace ? (
         <Icon size={16} color={color} />
-      )}
+      ) : null}
       <Text numberOfLines={1} style={[styles.identityPillValue, { flex: 1 }]}>
         {value}
       </Text>
@@ -54,6 +56,7 @@ export default function ComparisonIdentityCard({
   testID,
   slotColor,
   scoreVisibility = { potential: true, form: true },
+  workspace = false,
 }: {
   player: PlayerData;
   label: string;
@@ -62,13 +65,15 @@ export default function ComparisonIdentityCard({
   testID?: string;
   slotColor?: string;
   scoreVisibility?: { potential: boolean; form: boolean };
+  workspace?: boolean;
 }) {
   const themed = useThemedStyles(getModuleTheme);
-  const {ACCENT, styles, MUTED, scoreColor} = themed;
+  const {ACCENT, MUTED, scoreColor} = themed;
+  const styles = workspace ? themed.workspaceStyles : themed.styles;
 
   const { t, i18n } = useTranslation();
   const player = data;
-  const accent = slotColor ?? theme?.accent ?? ACCENT;
+  const accent = workspace ? themed.JADE : slotColor ?? theme?.accent ?? ACCENT;
   const teamLogoUrl = player.meta?.teamLogoUrl || sportmonksTeamImage(player.meta?.teamId);
   const leagueLogoUrl = player.meta?.leagueLogoUrl || sportmonksLeagueImage(player.meta?.leagueId);
   const portraitUrl = player.entityType === "league"
@@ -119,15 +124,15 @@ export default function ComparisonIdentityCard({
       style={[
         styles.playerHeader,
         theme && { backgroundColor: theme.card },
-        { borderColor: slotColor ?? theme?.accent ?? ACCENT, borderWidth: 1.5 },
+        !workspace && { borderColor: slotColor ?? theme?.accent ?? ACCENT, borderWidth: 1.5 },
       ]}
     >
       <View style={styles.playerIntroRow}>
         <View style={styles.playerIdentityLead}>
-          <View style={[styles.playerPortraitFrame, {borderColor:accent}]}>
+          <View style={[styles.playerPortraitFrame, {borderColor:workspace ? themed.LINE : accent}]}>
             {portraitUrl && !portraitFailed
               ? <Image source={{uri:portraitUrl}} resizeMode="contain" onError={()=>setPortraitFailed(true)} style={styles.playerPortrait}/>
-              : player.entityType === "league"
+              : player.entityType === "league" && !workspace
                 ? <Trophy size={24} color={accent}/>
                 : <Text style={[styles.playerPortraitInitials,{color:accent}]}>{initials}</Text>}
           </View>
@@ -135,21 +140,18 @@ export default function ComparisonIdentityCard({
             <Text
               style={[
                 styles.playerSlotLabel,
-                slotColor ? { color: slotColor } : undefined,
+                player.entityType === 'season' && { textTransform: 'none' },
+                !workspace && slotColor ? { color: slotColor } : undefined,
               ]}
             >
               {label}
             </Text>
-            <Text numberOfLines={1} style={styles.playerName}>
-              {player
-                ? player.entityType === "league"
-                  ? player.name
-                  : compactPlayerName(player.name)
-                : "-"}
+            <Text numberOfLines={workspace ? undefined : 1} style={styles.playerName}>
+              {workspace || player.entityType === "league" ? player.name : compactPlayerName(player.name)}
             </Text>
           </View>
         </View>
-        {player.entityType !== "league" && scores.length > 0 && (
+        {!workspace && player.entityType !== "league" && scores.length > 0 && (
           <View
             testID="comparison-header-scores"
             style={{ flexDirection: "row", gap: 6 }}
@@ -179,34 +181,30 @@ export default function ComparisonIdentityCard({
                     },
                   ]}
                 >
-                  {score.value === undefined ? "-" : Math.round(score.value)}
+                  {score.value === undefined ? "" : Math.round(score.value)}
                 </Text>
               </View>
             ))}
           </View>
         )}
       </View>
-      {player.entityType === "league" && scores.length > 0 && (
+      {(workspace || player.entityType === "league") && scores.length > 0 && (
         <View style={styles.headerScoreRow}>
           {scores.map((score) => (
             <View key={score.label} style={styles.headerScorePill}>
               <Text numberOfLines={1} style={styles.headerScoreLabel}>
-                {upper(score.label)}
+                {workspace && score.label === "POT" ? t("potential", "Potential")
+                  : workspace && score.label === "FORM" ? t("form", "Form")
+                    : workspace ? score.label : upper(score.label)}
               </Text>
               <Text
                 style={[
                   styles.headerScoreValue,
-                  score.value !== undefined
-                    ? {
-                        color:
-                          player.entityType === "league"
-                            ? ACCENT
-                            : scoreColor(score.value),
-                      }
-                    : styles.headerScoreValueMissing,
+                  score.value === undefined && styles.headerScoreValueMissing,
+                  !workspace && score.value !== undefined && { color: ACCENT },
                 ]}
               >
-                {score.value !== undefined ? Math.round(score.value) : "-"}
+                {score.value !== undefined ? Math.round(score.value) : ""}
               </Text>
             </View>
           ))}
@@ -224,9 +222,9 @@ export default function ComparisonIdentityCard({
                 )}
               </Text>
               {player.entityType === "league" ? (
-                <Text numberOfLines={1} style={styles.identityPillValue}>{physicalValue || "-"}</Text>
+                <Text numberOfLines={1} style={styles.identityPillValue}>{physicalValue || ""}</Text>
               ) : (
-                <IdentityValue value={player.meta?.team ?? "-"} imageUrl={teamLogoUrl} kind="team" color={accent}/>
+                <IdentityValue value={player.meta?.team ?? ""} imageUrl={teamLogoUrl} kind="team" color={accent} workspace={workspace}/>
               )}
             </View>
             <View style={styles.identityPill}>
@@ -234,7 +232,7 @@ export default function ComparisonIdentityCard({
                 {upper(t("age", "Age"))}
               </Text>
               <Text numberOfLines={1} style={styles.identityPillValue}>
-                {player?.meta?.age ? `${player.meta.age}` : "-"}
+                {player?.meta?.age}
               </Text>
             </View>
           </View>
@@ -250,16 +248,16 @@ export default function ComparisonIdentityCard({
                   )}
                 </Text>
                 {player.entityType === "league" ? (
-                  <Text numberOfLines={1} style={styles.identityPillValue}>{physicalValue || "-"}</Text>
+                  <Text numberOfLines={1} style={styles.identityPillValue}>{physicalValue || ""}</Text>
                 ) : (
-                  <IdentityValue value={player.meta?.team ?? "-"} imageUrl={teamLogoUrl} kind="team" color={accent}/>
+                  <IdentityValue value={player.meta?.team ?? ""} imageUrl={teamLogoUrl} kind="team" color={accent} workspace={workspace}/>
                 )}
               </View>
               <View style={styles.identityPill}>
                 <Text numberOfLines={1} style={styles.identityPillLabel}>
                   {upper(t("league", "League"))}
                 </Text>
-                <IdentityValue value={player?.meta?.league ?? "-"} imageUrl={leagueLogoUrl} kind="league" color={accent}/>
+                <IdentityValue value={player?.meta?.league ?? ""} imageUrl={leagueLogoUrl} kind="league" color={accent} workspace={workspace}/>
               </View>
             </View>
             <View style={styles.identityPillRow}>
@@ -268,7 +266,7 @@ export default function ComparisonIdentityCard({
                   {upper(t("age", "Age"))}
                 </Text>
                 <Text numberOfLines={1} style={styles.identityPillValue}>
-                  {player?.meta?.age ? `${player.meta.age}` : "-"}
+                  {player?.meta?.age}
                 </Text>
               </View>
               <View style={styles.identityPill}>
@@ -276,7 +274,7 @@ export default function ComparisonIdentityCard({
                   {upper(t("country", "Country"))}
                 </Text>
                 <Text numberOfLines={1} style={styles.identityPillValue}>
-                  {player?.meta?.nationality ?? "-"}
+                  {player?.meta?.nationality ?? ""}
                 </Text>
               </View>
             </View>
@@ -306,7 +304,7 @@ export default function ComparisonIdentityCard({
                 {upper(t("physical", "Physical"))}
               </Text>
               <Text style={styles.identityPillValue}>
-                {physicalValue || "-"}
+                {physicalValue || ""}
               </Text>
             </View>
           </View>
@@ -332,9 +330,7 @@ export default function ComparisonIdentityCard({
               </View>
             ))}
           </View>
-        ) : (
-          <Text style={styles.headerRoleMissing}>-</Text>
-        )}
+        ) : null}
       </View>
     </View>
   );
@@ -342,9 +338,9 @@ export default function ComparisonIdentityCard({
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, MUTED, themeColor} = colors;
+  const {ACCENT, JADE, LINE, MUTED, themeColor} = colors;
   const styles = __getThemed_styles(colors);
   const scoreColor = __getThemed_scoreColor(colors);
 
-  return {ACCENT, MUTED, styles, scoreColor, themeColor};
+  return {ACCENT, JADE, LINE, MUTED, styles, scoreColor, themeColor, workspaceStyles: getThemed_workspaceComparisonStyles(colors)};
 });

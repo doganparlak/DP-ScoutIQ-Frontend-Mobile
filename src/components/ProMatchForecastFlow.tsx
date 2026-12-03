@@ -1,6 +1,6 @@
 import React from 'react';
-import {ActivityIndicator, FlatList, Image, Modal, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
-import {CalendarDays, CalendarSearch, ChartNoAxesCombined, Check, ChevronDown, ChevronRight, RotateCcw, Search, ShieldCheck, Trophy, X} from 'lucide-react-native';
+import {ActivityIndicator, FlatList, Modal, Pressable, Text, TextInput, View} from 'react-native';
+import {Check, ChevronDown, X} from 'lucide-react-native';
 import {useTranslation} from 'react-i18next';
 import {useFocusEffect} from '@react-navigation/native';
 import {createThemedStyles, useThemedStyles, type ThemeColors} from '@/theme';
@@ -8,17 +8,21 @@ import {getTeamFixtureOptions, searchTeamFixtures, type MatchFixture, type Match
 import {getProForecastAccess, readProForecastSearch, unlockProForecast, writeProForecastSearch, type ProForecastSearch} from '@/services/proMatchForecast';
 import {normalizeSearchText, optionMatchesSearch} from '@/utils/searchSuggestions';
 import {predictionDateTime} from '@/utils/predictionPresentation';
+import {sportmonksLeagueImage, sportmonksTeamImage} from '@/utils/sportmonksImages';
+import MatchCrest from './MatchCrest';
+import PortfolioFilters from './PortfolioFilters';
+import {ProButton} from './ProWorkspaceControls';
 import PreMatchForecast from './PreMatchForecast';
 import {TutorialPageGuide} from './Tutorial';
 
 const starts = (value: string) => new Date(value.replace(' ', 'T') + (/Z$|[+-]\d\d:\d\d$/.test(value) ? '' : 'Z')).getTime();
 const upcoming = (fixture: MatchFixture) => ['NS', 'TBA'].includes(fixture.state?.code?.toUpperCase()) && starts(fixture.startingAt) > Date.now();
 
-export default function ProMatchForecastFlow({userId, disabled=false, preview=false, onOpenPlans, onAccessRequired, onCreditsChanged, onBusyChange}: {
-  userId: number; disabled?: boolean; preview?: boolean; onOpenPlans: () => void; onAccessRequired: () => void;
+export default function ProMatchForecastFlow({userId, disabled=false, preview=false, unlimited=false, onOpenPlans, onAccessRequired, onCreditsChanged, onBusyChange}: {
+  userId: number; disabled?: boolean; preview?: boolean; unlimited?: boolean; onOpenPlans: () => void; onAccessRequired: () => void;
   onCreditsChanged: () => void; onBusyChange: (busy: boolean) => void;
 }) {
-  const {s, PURPLE, MUTED, TEXT} = useThemedStyles(getTheme);
+  const {s, JADE, MUTED, TEXT} = useThemedStyles(getTheme);
   const {i18n} = useTranslation(), tr = i18n.language.startsWith('tr');
   const [options, setOptions] = React.useState<TeamFixtureOptions>({teams: [], leagues: []});
   const [leagueId, setLeagueId] = React.useState<number>();
@@ -85,6 +89,14 @@ export default function ProMatchForecastFlow({userId, disabled=false, preview=fa
     setForecast(undefined); setSelected(fixture);
     if (lastSearch.current) {lastSearch.current = {...lastSearch.current, selectedId: fixture.fixtureId}; void writeProForecastSearch(userId, lastSearch.current);}
   }
+  function changeMatch() {
+    setSelected(null);
+    setForecast(undefined);
+    if (lastSearch.current) {
+      lastSearch.current = {...lastSearch.current, selectedId: null};
+      void writeProForecastSearch(userId, lastSearch.current);
+    }
+  }
   async function search() {
     if (!teamId || openingRef.current) return;
     const team = options.teams.find(t => t.id === teamId);
@@ -128,65 +140,136 @@ export default function ProMatchForecastFlow({userId, disabled=false, preview=fa
   const busy = opening || loading, blocked = disabled || busy || !hydrated;
   const visible = fixtures.filter(upcoming);
   const league = options.leagues.find(l => l.id === leagueId);
-  const choices = (selector === 'league' ? options.leagues.map(l => ({id:l.id,name:`${l.country || '—'} | ${l.name}`})) : options.teams).filter(item => optionMatchesSearch(item.name, normalizeSearchText(query)));
-  return <View style={s.flow}>
-    {!forecast && <>
-    <View style={s.fields}>{(['league','team'] as const).map(field => <View key={field} style={s.field}>
-      <Text style={s.label}>{field==='league'?(tr?'Lig':'League'):(tr?'Takım':'Team')}</Text>
-      <Pressable accessibilityRole="button" disabled={blocked || optionsLoading} style={[s.input, (blocked || optionsLoading) && s.disabled]} onPress={() => {setQuery(''); setSelector(field);}}>
-        <Text numberOfLines={1} style={[s.inputText, {color: (field==='league'?league:teamId) ? TEXT : MUTED}]}>{field==='league' ? (league?`${league.country || '—'} | ${league.name}`:(tr?'Tüm ligler':'All leagues')) : (options.teams.find(t=>t.id===teamId)?.name || teamName || (tr?'Takım seç':'Select team'))}</Text><ChevronDown size={16} color={PURPLE}/>
-      </Pressable>
-    </View>)}</View>
-    <Text style={s.hint}>{tr?'Takımın tüm organizasyonlardaki yaklaşan maçları.':'Upcoming fixtures across all of the team’s competitions.'}</Text>
-    <View style={s.actions}><Pressable accessibilityRole="button" disabled={blocked || !teamId || optionsLoading} onPress={()=>void search()} style={[s.button, (blocked || !teamId || optionsLoading) && s.disabled]}>{loading?<ActivityIndicator color={PURPLE}/>:<Search size={16} color={PURPLE}/>}<Text style={s.buttonText}>{tr?'Maçları Göster':'Show Matches'}</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={tr?'Filtreleri temizle':'Clear filters'} disabled={blocked} onPress={()=>{setLeagueId(undefined);setTeamId(undefined);setTeamName('');clearResults();}} style={s.reset}><RotateCcw size={18} color={PURPLE}/></Pressable></View>
-    {optionsLoading && <ActivityIndicator color={PURPLE}/>}
-    {!!error && <View style={{gap:8}}><Text style={s.hint}>{error}</Text><Pressable accessibilityRole="button" onPress={()=>setRetry(n=>n+1)}><Text style={s.buttonText}>{tr?'Yeniden Dene':'Retry'}</Text></Pressable></View>}
-    {searched && !loading && <View style={s.fixtures}><Text style={s.label}>{tr?'Maç Seçimi':'Select Match'}</Text>
-      {!visible.length ? <Text style={s.hint}>{tr?'Bu takım için yaklaşan maç bulunamadı.':'No upcoming fixtures found for this team.'}</Text> : <ScrollView nestedScrollEnabled style={{maxHeight:320}} contentContainerStyle={{gap:8}}>{visible.slice(0,limit).map(fixture=><Pressable key={fixture.fixtureId} accessibilityRole="radio" accessibilityState={{selected:selected?.fixtureId===fixture.fixtureId}} disabled={blocked} onPress={()=>choose(fixture)} style={[s.fixture, selected?.fixtureId===fixture.fixtureId && s.selected]}><View style={{flex:1,gap:5}}><Text style={s.fixtureName}>{fixture.homeTeam.name} – {fixture.awayTeam.name}</Text><Text style={s.hint}>{fixture.league.name} · {predictionDateTime(fixture.startingAt,tr)}</Text></View>{selected?.fixtureId===fixture.fixtureId?<Check size={18} color={PURPLE}/>:<ChevronRight size={18} color={MUTED}/>}</Pressable>)}{visible.length>limit&&<Pressable accessibilityRole="button" onPress={()=>setLimit(n=>n+10)} style={s.button}><Text style={s.buttonText}>{tr?'Daha Fazla Maç':'More Matches'}</Text></Pressable>}</ScrollView>}
-    </View>}
+  const competition = (item: {country?: string | null; name: string}) => [item.country, item.name].filter(Boolean).join(' · ');
+  const choices = (selector === 'league' ? options.leagues.map(item => ({id:item.id,name:competition(item)})) : options.teams)
+    .filter(item => optionMatchesSearch(item.name, normalizeSearchText(query)));
+  const clear = () => {
+    setLeagueId(undefined); setTeamId(undefined); setTeamName(''); clearResults();
+  };
+  return <View style={s.flow} testID="pro-forecast-workspace">
+    {!selected && <>
+      <PortfolioFilters active={!!(leagueId || teamId)} clearDisabled={blocked} onClear={clear} footer={
+        <ProButton testID="pro-forecast-search" primary disabled={blocked || !teamId || optionsLoading} onPress={()=>void search()}
+          label={loading ? (tr?'Maçlar yükleniyor…':'Loading matches…') : (tr?'Maçları Göster':'Show Matches')}/>
+      }>
+        <View style={s.fields}>{(['league','team'] as const).map(field => <View key={field} style={s.field}>
+          <Text style={s.label}>{field==='league'?(tr?'Lig':'League'):(tr?'Takım':'Team')}</Text>
+          <Pressable testID={`pro-forecast-${field}`} accessibilityRole="button" disabled={blocked || optionsLoading}
+            style={[s.input, (blocked || optionsLoading) && s.disabled]} onPress={() => {setQuery(''); setSelector(field);}}>
+            <Text numberOfLines={1} style={[s.inputText, {color: (field==='league'?league:teamId) ? TEXT : MUTED}]}>
+              {field==='league' ? (league?competition(league):(tr?'Tüm ligler':'All leagues')) : (options.teams.find(t=>t.id===teamId)?.name || teamName || (tr?'Takım seç':'Select team'))}
+            </Text>
+            <ChevronDown size={15} color={MUTED}/>
+          </Pressable>
+        </View>)}</View>
+        <Text style={s.hint}>{tr?'Takımın tüm organizasyonlardaki yaklaşan maçları.':'Upcoming fixtures across all of the team’s competitions.'}</Text>
+      </PortfolioFilters>
+      {optionsLoading && <ActivityIndicator color={JADE}/>}
+      {!!error && <View style={s.panel}><Text accessibilityLiveRegion="polite" style={s.hint}>{error}</Text><ProButton label={tr?'Yeniden Dene':'Retry'} onPress={()=>setRetry(n=>n+1)}/></View>}
+      {searched && !loading && <View style={s.panel} testID="pro-forecast-fixtures">
+        <Text accessibilityRole="header" style={s.title}>{tr?'Yaklaşan Maçlar':'Upcoming Matches'}</Text>
+        {!visible.length && <Text style={s.hint}>{tr?'Bu takım için yaklaşan maç bulunamadı.':'No upcoming fixtures found for this team.'}</Text>}
+        {visible.slice(0,limit).map(fixture => {
+          return <Pressable testID={`pro-forecast-fixture-${fixture.fixtureId}`} key={fixture.fixtureId} accessibilityRole="button" disabled={blocked}
+            onPress={()=>choose(fixture)} style={({pressed}) => [s.fixture, pressed && s.selected]}>
+            <View style={s.fixtureDetails}>
+              {[fixture.homeTeam,fixture.awayTeam].map((team, index)=><View style={s.metadataRow} key={index}>
+                <MatchCrest imageUrl={team.imageUrl} fallback={sportmonksTeamImage(team.id)}/>
+                <Text style={s.fixtureName}>{team.name}</Text>
+              </View>)}
+              <View style={s.metadataRow}>
+                <MatchCrest imageUrl={fixture.league.imageUrl} fallback={sportmonksLeagueImage(fixture.league.id)} league size={13}/>
+                <Text style={s.hint}>{fixture.league.name} · {predictionDateTime(fixture.startingAt,tr)}</Text>
+              </View>
+            </View>
+          </Pressable>;
+        })}
+        {visible.length>limit && <ProButton onPress={()=>setLimit(n=>n+10)} label={tr?'Daha Fazla Maç':'More Matches'}/>}
+      </View>}
     </>}
-    <TutorialPageGuide page="proForecast" frame={1} summaryLines={0}/>
-    {selected && <View style={s.match}>
-      <View style={s.matchCard}>
+    <TutorialPageGuide page="proForecast" frame={1}/>
+    {selected && <>
+      <View style={s.panel} testID="pro-forecast-selected">
         <View style={s.matchHeading}>
-          <Text style={s.matchTitle}>{tr?'Seçilen Maç':'Selected Match'}</Text>
-          {!!forecast && <Pressable accessibilityRole="button" onPress={()=>{setSelected(null);setForecast(undefined);}} style={s.changeMatch}><CalendarSearch size={16} color={PURPLE}/><Text style={s.buttonText}>{tr?'Maçı Değiştir':'Change Match'}</Text></Pressable>}
+          <Text accessibilityRole="header" style={s.title}>{tr?'Seçilen Maç':'Selected Match'}</Text>
+          <Pressable testID="pro-forecast-change" accessibilityRole="button" disabled={opening}
+            onPress={changeMatch} style={[s.changeMatch, opening && s.disabled]}>
+            <Text style={s.changeText}>{tr?'Maçı Değiştir':'Change Match'}</Text>
+          </Pressable>
         </View>
-        {!forecast ? <View style={s.teams}>
-          {[selected.homeTeam,selected.awayTeam].map((team,index)=><React.Fragment key={team.id}>
-            {index===1&&<View style={s.versus}><Text style={s.versusText}>VS</Text></View>}
-            <View style={s.team}><View style={s.crestWrap}>{team.imageUrl?<Image source={{uri:team.imageUrl}} style={s.crest} resizeMode="contain"/>:<ShieldCheck size={38} color={PURPLE}/>}</View><Text style={s.teamName}>{team.name}</Text></View>
-          </React.Fragment>)}
-        </View> : <Text style={s.selectedMatchName}>{selected.homeTeam.name} – {selected.awayTeam.name}</Text>}
-        <View style={s.matchMetadata}>
-          <View style={s.leagueBadge}><Trophy size={14} color={PURPLE}/><Text style={s.leagueName}>{selected.league.name}</Text></View>
-          <View style={s.kickoff}><CalendarDays size={14} color={MUTED}/><Text style={s.kickoffText}>{predictionDateTime(selected.startingAt,tr)}</Text></View>
+        <View style={s.teams}>
+          {[selected.homeTeam, selected.awayTeam].map((team, index)=><View style={s.team} key={index}>
+            <MatchCrest imageUrl={team.imageUrl} fallback={sportmonksTeamImage(team.id)} size={32}/>
+            <Text style={s.teamName}>{team.name}</Text>
+            <Text style={s.hint}>{index === 0 ? (tr?'Ev sahibi':'Home') : (tr?'Deplasman':'Away')}</Text>
+          </View>)}
         </View>
-        {checking?<View style={{gap:8}}><ActivityIndicator color={PURPLE}/><Text style={s.hint}>{tr?'Öngörü yükleniyor…':'Loading forecast…'}</Text></View>:!forecast?<>
-          <Text style={s.hint}>{unlocked ? (tr?'Bu maç zaten açık. Yeniden yüklemek kredi kullanmaz.':'This match is already unlocked. Reloading uses no additional credit.') : (tr?'İlk açılışta 1 kredi kullanılır. Bu maçı tekrar açmak ücretsizdir.':'Opening costs 1 credit. Reopening this match is free.')}</Text>
-          <Pressable accessibilityRole="button" disabled={blocked || !upcoming(selected)} style={[s.button,(blocked || !upcoming(selected))&&s.disabled]} onPress={()=>void openForecast()}>{opening?<ActivityIndicator color={PURPLE}/>:<ChartNoAxesCombined size={18} color={PURPLE}/>}<Text style={s.buttonText}>{opening?(tr?'Hazırlanıyor…':'Preparing…'):(unlocked ? (tr?'Yeniden Yükle':'Reload Forecast') : (tr?'Öngörüyü Aç':'Open Forecast'))}</Text></Pressable>
-          {!upcoming(selected)&&<Text style={s.hint}>{tr?'Bu maç başladı. Yeni bir öngörü için yaklaşan bir maç seç.':'This match has started. Select an upcoming fixture for a new forecast.'}</Text>}
-        </>:null}
-        {!!accessError&&<Text accessibilityLiveRegion="polite" style={s.hint}>{accessError}</Text>}
+        <View style={s.metadataRow}>
+          <MatchCrest imageUrl={selected.league.imageUrl} fallback={sportmonksLeagueImage(selected.league.id)} league/>
+          <Text style={s.hint}>{selected.league.name} · {predictionDateTime(selected.startingAt,tr)}</Text>
+        </View>
+        {checking ? <View style={s.metadataRow}><ActivityIndicator color={JADE}/><Text style={s.hint}>{tr?'Öngörü yükleniyor…':'Loading forecast…'}</Text></View> : !forecast && <>
+          {!unlimited && <Text style={s.hint}>{unlocked ? (tr?'Bu maç zaten açık. Yeniden yüklemek kredi kullanmaz.':'This match is already unlocked. Reloading uses no additional credit.') : (tr?'İlk açılışta 1 kredi kullanılır. Bu maçı tekrar açmak ücretsizdir.':'Opening costs 1 credit. Reopening this match is free.')}</Text>}
+          <ProButton testID="pro-forecast-open" primary disabled={blocked || !upcoming(selected)} onPress={()=>void openForecast()}
+            label={opening ? (tr?'Hazırlanıyor…':'Preparing…') : (unlocked ? (tr?'Yeniden Yükle':'Reload Forecast') : (tr?'Öngörüyü Aç':'Open Forecast'))}/>
+          {!upcoming(selected) && <Text style={s.hint}>{tr?'Bu maç başladı. Yeni bir öngörü için yaklaşan bir maç seç.':'This match has started. Select an upcoming fixture for a new forecast.'}</Text>}
+        </>}
+        {!!accessError && <Text accessibilityLiveRegion="polite" style={s.hint}>{accessError}</Text>}
       </View>
-      {!!forecast&&!checking&&<PreMatchForecast key={selected.fixtureId} fixtureId={selected.fixtureId} active tr={tr} free={false} onOpenPlans={onOpenPlans} providedForecast={forecast}/>}
-    </View>}
-    <Modal transparent visible={!!selector} animationType="fade" onRequestClose={()=>setSelector(null)}><View style={s.backdrop}><View style={s.modal}>
-      <View style={s.modalHeading}><Text style={s.title}>{selector==='league'?(tr?'Lig':'League'):(tr?'Takım':'Team')}</Text><Pressable accessibilityRole="button" accessibilityLabel={tr?'Kapat':'Close'} onPress={()=>setSelector(null)} hitSlop={10}><X size={22} color={MUTED}/></Pressable></View>
-      <TextInput value={query} onChangeText={setQuery} placeholder={tr?'Ara…':'Search…'} placeholderTextColor={MUTED} style={[s.input,{color:TEXT}]} autoCorrect={false}/>
-      <FlatList keyboardShouldPersistTaps="handled" data={choices} keyExtractor={item=>String(item.id)} initialNumToRender={20} ListHeaderComponent={selector==='league'?<Pressable style={s.option} onPress={()=>{setLeagueId(undefined);clearResults();setSelector(null);}}><Text style={s.buttonText}>{tr?'Tüm ligler':'All leagues'}</Text></Pressable>:null} ListEmptyComponent={<Text style={s.hint}>{tr?'Sonuç bulunamadı.':'No results found.'}</Text>} renderItem={({item})=><Pressable accessibilityRole="radio" accessibilityState={{selected:item.id===(selector==='league'?leagueId:teamId)}} style={s.option} onPress={()=>{clearResults();if(selector==='league'){setLeagueId(item.id);setTeamId(undefined);setTeamName('');}else{setTeamId(item.id);setTeamName(item.name);}setSelector(null);}}><Text style={s.inputText}>{item.name}</Text></Pressable>}/>
-    </View></View></Modal>
+      {!!forecast && !checking && <PreMatchForecast workspace key={selected.fixtureId} fixtureId={selected.fixtureId} active tr={tr} free={false} onOpenPlans={onOpenPlans} providedForecast={forecast}/>}
+    </>}
+    <Modal transparent visible={!!selector} animationType="fade" onRequestClose={()=>setSelector(null)}>
+      <View style={s.backdrop}><View style={s.modal} accessibilityViewIsModal>
+        <View style={s.matchHeading}>
+          <Text accessibilityRole="header" style={s.title}>{selector==='league'?(tr?'Lig':'League'):(tr?'Takım':'Team')}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr?'Kapat':'Close'} onPress={()=>setSelector(null)} style={s.close}><X size={20} color={MUTED}/></Pressable>
+        </View>
+        <TextInput testID="pro-forecast-picker-search" value={query} onChangeText={setQuery} placeholder={tr?'Ara…':'Search…'} placeholderTextColor={MUTED} style={[s.input,{color:TEXT}]} autoCorrect={false}/>
+        <FlatList keyboardShouldPersistTaps="handled" data={choices} keyExtractor={item=>String(item.id)} initialNumToRender={20}
+          ListHeaderComponent={selector==='league' ? <Pressable accessibilityRole="button" style={s.option} onPress={()=>{setLeagueId(undefined);clearResults();setSelector(null);}}><Text style={s.changeText}>{tr?'Tüm ligler':'All leagues'}</Text></Pressable> : null}
+          ListEmptyComponent={<Text style={s.hint}>{tr?'Sonuç bulunamadı.':'No results found.'}</Text>}
+          renderItem={({item})=>{
+            const isSelected = item.id === (selector==='league' ? leagueId : teamId);
+            return <Pressable testID={`pro-forecast-option-${item.id}`} accessibilityRole="radio" accessibilityState={{selected:isSelected}}
+              style={[s.option,isSelected && s.selected]} onPress={()=>{
+                clearResults();
+                if(selector==='league'){setLeagueId(item.id);setTeamId(undefined);setTeamName('');}
+                else{setTeamId(item.id);setTeamName(item.name);}
+                setSelector(null);
+              }}><Text style={s.inputText}>{item.name}</Text>{isSelected && <Check size={16} color={JADE}/>}</Pressable>;
+          }}/>
+      </View></View>
+    </Modal>
   </View>;
 }
 
-const getTheme=createThemedStyles((c:ThemeColors)=>{
- const {CARD,LINE,TEXT,MUTED,PANEL,themeColor}=c, PURPLE=themeColor('#A78BFA','text');
- const s={flow:{gap:14},fields:{flexDirection:'row' as const,gap:10},field:{flex:1,minWidth:0,gap:6},label:{color:TEXT,fontSize:13,fontWeight:'800' as const},hint:{color:MUTED,fontSize:12,lineHeight:19},input:{borderWidth:1,borderColor:LINE,borderRadius:12,padding:11,minHeight:46,flexDirection:'row' as const,alignItems:'center' as const,gap:6,backgroundColor:CARD},inputText:{flex:1,minWidth:0,color:TEXT,fontSize:13},actions:{flexDirection:'row' as const,gap:10},button:{flex:1,minHeight:46,borderWidth:1,borderColor:PURPLE,borderRadius:12,padding:11,flexDirection:'row' as const,alignItems:'center' as const,justifyContent:'center' as const,gap:8,backgroundColor:themeColor('rgba(167,139,250,.08)','surface')},buttonText:{color:PURPLE,fontSize:12,fontWeight:'800' as const,textAlign:'center' as const,flexShrink:1},reset:{padding:12,justifyContent:'center' as const},disabled:{opacity:.45},fixtures:{gap:10},fixture:{borderWidth:1,borderColor:LINE,borderRadius:12,padding:12,flexDirection:'row' as const,alignItems:'center' as const,gap:8,backgroundColor:CARD},selected:{borderColor:PURPLE,backgroundColor:themeColor('rgba(167,139,250,.08)','surface')},fixtureName:{color:TEXT,fontSize:13,lineHeight:19,fontWeight:'700' as const},match:{gap:16},
- matchCard:{borderWidth:1,borderColor:`${PURPLE}60`,borderRadius:18,padding:14,gap:15,backgroundColor:themeColor('rgba(167,139,250,.04)','surface')},
- matchHeading:{flexDirection:'row' as const,alignItems:'center' as const,justifyContent:'space-between' as const,flexWrap:'wrap' as const,gap:10},matchTitle:{color:PURPLE,fontSize:12,fontWeight:'800' as const},
- changeMatch:{minHeight:38,borderWidth:1,borderColor:`${PURPLE}50`,borderRadius:10,paddingHorizontal:9,paddingVertical:7,flexDirection:'row' as const,alignItems:'center' as const,gap:6},
- teams:{flexDirection:'row' as const,alignItems:'flex-start' as const,gap:10},team:{flex:1,minWidth:0,alignItems:'center' as const,gap:9},crestWrap:{width:60,height:60,borderRadius:17,backgroundColor:CARD,alignItems:'center' as const,justifyContent:'center' as const},crest:{width:48,height:48},teamName:{color:TEXT,fontSize:14,lineHeight:20,fontWeight:'800' as const,textAlign:'center' as const},
- versus:{height:60,justifyContent:'center' as const},versusText:{color:MUTED,fontSize:11,fontWeight:'800' as const},selectedMatchName:{color:TEXT,fontSize:14,lineHeight:21,fontWeight:'800' as const},
- matchMetadata:{borderTopWidth:1,borderTopColor:LINE,paddingTop:12,gap:9},leagueBadge:{alignSelf:'flex-start' as const,flexDirection:'row' as const,alignItems:'center' as const,gap:6,borderRadius:8,paddingVertical:5,paddingHorizontal:8,backgroundColor:themeColor('rgba(167,139,250,.10)','surface')},leagueName:{color:PURPLE,fontSize:11,lineHeight:16,fontWeight:'700' as const,flexShrink:1},kickoff:{flexDirection:'row' as const,alignItems:'center' as const,gap:7},kickoffText:{color:MUTED,fontSize:11,lineHeight:17,flexShrink:1},backdrop:{flex:1,backgroundColor:'rgba(0,0,0,.65)',padding:20,justifyContent:'center' as const},modal:{maxHeight:'80%' as const,borderRadius:20,borderWidth:1,borderColor:PURPLE,backgroundColor:PANEL,padding:16,gap:14},modalHeading:{flexDirection:'row' as const,alignItems:'center' as const,justifyContent:'space-between' as const},title:{fontSize:18,color:TEXT,fontWeight:'800' as const},option:{paddingVertical:13,borderBottomWidth:1,borderBottomColor:LINE}};
- return{s,PURPLE,MUTED,TEXT};
-});
+const getTheme = createThemedStyles(({CARD, CONTROL_LINE, JADE, LINE, TEXT, MUTED, PANEL, SELECTED}: ThemeColors) => ({
+  JADE, MUTED, TEXT,
+  s: {
+    flow: {gap:12},
+    panel: {backgroundColor:PANEL,borderWidth:1,borderColor:LINE,padding:12,gap:10},
+    fields: {flexDirection:'row' as const, gap:10},
+    field: {flex:1,minWidth:0,gap:4},
+    label: {color:MUTED,fontSize:12,fontWeight:'500' as const},
+    title: {color:TEXT,fontSize:15,fontWeight:'600' as const},
+    hint: {color:MUTED,fontSize:12,lineHeight:18,flexShrink:1},
+    input: {borderWidth:1,borderColor:CONTROL_LINE,borderRadius:4,paddingHorizontal:10,minHeight:44,flexDirection:'row' as const,alignItems:'center' as const,gap:6,backgroundColor:CARD},
+    inputText: {flex:1,minWidth:0,color:TEXT,fontSize:13},
+    disabled: {opacity:.48},
+    fixture: {borderWidth:1,borderColor:LINE,padding:10,flexDirection:'row' as const,alignItems:'center' as const,gap:8,backgroundColor:CARD},
+    selected: {borderColor:JADE,backgroundColor:SELECTED},
+    fixtureDetails: {flex:1,gap:5},
+    fixtureName: {color:TEXT,fontSize:13,lineHeight:18,fontWeight:'600' as const,flexShrink:1},
+    matchHeading: {flexDirection:'row' as const,alignItems:'center' as const,justifyContent:'space-between' as const,flexWrap:'wrap' as const,gap:6},
+    changeMatch: {minHeight:44,justifyContent:'center' as const,paddingHorizontal:6},
+    changeText: {color:JADE,fontSize:13,fontWeight:'600' as const},
+    teams: {flexDirection:'row' as const,gap:8},
+    team: {flex:1,minWidth:0,alignItems:'center' as const,padding:9,gap:5,borderWidth:1,borderColor:LINE,backgroundColor:CARD},
+    teamName: {color:TEXT,fontSize:13,lineHeight:18,fontWeight:'600' as const,textAlign:'center' as const},
+    metadataRow: {flexDirection:'row' as const,alignItems:'center' as const,gap:6},
+    backdrop: {flex:1,justifyContent:'center' as const,alignItems:'center' as const,padding:20,backgroundColor:'rgba(0,0,0,0.62)'},
+    modal: {width:'100%' as const,maxWidth:560,height:'68%' as const,backgroundColor:PANEL,borderWidth:1,borderColor:LINE,padding:12,gap:8},
+    close: {width:44,height:44,alignItems:'center' as const,justifyContent:'center' as const},
+    option: {minHeight:44,paddingHorizontal:9,paddingVertical:8,borderBottomWidth:1,borderColor:LINE,flexDirection:'row' as const,alignItems:'center' as const,gap:6},
+  },
+}));

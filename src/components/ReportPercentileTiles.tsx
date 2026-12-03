@@ -10,11 +10,14 @@ import {
   type DomesticCompetition, type PercentileMetric,
 } from '@/utils/reportPercentiles';
 
-export function ReportPercentileScopeSwitch({competitions, scope, onChange}: {
-  competitions: DomesticCompetition[]; scope: string; onChange: (scope: string) => void;
+export function ReportPercentileScopeSwitch({competitions, scope, onChange, workspace = false, testIDPrefix = 'pro-inspection-scope'}: {
+  competitions: DomesticCompetition[]; scope: string; onChange: (scope: string) => void; workspace?: boolean; testIDPrefix?: string;
 }) {
   const {i18n} = useTranslation();
-  const {s, ACCENT, TEXT, MUTED} = useThemedStyles(getStyles);
+  const themed = useThemedStyles(getStyles);
+  const { TEXT, MUTED } = themed;
+  const s = workspace ? themed.workspaceStyles : themed.s;
+  const ACCENT = workspace ? themed.JADE : themed.ACCENT;
   const tr = i18n.language.startsWith('tr');
   if (!competitions.length) return null;
   const selected = scope === 'annual' ? undefined
@@ -23,7 +26,7 @@ export function ReportPercentileScopeSwitch({competitions, scope, onChange}: {
     {[{key: 'annual', name: tr ? 'Tüm müsabakalar' : 'All competitions'},
       ...competitions.map(item => ({key: String(item.leagueId), name: item.leagueName}))].map(item => {
       const active = item.key === 'annual' ? !selected : String(selected?.leagueId) === item.key;
-      return <Pressable key={item.key} accessibilityRole="button" accessibilityState={{selected: active}}
+      return <Pressable key={item.key} testID={workspace ? `${testIDPrefix}-${item.key}` : undefined} accessibilityRole="button" accessibilityState={{selected: active}}
         onPress={() => onChange(item.key)} style={[s.choice, active && {borderColor: ACCENT, backgroundColor: `${ACCENT}18`}]}>
         <Text style={[s.choiceText, {color: active ? TEXT : MUTED}]}>{item.name}</Text>
       </Pressable>;
@@ -31,8 +34,9 @@ export function ReportPercentileScopeSwitch({competitions, scope, onChange}: {
   </View>;
 }
 
-function LeagueLogo({competition}: {competition: DomesticCompetition}) {
-  const {ACCENT, s} = useThemedStyles(getStyles);
+function LeagueLogo({competition, workspace}: {competition: DomesticCompetition; workspace: boolean}) {
+  const themed = useThemedStyles(getStyles);
+  const s = workspace ? themed.workspaceStyles : themed.s;
   const [failed, setFailed] = useState<string[]>([]);
   useEffect(() => setFailed([]), [competition.leagueId, competition.leagueLogoUrl]);
   const uri = [competition.leagueLogoUrl, sportmonksLeagueImage(competition.leagueId)]
@@ -40,7 +44,7 @@ function LeagueLogo({competition}: {competition: DomesticCompetition}) {
   return <View style={s.logoFrame}>{uri
     ? <Image source={{uri}} style={s.logo} resizeMode="contain" accessibilityLabel={competition.leagueName}
         onError={() => setFailed(current => [...current, uri])}/>
-    : <Trophy size={23} color={ACCENT}/>}</View>;
+    : !workspace ? <Trophy size={23} color={themed.ACCENT}/> : null}</View>;
 }
 
 function metricUnit(metric: PercentileMetric, unit: EnterpriseMetricUnit, tr: boolean) {
@@ -49,22 +53,25 @@ function metricUnit(metric: PercentileMetric, unit: EnterpriseMetricUnit, tr: bo
   return unit === 'per90' ? '/ 90' : unit === 'total' ? (tr ? 'toplam' : 'total') : (tr ? '/ maç' : '/ match');
 }
 
-export default function ReportPercentileTiles({competition, groupKey, role, onRoleChange, unit, minimumMinutes = 300, metricLimit = Infinity, lockedContent, metricLabels}: {
+export default function ReportPercentileTiles({competition, groupKey, role, onRoleChange, unit, minimumMinutes = 300, metricLimit = Infinity, lockedContent, metricLabels, workspace = false}: {
   competition: DomesticCompetition; groupKey: string; role: string;
   onRoleChange: (role: string) => void; unit: EnterpriseMetricUnit; minimumMinutes?: number;
-  metricLimit?: number; lockedContent?: React.ReactNode; metricLabels?: readonly string[];
+  metricLimit?: number; lockedContent?: React.ReactNode; metricLabels?: readonly string[]; workspace?: boolean;
 }) {
   const {t, i18n} = useTranslation();
-  const {s, ACCENT, TEXT, MUTED, themeColor} = useThemedStyles(getStyles);
+  const themed = useThemedStyles(getStyles);
+  const { TEXT, MUTED, themeColor } = themed;
+  const s = workspace ? themed.workspaceStyles : themed.s;
+  const ACCENT = workspace ? themed.JADE : themed.ACCENT;
   const tr = i18n.language.startsWith('tr');
-  const {selectedRole, benchmark, rows} = reportPercentileRows(competition, role, groupKey, unit, metricLabels);
+  const {selectedRole, benchmark, rows} = reportPercentileRows(competition, role, groupKey, unit, metricLabels, minimumMinutes);
   const options = reportPercentileRoles(competition, groupKey, unit, metricLabels, minimumMinutes);
   if (!rows.length) return null;
-  const format = (value: number) => value.toLocaleString(tr ? 'tr-TR' : 'en-GB', {maximumFractionDigits: 2});
+  const format = (value: number) => value.toLocaleString(tr ? 'tr-TR' : 'en-GB', workspace && Math.abs(value) < 0.01 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 2 });
   const isErrors = groupKey === 'errors_discipline';
   return <View style={s.block}>
     <View style={s.scope}>
-      <View style={s.identity}><LeagueLogo competition={competition}/><View style={s.identityText}>
+      <View style={s.identity}><LeagueLogo competition={competition} workspace={workspace}/><View style={s.identityText}>
         <Text style={s.league}>{competition.leagueName}</Text>
         {!!competition.teams.length && <Text style={s.club}>{competition.teams.join(' · ')}</Text>}
       </View></View>
@@ -96,13 +103,13 @@ export default function ReportPercentileTiles({competition, groupKey, role, onRo
       </View>
     </View>
     {rows.length ? rows.slice(0, metricLimit).map(({label, metric, value, percentile}) => {
-      const color = themeColor(reportPercentileColor(percentile), 'text');
+      const color = workspace ? ACCENT : themeColor(reportPercentileColor(percentile), 'text');
       const title = String(t(`metric.${label}`, {defaultValue: label}));
-      return <View key={label} style={[s.tile, {borderColor: `${color}55`, backgroundColor: `${color}09`}]}
-        accessible accessibilityLabel={`${title}: ${value === undefined ? '—' : format(value)} ${metricUnit(metric, unit, tr)}. P${Math.round(percentile)}.`}>
-        <View style={[s.stripe, {backgroundColor: color}]}/>
+      return <View key={label} style={[s.tile, !workspace && {borderColor: `${color}55`, backgroundColor: `${color}09`}]}
+        accessible accessibilityLabel={`${title}: ${format(value)} ${metricUnit(metric, unit, tr)}. P${Math.round(percentile)}.`}>
+        {!workspace && <View style={[s.stripe, {backgroundColor: color}]}/>}
         <View style={s.tileHeading}><Text style={s.metric}>{title}</Text>{metric.lowerIsBetter && <ArrowDownRight size={16} color={color}/>}</View>
-        <View style={s.values}><View style={s.valueGroup}><Text style={s.value}>{value === undefined ? '—' : format(value)}</Text><Text style={s.unit}>{metricUnit(metric, unit, tr)}</Text></View>
+        <View style={s.values}><View style={s.valueGroup}><Text style={s.value}>{format(value)}</Text><Text style={s.unit}>{metricUnit(metric, unit, tr)}</Text></View>
           <View style={[s.rank, {backgroundColor: `${color}18`}]}><Text style={[s.rankLetter, {color}]}>P</Text><Text style={[s.rankNumber, {color}]}>{Math.round(percentile)}</Text>{percentile >= 90 && <ArrowUpRight size={14} color={color}/>}</View>
         </View>
         <View style={s.bar} accessibilityRole="progressbar" accessibilityLabel={`${title} ${tr ? 'persentil' : 'percentile'}`}
@@ -154,5 +161,24 @@ const getStyles = createThemedStyles((c: ThemeColors) => {
     scale: {flexDirection: 'row', justifyContent: 'space-between', marginTop: -5}, scaleText: {fontSize: 9, color: c.MUTED},
     detail: {fontSize: 10, lineHeight: 16, color: c.MUTED}, empty: {paddingVertical: 22, textAlign: 'center'},
   });
-  return {s, ACCENT: c.ACCENT, TEXT: c.TEXT, MUTED: c.MUTED, themeColor: c.themeColor};
+  const workspaceStyles = StyleSheet.create({
+    ...s,
+    choice: { ...s.choice, minHeight: 44, justifyContent: 'center', borderRadius: 0 },
+    choiceText: { fontSize: 12, fontWeight: '600' },
+    scope: { ...s.scope, borderRadius: 0, borderColor: c.LINE, backgroundColor: c.CARD, padding: 12 },
+    logoFrame: { ...s.logoFrame, borderRadius: 0, backgroundColor: c.PANEL },
+    scopeStats: { ...s.scopeStats, borderTopColor: c.LINE },
+    scopeStatDivider: { borderLeftWidth: 1, borderLeftColor: c.LINE },
+    role: { ...s.role, borderRadius: 0, backgroundColor: c.SELECTED },
+    roleText: { ...s.roleText, color: c.JADE },
+    contextFrame: { ...s.contextFrame, borderRadius: 0, borderColor: c.LINE, backgroundColor: c.CARD },
+    contextDirections: { ...s.contextDirections, borderTopColor: c.LINE },
+    directionText: { ...s.directionText, color: c.MUTED },
+    tile: { ...s.tile, borderRadius: 0, borderColor: c.LINE, backgroundColor: c.CARD, padding: 12 },
+    rank: { ...s.rank, borderRadius: 0 },
+    value: { ...s.value, fontSize: 20, fontWeight: '700' },
+    bar: { ...s.bar, height: 4, borderRadius: 0 },
+    fill: { height: 4, borderRadius: 0 },
+  });
+  return {s, workspaceStyles, ACCENT: c.ACCENT, JADE: c.JADE, TEXT: c.TEXT, MUTED: c.MUTED, themeColor: c.themeColor};
 });

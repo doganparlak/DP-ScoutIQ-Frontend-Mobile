@@ -32,6 +32,7 @@ type Props = {
   selectedPlayerForCard: PlayerData | null;
   onMatchup?: () => void;
   matchupDisabled?: boolean;
+  onOpenSeasonHistory?: () => void;
   onRevealPotential: () => void;
   onRevealForm: () => void;
   onAddFavoriteSuccess?: () => void;
@@ -57,6 +58,7 @@ export default function PlayerCardPP({
   selectedPlayerForCard,
   onMatchup,
   matchupDisabled,
+  onOpenSeasonHistory,
   onRevealPotential,
   onRevealForm,
   onAddFavoriteSuccess,
@@ -91,8 +93,8 @@ export default function PlayerCardPP({
 
   return (
     <View style={[styles.panel, androidCompact && styles.panelCompact, theme && { backgroundColor: theme.panel, borderColor: theme.line }]}>
-      <View style={[styles.worldCupTopStripe, { backgroundColor: theme?.accent ?? ACCENT }]} />
-      {!selectedPlayer && <View style={[FRAME_HEADING, { marginBottom: 10 }]}><UserRound size={20} color={theme?.accent ?? ACCENT} /><Text style={styles.sectionTitle}>{t("playerCard", "Player Card")}</Text></View>}
+      {worldCupMode && <View style={[styles.worldCupTopStripe, { backgroundColor: theme?.accent ?? ACCENT }]} />}
+      {!selectedPlayer && <View style={[FRAME_HEADING, { marginBottom: 10 }]}>{worldCupMode && <UserRound size={20} color={theme?.accent ?? ACCENT} />}<Text style={styles.sectionTitle}>{t("playerCard", "Player Card")}</Text></View>}
       {selectedPlayer ? (
         <>
           <TutorialHint
@@ -109,19 +111,31 @@ export default function PlayerCardPP({
           />
           <TutorialHint
             visible={tutorialStep === 'addYamalToMatchup' || tutorialStep === 'addViniciusToMatchup'}
-            title={t('tutorialAddYamalMatchupTitle', 'Add a player to Matchup Center')}
-            body={t('tutorialCardMatchupBody', 'Tap Matchup on this card to add the player and open Matchup Center.')}
+            title={t('tutorialAddYamalMatchupTitle', 'Add a player to Matchups')}
+            body={t('tutorialCardMatchupBody', 'Tap Matchup on this card to add the player and open Matchups.')}
             targetLabel={t('tutorialPressAddMatchup', 'Press Matchup')}
             onSkipAll={onTutorialSkipAll}
             arrow="down"
           />
+          {!worldCupMode && (
+            <View style={styles.cardToolbar}>
+              <Text style={styles.sectionTitle}>{t('playerCard', 'Player Card')}</Text>
+              {onOpenSeasonHistory && !tutorialActive && (
+                <Pressable testID="explore-player-season-history" accessibilityRole="button"
+                  onPress={onOpenSeasonHistory} style={({ pressed }) => [styles.historyAction, pressed && styles.pressed]}>
+                  <Text style={styles.revealScoreButtonText}>{t('careerHistory', 'Career History')}</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
           <PlayerCard
+            portfolio={!worldCupMode}
             player={selectedPlayerForCard ?? selectedPlayer}
             similarPlayerId={!worldCupMode ? selectedPlayerId ?? undefined : undefined}
             similarDisabled={tutorialActive || revealingPotential || revealingForm}
             matchupDisabled={matchupDisabled}
             onMatchup={canPressMatchup ? onMatchup : undefined}
-            heading={t("playerCard", "Player Card")}
+            heading={worldCupMode ? t("playerCard", "Player Card") : undefined}
             titleAlign="left"
             addFavoriteDisabled={!canPressPortfolio}
             onGenerateReport={onGenerateReport}
@@ -200,7 +214,7 @@ export default function PlayerCardPP({
           <View style={styles.revealActionsRow}>
             {!worldCupMode ? (
               <Pressable
-                onPress={onRevealPotential}
+                testID="player-calculate-potential" accessibilityRole="button" onPress={onRevealPotential}
                 disabled={!canPressPotential || revealingPotential || revealedPotentialForCard}
                 style={({ pressed }) => [
                   styles.revealScoreButton,
@@ -228,7 +242,7 @@ export default function PlayerCardPP({
             ) : null}
 
             <Pressable
-              onPress={onRevealForm}
+              testID="player-calculate-form" accessibilityRole="button" onPress={onRevealForm}
               disabled={!canPressForm || revealingForm || revealedFormForCard}
               style={({ pressed }) => [
                 styles.revealScoreButton,
@@ -271,20 +285,20 @@ export default function PlayerCardPP({
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {FRAME_TITLE, FRAME_STRIPE, FRAME_HEADING, TEXT, MUTED, LINE, ACCENT, CARD, PANEL, themeColor} = colors;
+  const {FRAME_TITLE, FRAME_STRIPE, FRAME_HEADING, TEXT, MUTED, LINE, ACCENT, CARD, JADE, PANEL, SELECTED, themeColor} = colors;
 
   const styles = StyleSheet.create({
   panel: {
-    borderRadius: 20,
+    borderRadius: 0,
     borderWidth: 1,
-    borderColor: ACCENT,
+    borderColor: LINE,
     backgroundColor: PANEL,
     padding: 16,
   },
   panelCompact: {
     paddingHorizontal: 12,
   },
-  sectionTitle: { ...FRAME_TITLE, flex: 1, minWidth: 0, marginBottom: 0 },
+  sectionTitle: { ...FRAME_TITLE, color: TEXT, fontWeight: '700', flex: 1, minWidth: 0, marginBottom: 0 },
   sectionTitleCompact: {
     fontSize: 15,
   },
@@ -305,7 +319,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     opacity: 0.92,
   },
   emptyCardState: {
-    borderRadius: 16,
+    borderRadius: 0,
     borderWidth: 1,
     borderColor: LINE,
     backgroundColor: CARD,
@@ -319,13 +333,15 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     flexDirection: 'row',
     gap: 10,
   },
+  cardToolbar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
+  historyAction: { minHeight: 44, maxWidth: '55%', justifyContent: 'center', paddingHorizontal: 10, borderWidth: 1, borderColor: LINE, backgroundColor: SELECTED },
   revealScoreButton: {
     flex: 1,
     minHeight: 46,
-    borderRadius: 14,
+    borderRadius: 0,
     borderWidth: 1,
-    borderColor: ACCENT,
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.12)', 'surface'),
+    borderColor: LINE,
+    backgroundColor: SELECTED,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 8,
@@ -338,13 +354,13 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     opacity: 0.45,
   },
   revealScoreButtonText: {
-    color: ACCENT,
+    color: JADE,
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '600',
     textAlign: 'center',
   },
   revealScoreButtonTextRevealed: {
-    color: ACCENT,
+    color: JADE,
   },
   emptyText: {
     color: MUTED,

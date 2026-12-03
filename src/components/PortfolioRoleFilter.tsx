@@ -11,7 +11,7 @@ const ROLE_ROWS = Array.from({ length: PLAYER_ROLE_GRID_ORDER.length / 3 }, (_, 
   PLAYER_ROLE_GRID_ORDER.slice(row * 3, row * 3 + 3),
 );
 
-export default function PortfolioRoleFilter({ value, onChange, open:controlledOpen, onOpenChange, onDone, description, minSelections=0, hideField=false }: {
+export default function PortfolioRoleFilter({ value, onChange, open:controlledOpen, onOpenChange, onDone, description, minSelections=0, hideField=false, single=false }: {
   value: string[];
   onChange: (roles: string[]) => void;
   open?:boolean;
@@ -20,6 +20,7 @@ export default function PortfolioRoleFilter({ value, onChange, open:controlledOp
   hideField?:boolean;
   description?:string;
   minSelections?:number;
+  single?: boolean;
 }) {
   const themed = useThemedStyles(getModuleTheme);
   const {styles, ACCENT, MUTED, TEXT, DANGER} = themed;
@@ -53,14 +54,17 @@ export default function PortfolioRoleFilter({ value, onChange, open:controlledOp
           {!!description && <Text style={{color:MUTED,fontSize:12,lineHeight:18}}>{description}</Text>}
           <ScrollView contentContainerStyle={styles.grid} bounces={false}>
             {ROLE_ROWS.map((row, index) => <View key={index} style={styles.row}>
-              {row.map(role => <Pressable key={role} testID={`portfolio-role-${role}`} accessibilityRole="checkbox" accessibilityLabel={role} accessibilityState={{ checked: value.includes(role) }} onPress={() => onChange(value.includes(role) ? value.filter(item => item !== role) : [...value, role])} style={({ pressed }) => [styles.role, value.includes(role) && styles.selected, pressed && { opacity: 0.75 }]}>
+              {row.map(role => <Pressable key={role} testID={`portfolio-role-${role}`} accessibilityRole={single ? 'radio' : 'checkbox'} accessibilityLabel={role} accessibilityState={single ? { selected: value.includes(role) } : { checked: value.includes(role) }} onPress={() => {
+                if (single) { onChange([role]); close(); return; }
+                onChange(value.includes(role) ? value.filter(item => item !== role) : [...value, role]);
+              }} style={({ pressed }) => [styles.role, value.includes(role) && styles.selected, pressed && { opacity: 0.75 }]}>
                 <Text style={[styles.roleText, value.includes(role) && { color: ACCENT }]}>{role}</Text>
               </Pressable>)}
             </View>)}
           </ScrollView>
           {validationAttempted && selectionInvalid && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{color:DANGER,fontSize:12,lineHeight:18}}>{tr?'En az bir rol seçmelisin.':'Select at least one role.'}</Text>}
           <View style={styles.row}>
-            <Pressable testID="portfolio-roles-clear" onPress={() => onChange([])} accessibilityRole="button" style={styles.action}><Text style={styles.value}>{tr ? 'Seçimi Temizle' : 'Clear Selection'}</Text></Pressable>
+            <Pressable testID="portfolio-roles-clear" onPress={() => { onChange([]); if (single) close(); }} accessibilityRole="button" style={styles.action}><Text style={styles.value}>{tr ? 'Seçimi Temizle' : 'Clear Selection'}</Text></Pressable>
             <Pressable testID="portfolio-roles-done" onPress={()=>{if(selectionInvalid){setValidationAttempted(true);return;}close();onDone?.();}} accessibilityRole="button" style={[styles.action, styles.selected]}><Text style={[styles.value, { color: ACCENT }]}>{tr ? 'Tamam' : 'Done'}</Text></Pressable>
           </View>
         </View>
@@ -71,21 +75,21 @@ export default function PortfolioRoleFilter({ value, onChange, open:controlledOp
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, CARD, LINE, MUTED, PANEL, TEXT, DANGER, themeColor} = colors;
+  const {JADE: ACCENT, CARD, CONTROL_LINE, LINE, MUTED, PANEL, SELECTED, TEXT, DANGER, themeColor} = colors;
 
   const styles = StyleSheet.create({
-  field: { gap: 6 }, label: { color: MUTED, fontSize: 12 },
-  input: { minHeight: 43, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 12, borderWidth: 1, borderColor: LINE, backgroundColor: CARD, paddingHorizontal: 12, paddingVertical: 10 },
-  value: { flexShrink: 1, color: TEXT, fontSize: 14, fontWeight: '600' },
+  field: { gap: 4 }, label: { color: MUTED, fontSize: 12, fontWeight: '500' },
+  input: { minHeight: 44, borderRadius: 4, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: CONTROL_LINE, backgroundColor: CARD, paddingHorizontal: 12, paddingVertical: 10 },
+  value: { flexShrink: 1, color: TEXT, fontSize: 14, fontWeight: '500' },
   backdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 18, backgroundColor: themeColor('rgba(0,0,0,0.7)', 'surface') },
-  modal: { width: '100%', maxWidth: 420, maxHeight: '90%', padding: 18, gap: 16, borderWidth: 1, borderColor: ACCENT, borderRadius: 24, backgroundColor: PANEL },
+  modal: { width: '100%', maxWidth: 420, maxHeight: '90%', padding: 18, gap: 16, borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 8 }, title: { flex: 1, color: TEXT, fontWeight: '800', fontSize: 18 },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   grid: { gap: 10 }, row: { flexDirection: 'row', gap: 10 },
-  role: { flex: 1, minWidth: 0, minHeight: 52, padding: 10, justifyContent: 'center', alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: LINE, backgroundColor: CARD },
+  role: { flex: 1, minWidth: 0, minHeight: 52, padding: 10, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: LINE, backgroundColor: CARD },
   roleText: { color: MUTED, fontWeight: '800', fontSize: 15 },
-  selected: { borderColor: ACCENT, backgroundColor: themeColor('rgba(22,163,74,0.12)', 'surface') },
-  action: { flex: 1, minHeight: 44, padding: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: LINE },
+  selected: { borderColor: ACCENT, backgroundColor: SELECTED },
+  action: { flex: 1, minHeight: 44, padding: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: LINE },
 });
   return {ACCENT, CARD, LINE, MUTED, PANEL, TEXT, DANGER, styles, themeColor};
 });

@@ -1,176 +1,78 @@
 import { useReportReward } from '@/ads/useReportReward';
-import ReportRewardProvider from './ReportRewardProvider';
-import { matchStatusLabel } from '@/utils/matchStatus';
+import { getMe, type Plan } from '@/services/api';
+import {
+  ensureSavedPostMatchSection, openSavedPostMatchReport, pollSavedPostMatchReport,
+  type MatchFixture, type PostMatchCardData, type SavedPostMatchReport,
+} from '@/services/matchPool';
 import { reportScopeMatches } from '@/services/reportAccess';
-import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
-import { Activity,ArrowRightLeft,BadgeInfo,CalendarDays,ChartNoAxesCombined,ChevronLeft,ChevronRight,CloudSun,Globe,Layers,MapPin,Shield,Trophy,UserRound,Users,X } from 'lucide-react-native';
-import { useEffect,useMemo,useRef,useState } from 'react';
-import { FlatList,Image,Modal,Pressable,ScrollView,StyleSheet,Text,View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEffect, useMemo, useState } from 'react';
 
-import { getMe,type Plan } from '@/services/api';
-import { ensureSavedPostMatchSection,openSavedPostMatchReport,pollSavedPostMatchReport,type MatchFixture,type PostMatchCardData,type SavedPostMatchReport } from '@/services/matchPool';
-import ActionSpinner from './ActionSpinner';
-import ReportPlayerPortrait from './ReportPlayerPortrait';
+import FixtureReportCard, { FixtureReportIdentity, matchReportScore } from './FixtureReportCard';
 import MatchReportLineups from './MatchReportLineups';
 import MatchReportMomentum from './MatchReportMomentum';
 import MatchReportPlayerAnalysis from './MatchReportPlayerAnalysis';
 import MatchReportPlayerPerspectives from './MatchReportPlayerPerspectives';
 import MatchReportTeamAnalysis from './MatchReportTeamAnalysis';
-import { PostMatchTacticalProfile } from './TeamReportTacticalProfile';
 import MatchReportTeamComparison from './MatchReportTeamComparison';
 import MatchReportTimeline from './MatchReportTimeline';
+import MatchReportWorkspace, { MatchReportStatus } from './MatchReportWorkspace';
 import PreMatchForecast from './PreMatchForecast';
-import {useReportForecastAvailability} from './useReportForecastAvailability';
+import { PostMatchTacticalProfile } from './TeamReportTacticalProfile';
+import { useReportForecastAvailability } from './useReportForecastAvailability';
 
 const reportSections = [
-  { id: 0, tr: 'Maç Kartı', en: 'Match Card', Icon: BadgeInfo },
-  { id: 8, tr: 'Maç Öngörüsü', en: 'Match Forecast', Icon: ChartNoAxesCombined },
-  { id: 1, tr: 'Kadro ve Diziliş', en: 'Lineup & Formation', Icon: Users },
-  { id: 2, tr: 'Maç Akışı', en: 'Match Timeline', Icon: Activity },
-  { id: 3, tr: 'Momentum', en: 'Momentum', Icon: ChartNoAxesCombined },
-  { id: 9, tr: 'Hücum Profili', en: 'Attack Profile', Icon: ChartNoAxesCombined },
-  { id: 10, tr: 'Savunma Profili', en: 'Defense Profile', Icon: Shield },
-  { id: 5, tr: 'Takım Analizi', en: 'Team Analysis', Icon: Shield },
-  { id: 7, tr: 'Oyuncu Analizi · Öne Çıkanlar', en: 'Player Analysis · Standouts', Icon: UserRound },
-  { id: 4, tr: 'Takım Karşılaştırması', en: 'Team Comparison', Icon: ArrowRightLeft },
-  { id: 6, tr: 'Oyuncu Analizi', en: 'Player Analysis', Icon: UserRound },
+  { id: 0, key: 'match-card', fill: true, tr: 'Maç Kartı', en: 'Match Card' },
+  { id: 8, key: 'forecast', tr: 'Maç Öngörüsü', en: 'Match Forecast' },
+  { id: 1, key: 'lineups', tr: 'Kadro ve Diziliş', en: 'Lineup & Formation' },
+  { id: 2, key: 'timeline', tr: 'Maç Akışı', en: 'Match Timeline' },
+  { id: 3, key: 'momentum', tr: 'Momentum', en: 'Momentum' },
+  { id: 9, key: 'attack', tr: 'Hücum Profili', en: 'Attack Profile' },
+  { id: 10, key: 'defense', tr: 'Savunma Profili', en: 'Defense Profile' },
+  { id: 5, key: 'analysis', tr: 'Takım Analizi', en: 'Team Analysis' },
+  { id: 7, key: 'standouts', tr: 'Öne Çıkan Oyuncular', en: 'Standout Players' },
+  { id: 4, key: 'comparison', tr: 'Takım Karşılaştırması', en: 'Team Comparison' },
+  { id: 6, key: 'players', tr: 'Oyuncu Analizi', en: 'Player Analysis' },
 ];
 
-const WEATHER: Record<string, string> = {
-  'clear sky': 'Açık', 'few clouds': 'Az Bulutlu', 'scattered clouds': 'Parçalı Bulutlu',
-  'broken clouds': 'Çok Bulutlu', 'overcast clouds': 'Kapalı', 'light rain': 'Hafif Yağmurlu',
-  'moderate rain': 'Yağmurlu', 'heavy intensity rain': 'Kuvvetli Yağmurlu', rain: 'Yağmurlu',
-  snow: 'Karlı', mist: 'Puslu', fog: 'Sisli', thunderstorm: 'Gök Gürültülü Fırtına',
-};
-function matchDate(value: string | undefined, tr: boolean) {
-  if (!value) return '—';
-  const date = new Date(value.replace(' ', 'T') + (/Z$|[+-]\d\d:\d\d$/.test(value) ? '' : 'Z'));
-  if (!Number.isFinite(date.getTime())) return '—';
-  const parts = new Intl.DateTimeFormat(tr ? 'tr-TR' : 'en-GB', {
-    timeZone: 'Europe/Istanbul', day: '2-digit', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(date);
-  const part = (type: string) => parts.find(value => value.type === type)?.value;
-  return `${part('day')} ${part('month')} ${part('year')} ${part('hour')}:${part('minute')}`;
-}
-
-function Team({ team, away }: { team?: PostMatchCardData['teams'][number]; away?: boolean }) {
-  const themed = useThemedStyles(getModuleTheme);
-  const {s, ACCENT, themeColor} = themed;
-
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [team?.image_url]);
-  return <View style={s.team}>
-    <View style={s.crest}>
-      {team?.image_url && !failed ? <Image source={{ uri: team.image_url }} resizeMode="contain" style={s.image} onError={() => setFailed(true)} />
-        : <Shield size={40} color={away ? themeColor('#38BDF8', 'text') : ACCENT} />}
-    </View>
-    <Text style={s.teamName}>{team?.name || '—'}</Text>
-    {!!team?.formation && <Text style={[s.formation, away && { color: themeColor('#38BDF8', 'text') }]}>{team.formation}</Text>}
-  </View>;
-}
-export function MatchCard({ data, tr, preMatch = false }: { data: PostMatchCardData; tr: boolean; preMatch?: boolean }) {
-  const themed = useThemedStyles(getModuleTheme);
-  const {s, ACCENT, themeColor} = themed;
-
-  const home = data.teams.find(team => team.location === 'home') || data.teams[0];
-  const away = data.teams.find(team => team.location === 'away') || data.teams[1];
-  const goals = (id?: number) => data.scores.find(score => score.description === 'CURRENT' && Number(score.participant_id) === id)?.score?.goals ?? '—';
-  const weather = data.weather?.description || '';
-  const facts = [
-    { label: tr ? 'Tarih ve Saat' : 'Date & Time', value: matchDate(data.fixture.starting_at, tr), Icon: CalendarDays },
-    ...(preMatch ? [{ label: tr ? 'Sezon' : 'Season', value: data.season?.name, Icon: Layers }] : []),
-    { label: tr ? 'Ülke' : 'Country', value: data.league?.country?.name, Icon: Globe },
-    { label: tr ? 'Lig' : 'League', value: data.league?.name, Icon: Trophy },
-    { label: tr ? 'Şehir' : 'City', value: data.venue?.city_name, Icon: MapPin },
-    { label: tr ? 'Stadyum' : 'Stadium', value: data.venue?.name, Icon: Shield },
-    ...(!preMatch ? [{ label: tr ? 'Hava' : 'Weather', value: tr ? WEATHER[weather.toLowerCase().trim()] || weather : weather, Icon: CloudSun }] : []),
-  ];
-  return <View style={s.content}>
-    <View style={s.hero}>
-      <View style={s.rule} />
-      <Text style={s.eyebrow}>{tr ? 'MAÇ KARTI' : 'MATCH CARD'}</Text>
-      <Text style={s.subtitle}>{tr ? 'ScoutWise tarafından oluşturuldu' : 'Created by ScoutWise'}</Text>
-      <View style={s.matchup}>
-        <Team team={home} />
-        <View style={s.scoreColumn}>
-          <Text style={s.matchday}>MATCHDAY</Text>
-          <Text style={s.vs}>VS</Text>
-          {!preMatch && <View style={s.scoreBox}><Text adjustsFontSizeToFit numberOfLines={1} style={s.score}>{goals(home?.id)} – {goals(away?.id)}</Text></View>}
-          <Text style={s.status}>{matchStatusLabel(data.state, tr)}</Text>
-        </View>
-        <Team team={away} away />
-      </View>
-      {!!(home?.coach_name || away?.coach_name) && <View style={s.coaches}>
-        <Text style={s.coachHeading}>{tr ? 'Teknik Direktörler' : 'Head Coaches'}</Text>
-        <View style={s.coachRow}>
-          {[home, away].map((team, index) => <View key={index} style={[s.coachBlock, index === 0 ? s.homeCoach : s.awayCoach]}>
-            {team?.coach_name && <>
-              <ReportPlayerPortrait imageUrl={team.coach_image_url}
-                accent={index === 0 ? ACCENT : themeColor('#38BDF8', 'text')} size={44}/>
-              <Text style={s.coachName}>{team.coach_name}</Text>
-            </>}
-          </View>)}
-        </View>
-      </View>}
-    </View>
-    <View style={s.facts}>
-      {facts.map(({ label, value, Icon }) => <View key={label} style={s.fact}>
-        <View style={s.factHeading}><Icon size={15} color={ACCENT} /><Text style={s.factLabel}>{label}</Text></View>
-        <Text style={s.factValue}>{value || '—'}</Text>
-      </View>)}
-    </View>
-    <View style={s.brand}>
-      <Text style={s.prepared}>{tr ? 'RAPORU HAZIRLAYAN' : 'REPORT PREPARED BY'}</Text>
-      <Text style={s.brandName}>SCOUT<Text style={{ color: ACCENT }}>WISE</Text></Text>
-    </View>
-  </View>;
-}
-
-export default function PostMatchReportModal({ visible, onClose, onOpenPlans, fixture, tr }: { visible: boolean; onClose: () => void; onOpenPlans: () => void; fixture: MatchFixture; tr: boolean }) {
-  const themed = useThemedStyles(getModuleTheme);
-  const {s, DANGER, ACCENT, TEXT} = themed;
-
-  const insets = useSafeAreaInsets();
-  const [plan,setPlan]=useState<Plan>('Free');
-  const [page, setPage] = useState(0);
-  const [width, setWidth] = useState(0);
+export default function PostMatchReportModal({ visible, onClose, onOpenPlans, fixture, tr }: {
+  visible: boolean;
+  onClose: () => void;
+  onOpenPlans: () => void;
+  fixture: MatchFixture;
+  tr: boolean;
+}) {
+  const [plan, setPlan] = useState<Plan>('Free');
+  const [selectedId, setSelectedId] = useState(0);
   const [data, setData] = useState<PostMatchCardData | null>(null);
   const [savedReport, setSavedReport] = useState<SavedPostMatchReport | null>(null);
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
   const hasMomentum = Boolean(data?.pressure?.some(point =>
     point.minute != null && Number.isFinite(Number(point.minute)) &&
     point.value != null && point.value !== '' && Number.isFinite(Number(point.value)) &&
     data.teams.some(team => team.id === point.team_id)
   ));
-  const {unavailable: forecastUnavailable, forecast, onUnavailable} = useReportForecastAvailability(fixture.fixtureId, true, visible);
-  const sections = useMemo(() => reportSections.filter(section => (section.id !== 3 || hasMomentum) && (section.id !== 8 || !forecastUnavailable)), [hasMomentum, forecastUnavailable]);
-  const previousSections = useRef(sections);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
-  const [retry, setRetry] = useState(0);
-  const pager = useRef<FlatList>(null);
+  const { unavailable: forecastUnavailable, forecast, onUnavailable } = useReportForecastAvailability(fixture.fixtureId, true, visible);
+  const sections = useMemo(() => reportSections.filter(section =>
+    (section.id !== 3 || hasMomentum) && (section.id !== 8 || !forecastUnavailable)), [hasMomentum, forecastUnavailable]);
+  const page = Math.max(0, sections.findIndex(section => section.id === selectedId));
+  const activeSection = sections[page].id;
+
   useEffect(()=>{if(!visible)return;let active=true;getMe().then(profile=>{if(!active)return;setPlan(profile.plan==='No Ads Monthly'||profile.plan==='Pro Monthly'||profile.plan==='Pro Yearly'?profile.plan:'Free');}).catch(()=>{if(active)setPlan('Free');});return()=>{active=false;};},[visible]);
   useEffect(() => {
-    const previous = previousSections.current;
-    if (previous === sections) return;
-    previousSections.current = sections;
-    const selectedId = previous[page]?.id;
-    const matchingIndex = sections.findIndex(section => section.id === selectedId);
-    const next = matchingIndex >= 0 ? matchingIndex : 0;
-    setPage(next);
-    pager.current?.scrollToOffset({ offset: next * width, animated: false });
-  }, [sections, page, width]);
-  useEffect(() => { if (visible) { setPage(0); pager.current?.scrollToOffset({ offset: 0, animated: false }); } }, [visible, fixture.fixtureId]);
+    if (visible) setSelectedId(0);
+  }, [visible, fixture.fixtureId]);
+  useEffect(() => {
+    if (selectedId !== activeSection) setSelectedId(activeSection);
+  }, [selectedId, activeSection]);
   useEffect(() => {
     if (!visible) return;
-    setData(null); setSavedReport(null); setLoading(true); setError(false);
+    setData(null); setSavedReport(null); setError(false);
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const update = (result: SavedPostMatchReport) => {
       if (!active) return;
       setSavedReport(result); setData(result.content?.data || null);
-      setLoading(!result.content?.data && result.status !== 'failed');
       setError(!result.content?.data && result.status === 'failed');
       if (!result.content?.data && result.status !== 'failed') timer = setTimeout(poll, 2000);
     };
@@ -179,12 +81,12 @@ export default function PostMatchReportModal({ visible, onClose, onOpenPlans, fi
         if (active) timer = setTimeout(poll, 5000);
       });
     };
-    openSavedPostMatchReport(fixture.fixtureId, tr).then(update).catch(() => { if (active) { setLoading(false); setError(true); } });
+    openSavedPostMatchReport(fixture.fixtureId, tr).then(update).catch(() => { if (active) { setError(true); } });
     return () => { active = false; if (timer) clearTimeout(timer); };
   }, [visible, fixture.fixtureId, retry, tr]);
-  const activeAiSection = sections[page]?.id === 7 ? 'player_perspectives' : null;
+  const activeAiSection = activeSection === 7 ? 'player_perspectives' : null;
   const reward = useReportReward(JSON.stringify(['post-match', fixture.fixtureId, tr]),
-    sections[page]?.id === 9 ? 'attack' : sections[page]?.id === 10 ? 'defense' : activeAiSection === 'player_perspectives' ? 'secondStandout' : undefined,
+    activeSection === 9 ? 'attack' : activeSection === 10 ? 'defense' : activeAiSection === 'player_perspectives' ? 'secondStandout' : undefined,
     visible && plan === 'Free');
   const freePerspectives = plan === 'Free' && !reward.isUnlocked('secondStandout');
   const activeReward = plan === 'Free' && (activeAiSection === 'player_perspectives' && !freePerspectives);
@@ -218,77 +120,45 @@ export default function PostMatchReportModal({ visible, onClose, onOpenPlans, fi
     return () => { active = false; if (timer) clearTimeout(timer); };
   },[visible,hasReportData,activeAiSection,fixture.fixtureId,tr,retry,needsPaidScope,activeReward]);
   const retrySections = () => setRetry(value => value + 1);
-  const openPlans=()=>{onClose();onOpenPlans();};
-  useEffect(() => { if (width) pager.current?.scrollToOffset({ offset: width * page, animated: false }); }, [width]);
-  const go = (next: number) => {
-    const index = Math.max(0, Math.min(sections.length - 1, next));
-    setPage(index); pager.current?.scrollToOffset({ offset: index * width, animated: true });
+  const openPlans = () => { onClose(); onOpenPlans(); };
+  const renderSection = (id: number) => {
+    if (!data) {
+      return <MatchReportStatus message={error
+        ? (tr ? 'Maç bilgileri yüklenemedi.' : 'Unable to load match details.')
+        : (tr ? 'Maç bilgileri yükleniyor…' : 'Loading match details…')}
+        retryLabel={tr ? 'Tekrar Dene' : 'Try Again'} onRetry={error ? retrySections : undefined} />;
+    }
+    const active = visible && activeSection === id;
+    switch (id) {
+      case 0: return <FixtureReportCard postMatch data={data} tr={tr} fixture={fixture} />;
+      case 8: return <PreMatchForecast workspace providedForecast={forecast} onUnavailable={onUnavailable} fixtureId={fixture.fixtureId}
+        tr={tr} active={active} free={plan === 'Free'} onOpenPlans={openPlans} review={data} />;
+      case 1: return <MatchReportLineups data={data} tr={tr} />;
+      case 2: return <MatchReportTimeline data={data} tr={tr} />;
+      case 3: return <MatchReportMomentum data={data} tr={tr} />;
+      case 9:
+      case 10: {
+        const kind = id === 9 ? 'attack' : 'defense';
+        return <PostMatchTacticalProfile data={data} tr={tr} kind={kind} active={active}
+          free={plan === 'Free'} rewarded={reward.isUnlocked(kind)} onOpenPlans={openPlans} />;
+      }
+      case 5: return <MatchReportTeamAnalysis data={data} tr={tr} analysis={savedReport?.content?.team_analysis} />;
+      case 7: {
+        const content = savedReport?.content;
+        const state = content?.sections?.player_perspectives;
+        const analysis = reportScopeMatches(state, !freePerspectives) ? content?.player_perspectives : undefined;
+        return <MatchReportPlayerPerspectives data={data} tr={tr} analysis={analysis}
+          loading={!analysis && state?.status !== 'failed'} error={state?.status === 'failed'}
+          onRetry={retrySections} free={freePerspectives} onOpenPlans={openPlans} />;
+      }
+      case 4: return <MatchReportTeamComparison workspace data={data} tr={tr} />;
+      case 6: return <MatchReportPlayerAnalysis data={data} tr={tr} />;
+      default: return null;
+    }
   };
-  return <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
-    <ReportRewardProvider reward={reward} onOpenPlans={openPlans}><View style={[s.backdrop, { paddingTop: Math.max(14, insets.top), paddingBottom: Math.max(14, insets.bottom) }]}>
-      <View style={s.modal}>
-        <View style={s.header}>
-          <View style={s.headerText}><Text style={s.headerTitle}>{tr ? 'Maç Sonu Raporu' : 'Post-Match Report'}</Text><Text style={s.sectionTitle}>{tr ? sections[Math.min(page, sections.length - 1)].tr : sections[Math.min(page, sections.length - 1)].en}</Text></View>
-          <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel={tr ? 'Raporu kapat' : 'Close report'}><X size={25} color={DANGER} /></Pressable>
-        </View>
-        <View style={s.pager} onLayout={event => setWidth(Math.round(event.nativeEvent.layout.width))}>
-          {width > 0 && <FlatList ref={pager} horizontal pagingEnabled data={sections} keyExtractor={item => item.en}
-            showsHorizontalScrollIndicator={false} extraData={{reward, width, data, loading, error, tr, page, savedReport, plan }}
-            getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
-            onMomentumScrollEnd={event => setPage(Math.max(0, Math.min(sections.length - 1, Math.round(event.nativeEvent.contentOffset.x / width))))}
-            renderItem={({ item, index }) => <ScrollView style={{ width }} contentContainerStyle={s.pageContent}>
-              {(index >= 0) ? loading ? <View style={s.center}><ActionSpinner size={28} color={ACCENT} /><Text style={s.subtitle}>{tr ? 'Maç bilgileri yükleniyor…' : 'Loading match details…'}</Text></View>
-                : error ? <View style={s.center}><Text style={s.subtitle}>{tr ? 'Maç bilgileri yüklenemedi.' : 'Unable to load match details.'}</Text><Pressable accessibilityRole="button" style={s.retry} onPress={() => setRetry(value => value + 1)}><Text style={s.sectionTitle}>{tr ? 'Tekrar Dene' : 'Try Again'}</Text></Pressable></View>
-                : data ? item.id === 0 ? <MatchCard data={data} tr={tr} /> : item.id === 8 ? <PreMatchForecast providedForecast={forecast} onUnavailable={onUnavailable} fixtureId={fixture.fixtureId} tr={tr} active={visible && page === index} free={plan==='Free'} onOpenPlans={openPlans} review={data} /> : (item.id === 9 || item.id === 10) ? <PostMatchTacticalProfile data={data} tr={tr}
-                  kind={item.id === 9 ? 'attack' : 'defense'} active={visible && page === index} free={plan === 'Free'}
-                  rewarded={reward.isUnlocked(item.id === 9 ? 'attack' : 'defense')} onOpenPlans={openPlans}/> : item.id === 7 ? <MatchReportPlayerPerspectives data={data} tr={tr} analysis={reportScopeMatches(savedReport?.content?.sections.player_perspectives,!freePerspectives)?savedReport?.content?.player_perspectives:undefined} loading={(!savedReport?.content?.player_perspectives || !reportScopeMatches(savedReport?.content?.sections.player_perspectives,!freePerspectives)) && savedReport?.content?.sections.player_perspectives?.status !== 'failed'} error={savedReport?.content?.sections.player_perspectives?.status === 'failed'} onRetry={retrySections} free={freePerspectives} onOpenPlans={openPlans} /> : item.id === 6 ? <MatchReportPlayerAnalysis data={data} tr={tr} /> : item.id === 5 ? <MatchReportTeamAnalysis data={data} tr={tr} analysis={savedReport?.content?.team_analysis} /> : item.id === 4 ? <MatchReportTeamComparison data={data} tr={tr} /> : item.id === 3 ? <MatchReportMomentum data={data} tr={tr} /> : item.id === 2 ? <MatchReportTimeline data={data} tr={tr} /> : <MatchReportLineups data={data} tr={tr} /> : null
-                : <View style={s.placeholder}><View style={s.rule} /><item.Icon size={36} color={ACCENT} /><Text style={s.placeholderTitle}>{tr ? item.tr : item.en}</Text><Text style={s.subtitle}>{fixture.name}</Text><Text style={s.soon}>{tr ? 'Yakında' : 'Coming soon'}</Text></View>}
-            </ScrollView>} />}
-        </View>
-        <View style={s.footer}>
-          <Pressable style={[s.nav, page === 0 && s.disabled]} disabled={page === 0} onPress={() => go(page - 1)} accessibilityRole="button" accessibilityLabel={tr ? 'Önceki bölüm' : 'Previous section'}><ChevronLeft size={22} color={TEXT} /></Pressable>
-          <View style={s.dots}>{sections.map((item, index) => <Pressable key={item.en} onPress={() => go(index)} accessibilityRole="button" accessibilityLabel={tr ? item.tr : item.en} accessibilityState={{ selected: index === page }} style={s.dotTarget}><View style={[s.dot, index === page && { backgroundColor: ACCENT }]} /></Pressable>)}</View>
-          <Pressable style={[s.nav, page === sections.length - 1 && s.disabled]} disabled={page === sections.length - 1} onPress={() => go(page + 1)} accessibilityRole="button" accessibilityLabel={tr ? 'Sonraki bölüm' : 'Next section'}><ChevronRight size={22} color={TEXT} /></Pressable>
-        </View>
-      </View>
-    </View>
-  </ReportRewardProvider></Modal>;
+
+  return <MatchReportWorkspace key={fixture.fixtureId} visible={visible} name="post-match-report" tr={tr} sections={sections}
+    page={page} onSelect={setSelectedId} onClose={onClose}
+    identity={<FixtureReportIdentity postMatch fixture={fixture} tr={tr} score={matchReportScore(fixture, data)} />}
+    renderSection={renderSection} reward={reward} onOpenPlans={openPlans} />;
 }
-
-
-const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, CARD, DANGER, LINE, MUTED, TEXT, themeColor} = colors;
-
-  const s = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: themeColor('rgba(0,0,0,.55)', 'surface'), justifyContent: 'center', alignItems: 'center', padding: 14 },
-  modal: { width: '100%', maxWidth: 620, height: '88%', borderRadius: 18, borderWidth: 1, borderColor: LINE, backgroundColor: CARD, padding: 14 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 13, borderBottomWidth: 1, borderBottomColor: LINE },
-  headerText: { flex: 1, gap: 4 }, headerTitle: { color: TEXT, fontSize: 16, fontWeight: '800' }, sectionTitle: { color: ACCENT, fontSize: 13, fontWeight: '700' },
-  pager: { flex: 1, marginVertical: 12 }, pageContent: { flexGrow: 1, paddingBottom: 4 }, content: { gap: 12 },
-  hero: { borderWidth: 1, borderColor: `${ACCENT}90`, borderRadius: 20, backgroundColor: themeColor('rgba(22,163,74,.06)', 'surface'), padding: 13 },
-  rule: { height: 3, width: '100%', backgroundColor: ACCENT, borderRadius: 3, marginBottom: 16 },
-  eyebrow: { textAlign: 'center', color: ACCENT, fontSize: 11, fontWeight: '900', letterSpacing: 2 },
-  subtitle: { color: MUTED, textAlign: 'center', fontSize: 12, lineHeight: 19, marginTop: 6 },
-  matchup: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 22, marginBottom: 10 },
-  team: { flex: 1, minWidth: 0, alignItems: 'center', gap: 7 }, crest: { height: 68, width: '100%', alignItems: 'center', justifyContent: 'center' }, image: { width: '100%', maxWidth: 76, height: 68 },
-  teamName: { textAlign: 'center', color: TEXT, fontSize: 14, fontWeight: '800' }, formation: { color: ACCENT, fontWeight: '700', fontSize: 12 },
-  coaches: { borderTopWidth: 1, borderTopColor: LINE, marginTop: 5, paddingTop: 12, gap: 10 },
-  coachHeading: { color: MUTED, textAlign: 'center', fontSize: 11, fontWeight: '700' },
-  coachRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
-  coachBlock: { width: '36%', minWidth: 0, alignItems: 'center', gap: 5 },
-  homeCoach: { paddingRight: 8 }, awayCoach: { paddingLeft: 8 },
-  coachName: { textAlign: 'center', color: TEXT, fontSize: 12, fontWeight: '700' },
-  scoreColumn: { width: '28%', alignSelf: 'center', alignItems: 'center', gap: 8 }, matchday: { color: MUTED, fontSize: 8, fontWeight: '800', letterSpacing: 1 }, vs: { color: ACCENT, fontSize: 19, fontWeight: '900', fontStyle: 'italic' },
-  scoreBox: { width: '100%', borderWidth: 1, borderColor: ACCENT, borderRadius: 12, backgroundColor: themeColor('rgba(0,0,0,.22)', 'surface'), paddingVertical: 10, paddingHorizontal: 5 }, score: { color: TEXT, fontSize: 25, fontWeight: '900', textAlign: 'center' }, status: { color: MUTED, fontSize: 10, textAlign: 'center', fontWeight: '700' },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, fact: { flexBasis: '45%', flexGrow: 1, minWidth: 0, borderWidth: 1, borderColor: `${ACCENT}40`, borderRadius: 14, padding: 12, gap: 8, backgroundColor: themeColor('rgba(255,255,255,.025)', 'surface') },
-  factHeading: { flexDirection: 'row', gap: 7, alignItems: 'center' }, factLabel: { color: MUTED, fontSize: 11, fontWeight: '600', flex: 1 }, factValue: { color: TEXT, fontSize: 13, fontWeight: '700', lineHeight: 19 },
-  brand: { borderWidth: 1, borderColor: `${ACCENT}60`, borderRadius: 18, padding: 20, alignItems: 'center', gap: 8 }, prepared: { color: MUTED, letterSpacing: 2, fontWeight: '700', fontSize: 9 }, brandName: { color: TEXT, fontSize: 25, fontWeight: '900' },
-  center: { flex: 1, minHeight: 250, alignItems: 'center', justifyContent: 'center', gap: 14 }, retry: { borderWidth: 1, borderColor: ACCENT, borderRadius: 12, paddingHorizontal: 22, paddingVertical: 12 },
-  placeholder: { padding: 24, borderWidth: 1, borderColor: `${ACCENT}70`, borderRadius: 20, alignItems: 'center', gap: 16, marginTop: 4 }, placeholderTitle: { color: TEXT, fontSize: 21, fontWeight: '800', textAlign: 'center' }, soon: { color: ACCENT, fontSize: 12, fontWeight: '700', marginTop: 8 },
-  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: LINE, paddingTop: 12 }, nav: { borderWidth: 1, borderColor: LINE, padding: 10, borderRadius: 14 }, disabled: { opacity: .3 }, dots: { flexDirection: 'row', flexShrink: 1 }, dotTarget: { paddingVertical: 14, paddingHorizontal: 5 }, dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: LINE },
-});
-
-  const reportModalStyles = s;
-  return {ACCENT, CARD, DANGER, LINE, MUTED, TEXT, s, reportModalStyles, themeColor};
-});
-export const getThemed_reportModalStyles = (colors: ThemeColors) => getModuleTheme(colors).reportModalStyles;

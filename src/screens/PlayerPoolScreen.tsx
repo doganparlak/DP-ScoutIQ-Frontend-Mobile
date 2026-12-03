@@ -1,14 +1,15 @@
+import PlanDiscoveryNudge from '@/components/PlanDiscoveryNudge';
+import { searchSeasonPlayers, type SeasonPlayerCandidate } from '@/services/seasonData';
 import InlineBannerSlot from '@/ads/InlineBannerSlot';
 import BannerAdFreePrompt from '@/components/BannerAdFreePrompt';
 import { recordRecentSearch } from '@/services/recentSearches';
 import { useWorkspaceActionAd } from '@/ads/useWorkspaceActionAd';
-import { readPlayerSearch, writePlayerSearch, readDefaultPlayerSearch, writeDefaultPlayerSearch, type CachedPlayerSearch } from '@/services/playerPoolCache';
+import { readPlayerSearch, writePlayerSearch, isPlayerSearchFresh, readDefaultPlayerSearch, writeDefaultPlayerSearch, type CachedPlayerSearch } from '@/services/playerPoolCache';
 import { isAdFlowCancelled } from '@/ads/presentation';
 import PlanManagementButton from '@/components/PlanManagementButton';
 import { useMatchup } from '@/context/MatchupContext';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import { useFocusEffect,useIsFocused,useNavigation,useRoute } from '@react-navigation/native';
-import { BadgeCheck,Check,Minus,X } from 'lucide-react-native';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -21,8 +22,6 @@ ScrollView,
 StyleSheet,
 Text,
 View,
-type StyleProp,
-type ViewStyle
 } from 'react-native';
 
 import {
@@ -133,98 +132,12 @@ function optionExactMatch(option: string | null | undefined, value: string) {
   return Boolean(option) && normalizeSearchText(option || '') === normalizeSearchText(value);
 }
 
-function PlayerCardPlanNudge({
-  title,
-  buttonLabel,
-  onOpenPlans,
-  onClose,
-  worldCupMode,
-  containerStyle,
-}: {
-  title: string;
-  buttonLabel: string;
-  onOpenPlans: () => void;
-  onClose: () => void;
-  worldCupMode: boolean;
-  containerStyle?: StyleProp<ViewStyle>;
-}) {
-  const themed = useThemedStyles(getModuleTheme);
-  const {WORLD_CUP_COLORS, ACCENT, styles, themeColor} = themed;
-
-  const { t } = useTranslation();
-  const accent = worldCupMode ? WORLD_CUP_COLORS.lavender : ACCENT;
-  const available = <Check size={14} color={themeColor("#4ADE80", 'text')} strokeWidth={3} />;
-  const unavailable = <Minus size={14} color={themeColor("#68736C", 'text')} strokeWidth={2.5} />;
-  const comparisonRows = [
-    { label: t('planFeatures_NoAdsMonthly', 'Ad-free'), plus: available, pro: available },
-    { label: t('planFeatures_DetailedReports', 'Detailed reports'), plus: available, pro: available },
-    {
-      label: t('plusProComparisonPlayers', 'Player comparison'),
-      plus: <Text style={styles.playerCardPlanNudgeValueText}>{t('plusProThreePlayers', '3 players')}</Text>,
-      pro: <Text style={styles.playerCardPlanNudgeValueText}>{t('plusProThreeOrFourPlayers', '3 or 4 players')}</Text>,
-    },
-    { label: t('planFeatures_CustomComparison', 'Customizable comparison'), plus: unavailable, pro: available },
-    { label: t('plusProChatAccess', 'ScoutWise chat'), plus: unavailable, pro: available },
-  ];
-
-  return (
-    <View style={[styles.playerCardPlanNudge, worldCupMode && { borderColor: accent, backgroundColor: themeColor('rgba(167, 132, 244, 0.10)', 'surface') }, containerStyle]}>
-      <View style={styles.playerCardPlanNudgeTopRow}>
-        <View style={[styles.playerCardPlanNudgeIcon, { borderColor: accent, backgroundColor: worldCupMode ? themeColor('rgba(167, 132, 244, 0.16)', 'surface') : themeColor('rgba(22, 163, 74, 0.12)', 'surface') }]}>
-          <BadgeCheck size={19} color={accent} strokeWidth={2.3} />
-        </View>
-        <View
-          style={[
-            styles.playerCardPlanNudgeCopy,
-            styles.playerCardPlanNudgeTitlePill,
-            { borderColor: `${accent}66` },
-          ]}
-        >
-          <Text style={[styles.playerCardPlanNudgeTitle, { color: accent, textShadowColor: `${accent}55` }]}>{title}</Text>
-        </View>
-        <Pressable onPress={onClose} hitSlop={10} style={({ pressed }) => [styles.playerCardPlanNudgeClose, pressed && styles.pressed]}>
-          <X size={16} color={themeColor("#8F8F99", 'text')} strokeWidth={2.4} />
-        </Pressable>
-      </View>
-      <View style={styles.playerCardPlanNudgeTable}>
-        <View style={[styles.playerCardPlanNudgeTableRow, styles.playerCardPlanNudgeTableHeader]}>
-          <View style={styles.playerCardPlanNudgeFeatureCell} />
-          <View style={[styles.playerCardPlanNudgeValueCell, styles.playerCardPlanNudgePlusCell]}>
-            <Text style={styles.playerCardPlanNudgePlusText}>{t('plusPlanName', 'PLUS')}</Text>
-          </View>
-          <View style={[styles.playerCardPlanNudgeValueCell, styles.playerCardPlanNudgeProCell]}>
-            <Text style={styles.playerCardPlanNudgeProText}>{t('proPlanName', 'PRO')}</Text>
-          </View>
-        </View>
-        {comparisonRows.map((row) => (
-          <View key={row.label} style={[styles.playerCardPlanNudgeTableRow, styles.playerCardPlanNudgeTableBorder]}>
-            <View style={styles.playerCardPlanNudgeFeatureCell}>
-              <Text style={styles.playerCardPlanNudgeFeatureText}>{row.label}</Text>
-            </View>
-            <View style={[styles.playerCardPlanNudgeValueCell, styles.playerCardPlanNudgePlusValue]}>{row.plus}</View>
-            <View style={[styles.playerCardPlanNudgeValueCell, styles.playerCardPlanNudgeProValue]}>{row.pro}</View>
-          </View>
-        ))}
-      </View>
-      <Pressable
-        onPress={onOpenPlans}
-        style={({ pressed }) => [
-          styles.playerCardPlanNudgeButton,
-          { borderColor: accent, backgroundColor: accent },
-          pressed && styles.pressed,
-        ]}
-      >
-        <Text style={styles.playerCardPlanNudgeButtonText}>{buttonLabel}</Text>
-      </Pressable>
-    </View>
-  );
-}
-
 export default function PlayerPoolScreen() {
   const themed = useThemedStyles(getModuleTheme);
   const {BG, WORLD_CUP_COLORS, ACCENT, styles, themeColor} = themed;
 
   const { t, i18n } = useTranslation();
+  const searchLanguage = i18n.language;
   const navigation = useNavigation<any>();
   const tutorial = useTutorial();
   const matchupAds=useWorkspaceActionAd();
@@ -310,38 +223,6 @@ export default function PlayerPoolScreen() {
 
 
 
-  const refreshCurrentPlan = React.useCallback(async () => {
-    try {
-      const me = await getMe();
-      const currentPlan = me?.plan;
-      const normalizedPlan: Plan =
-        currentPlan === 'No Ads Monthly' ||
-        currentPlan === 'Pro Monthly' ||
-        currentPlan === 'Pro Yearly'
-          ? currentPlan
-          : 'Free';
-      setPlan(normalizedPlan);
-      setPlanResolved(true);
-    } catch {
-      setPlan('Free');
-    }
-  }, []);
-
-  useFocusEffect(
-    React.useCallback(() => {
-      let alive = true;
-
-      (async () => {
-        if (!alive) return;
-        await refreshCurrentPlan();
-      })();
-
-      return () => {
-        alive = false;
-      };
-    }, [refreshCurrentPlan]),
-  );
-
   const scrollToTutorialArea = React.useCallback((area: 'worldCup' | 'weekly' | 'filters' | 'candidates' | 'card' | 'form' | 'matchupAdd' | 'matchup') => {
     const y =
       area === 'worldCup'
@@ -414,8 +295,6 @@ export default function PlayerPoolScreen() {
     let alive = true;
 
     (async () => {
-      await refreshCurrentPlan();
-
       try {
         const options = await getPlayerPoolOptions(worldCupMode);
         if (!alive) return;
@@ -443,7 +322,7 @@ export default function PlayerPoolScreen() {
     return () => {
       alive = false;
     };
-  }, [refreshCurrentPlan, worldCupMode]);
+  }, [worldCupMode]);
 
   React.useEffect(() => {
     if (!worldCupMode) return;
@@ -461,7 +340,12 @@ export default function PlayerPoolScreen() {
     }
   }, [selectedLeague, selectedTeam, teamsByLeague]);
 
+  const [seasonCandidates, setSeasonCandidates] = React.useState<SeasonPlayerCandidate[]>([]);
+  const [seasonSearchLoading, setSeasonSearchLoading] = React.useState(false);
+
   const clearFilters = React.useCallback(() => {
+    setSeasonCandidates([]);
+    setSeasonSearchLoading(false);
     searchVersion.current++;setSearching(false);
     setName('');
     setNationality('');
@@ -478,6 +362,7 @@ export default function PlayerPoolScreen() {
 
   const resetPlayerPoolState = React.useCallback(() => {
     clearFilters();
+    lastSearch.current = null;
     setResults([]);setSelectedPlayerId(null);setSelectedPlayer(null);
     currentCardRenderIdRef.current=null;countedCardRenderIdRef.current=null;
     setRevealedPotentialForCard(false);setRevealedFormForCard(false);setPlayerCardPlanNudgeVisible(false);
@@ -546,6 +431,17 @@ export default function PlayerPoolScreen() {
       worldCupMode,
     };
 
+    const searchHistory = !worldCupMode && !isPlayerPoolTutorialActive &&
+      searchName.trim().length >= 2 && ![team, league, position, minAge, maxAge].some(value => value.trim());
+    setSeasonCandidates([]);
+    setSeasonSearchLoading(searchHistory);
+    if (searchHistory) {
+      void searchSeasonPlayers(searchName, nationality)
+        .then(rows => { if (request === searchVersion.current) setSeasonCandidates(rows); })
+        .catch(() => {})
+        .finally(() => { if (request === searchVersion.current) setSeasonSearchLoading(false); });
+    }
+
     try {
       setSearching(true);
       setError(null);
@@ -564,7 +460,7 @@ export default function PlayerPoolScreen() {
       setSelectedPlayerId(firstRow?.id ?? null);
       setSelectedPlayer(firstRow?.player ?? null);
       if(owner!==null){
-        const cached={payload,rows:next,selectedId:firstRow?.id??null};
+        const cached={payload,rows:next,selectedId:firstRow?.id??null,fetchedAt:Date.now(),language:searchLanguage};
         lastSearch.current=cached;void writePlayerSearch(owner,cached).then(() => recordRecentSearch(owner, 'player'));
       }
 
@@ -591,6 +487,7 @@ export default function PlayerPoolScreen() {
     selectedLeague,
     selectedNationality,
     selectedTeam,
+    searchLanguage,
     position,
     t,
     team,
@@ -599,13 +496,17 @@ export default function PlayerPoolScreen() {
   ]);
 
   useFocusEffect(React.useCallback(()=>{
-    if(tutorial.active || route.params?.matchupPlayer)return;
+
     let active=true;
     let request=searchVersion.current;
     void (async()=>{
       try {
         const me=await getMe();
-        if(!active || searchVersion.current!==request)return;
+        if (!active) return;
+        const currentPlan = me.plan;
+        setPlan(currentPlan === 'No Ads Monthly' || currentPlan === 'Pro Monthly' || currentPlan === 'Pro Yearly' ? currentPlan : 'Free');
+        setPlanResolved(true);
+        if (tutorial.active || route.params?.matchupPlayer || searchVersion.current !== request) return;
         const firstVisit=cacheUser.current!==me.id;
         if(cacheUser.current!==null && cacheUser.current!==me.id){
           searchVersion.current++;request=searchVersion.current;
@@ -626,39 +527,43 @@ export default function PlayerPoolScreen() {
         if(!cached){
           const initial=await readDefaultPlayerSearch(me.id);
           if(!active || searchVersion.current!==request || cacheUser.current!==me.id)return;
-          if(initial)apply(initial);
+          if(initial){
+            apply(initial);
+            if(isPlayerSearchFresh(initial, searchLanguage))return;
+          }
           try{
             const payload={name:'Harry Kane',limit:10};
             const candidates=await searchPlayerPool(payload);
             if(!active || searchVersion.current!==request || cacheUser.current!==me.id)return;
             const kane=candidates.find(row=>row.player.name.trim().toLowerCase()==='harry kane');
             if(kane){
-              const value={payload,rows:[kane],selectedId:kane.id};
+              const value={payload,rows:[kane],selectedId:kane.id,fetchedAt:Date.now(),language:searchLanguage};
               apply(value);void writeDefaultPlayerSearch(me.id,value);
             }
           }catch{ /* Keep the cached default when refresh is unavailable. */ }
           return;
         }
+        if (lastSearch.current !== cached) apply(cached);
         lastSearch.current=cached;
-        apply(cached);
         if(firstVisit){
           const p=cached.payload;
           setName(p.name??'');setNationality(p.nationality??'');setLeague(p.league??'');setTeam(p.team??'');setPosition(p.position??'');
           setMinAge(p.minAge===undefined?'':String(p.minAge));setMaxAge(p.maxAge===undefined?'':String(p.maxAge));
           setSelectedNationality(p.nationalityExact?p.nationality??null:null);setSelectedLeague(p.leagueExact?p.league??null:null);setSelectedTeam(p.teamExact?p.team??null:null);
         }
+        if (isPlayerSearchFresh(cached, searchLanguage)) return;
         try {
           const rows=await searchPlayerPool(cached.payload);
           if(!active || searchVersion.current!==request || cacheUser.current!==me.id)return;
           const preferred=lastSearch.current?.selectedId;
           const selected=rows.find(r=>r.id===preferred)??rows[0];
-          const fresh={payload:cached.payload,rows,selectedId:selected?.id??null};
+          const fresh={payload:cached.payload,rows,selectedId:selected?.id??null,fetchedAt:Date.now(),language:searchLanguage};
           lastSearch.current=fresh;apply(fresh);void writePlayerSearch(me.id,fresh);
         } catch { /* Keep cached results if the background refresh fails. */ }
-      } catch { /* Authentication must succeed before reading an account's cache. */ }
+      } catch { if (active) setPlan('Free'); }
     })();
     return ()=>{active=false;};
-  },[tutorial.active,route.params?.visitKey]));
+  },[tutorial.active,route.params?.visitKey,route.params?.matchupPlayer,searchLanguage]));
 
   const recordSelectedCardInterestOnce = React.useCallback(() => {
     if (isPlayerPoolTutorialActive) return;
@@ -1267,6 +1172,10 @@ export default function PlayerPoolScreen() {
           },
     [worldCupMode, themed],
   );
+  const matchingPlayerIds = new Set(results.map(row => row.player.meta?.sportmonksId));
+  const historyOnly = seasonCandidates.filter(player => !matchingPlayerIds.has(player.playerId));
+  const openSeasonHistory = (name: string, id?: number) =>
+    navigation.navigate('SeasonData', { player: { name, id }, visitKey: Date.now() });
   const showBanner = isFocused && planResolved && plan === 'Free' && !tutorial.active && results.length > 0;
   const bannerTurkish = i18n.language.startsWith('tr');
   return (
@@ -1341,6 +1250,9 @@ export default function PlayerPoolScreen() {
         <CandidatePlayers
           results={results}
           sortedResults={sortedResults}
+          seasonCandidates={historyOnly}
+          seasonSearching={seasonSearchLoading}
+          onSelectSeason={player => openSeasonHistory(player.displayName, player.playerId)}
           selectedPlayerId={selectedPlayerId}
           searching={searching}
           error={error}
@@ -1403,6 +1315,7 @@ export default function PlayerPoolScreen() {
           matchupDisabled={addingMatchupPlayer || [matchupRow1, matchupRow2, matchupRow3, matchupRow4].slice(0, matchupMode).some(row => row?.id === selectedPlayerId)}
           selectedPlayer={selectedPlayer}
           selectedPlayerForCard={selectedPlayerForCard}
+          onOpenSeasonHistory={selectedPlayer ? () => openSeasonHistory(selectedPlayer.name, selectedPlayer.meta?.sportmonksId) : undefined}
           onRevealPotential={onRevealPotential}
           onRevealForm={onRevealForm}
           selectedPlayerId={selectedPlayerId}
@@ -1434,7 +1347,7 @@ export default function PlayerPoolScreen() {
           } : undefined}
           footerContent={
             playerCardPlanNudgeVisible && plan === 'Free' && !isPlayerPoolTutorialActive ? (
-              <PlayerCardPlanNudge
+              <PlanDiscoveryNudge playerContext
                 onClose={() => {
                   setPlayerCardPlanNudgeVisible(false);
                   setMatchupPlanNudgeDismissed(true);
@@ -1445,8 +1358,6 @@ export default function PlayerPoolScreen() {
                   navigation.navigate('Profile', { screen: 'ManagePlan' });
                 }}
                 worldCupMode={worldCupMode}
-                title={t('playerCardPlanNudgeTitle', 'Discover Plus & Pro')}
-                buttonLabel={t('viewPlans', 'View Plans')}
               />
             ) : null
           }
@@ -1520,9 +1431,7 @@ export default function PlayerPoolScreen() {
               ]}
             >
               <View style={styles.proPromptHeader}>
-                <View style={[styles.proPromptIconWrap, worldCupMode && { borderColor: WORLD_CUP_COLORS.mint }]}>
-                  <BadgeCheck size={20} color={worldCupMode ? WORLD_CUP_COLORS.mint : ACCENT} strokeWidth={2.3} />
-                </View>
+
                 <Text style={styles.proPromptTitle}>
                   {matchupUpgradeMode === 3
                     ? i18n.language.startsWith('tr')
@@ -1545,11 +1454,11 @@ export default function PlayerPoolScreen() {
               <View style={styles.proPromptActions}>
                 <Pressable
                   onPress={() => setMatchupUpgradeMode(null)}
-                  style={({ pressed }) => [styles.proPromptSecondary, pressed && styles.pressed]}
+                  accessibilityRole="button" style={({ pressed }) => [styles.proPromptSecondary, pressed && styles.pressed]}
                 >
                   <Text style={styles.proPromptSecondaryText}>{t('notNow', 'Not now')}</Text>
                 </Pressable>
-                <PlanManagementButton onPress={() => {
+                <PlanManagementButton highlighted onPress={() => {
                   setMatchupUpgradeMode(null);
                   setTimeout(() => navigation.navigate('Profile', { screen: 'ManagePlan' }), 350);
                 }} />
@@ -1586,149 +1495,6 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     paddingBottom: 32,
     gap: 16,
   },
-  playerCardPlanNudge: {
-    marginTop: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: themeColor('rgba(36, 245, 166, 0.32)', 'border'),
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.08)', 'surface'),
-    padding: 12,
-    gap: 10,
-  },
-  matchupPlanNudge: {
-    marginTop: -8,
-  },
-  playerCardPlanNudgeTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  playerCardPlanNudgeIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  playerCardPlanNudgeCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
-  playerCardPlanNudgeTitlePill: {
-    minHeight: 34,
-    justifyContent: 'center',
-    borderRadius: 11,
-    borderWidth: 1,
-    backgroundColor: themeColor('rgba(8, 18, 13, 0.72)', 'surface'),
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-  },
-  playerCardPlanNudgeTitle: {
-    fontSize: 15,
-    lineHeight: 19,
-    fontWeight: '900',
-    letterSpacing: 0.7,
-    textTransform: 'uppercase',
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 8,
-  },
-  playerCardPlanNudgeTable: {
-    overflow: 'hidden',
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: themeColor('#26362E', 'border'),
-    backgroundColor: themeColor('#131916', 'surface'),
-  },
-  playerCardPlanNudgeTableRow: {
-    minHeight: 38,
-    flexDirection: 'row',
-    alignItems: 'stretch',
-  },
-  playerCardPlanNudgeTableHeader: {
-    minHeight: 34,
-    backgroundColor: themeColor('#101512', 'surface'),
-  },
-  playerCardPlanNudgeTableBorder: {
-    borderTopWidth: 1,
-    borderTopColor: themeColor('#26362E', 'border'),
-  },
-  playerCardPlanNudgeFeatureCell: {
-    flex: 1.4,
-    minWidth: 0,
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-  },
-  playerCardPlanNudgeValueCell: {
-    flex: 0.72,
-    minWidth: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-    paddingVertical: 4,
-    borderLeftWidth: 1,
-    borderLeftColor: themeColor('#26362E', 'border'),
-  },
-  playerCardPlanNudgePlusCell: {
-    backgroundColor: themeColor('rgba(56, 189, 248, 0.08)', 'surface'),
-  },
-  playerCardPlanNudgeProCell: {
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.11)', 'surface'),
-  },
-  playerCardPlanNudgePlusValue: {
-    backgroundColor: themeColor('rgba(56, 189, 248, 0.025)', 'surface'),
-  },
-  playerCardPlanNudgeProValue: {
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.035)', 'surface'),
-  },
-  playerCardPlanNudgePlusText: {
-    color: themeColor('#38BDF8', 'text'),
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.6,
-  },
-  playerCardPlanNudgeProText: {
-    color: themeColor('#4ADE80', 'text'),
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.6,
-  },
-  playerCardPlanNudgeFeatureText: {
-    color: themeColor('#D4DED8', 'text'),
-    fontSize: 10,
-    lineHeight: 13,
-    fontWeight: '700',
-  },
-  playerCardPlanNudgeValueText: {
-    color: themeColor('#F2F5F3', 'text'),
-    fontSize: 9,
-    lineHeight: 11,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  playerCardPlanNudgeClose: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: themeColor('rgba(255,255,255,0.035)', 'surface'),
-  },
-  playerCardPlanNudgeButton: {
-    minHeight: 40,
-    borderRadius: 13,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-  },
-  playerCardPlanNudgeButtonText: {
-    color: themeColor('#FFFFFF', 'text'),
-    fontSize: 12,
-    fontWeight: '900',
-    textTransform: 'uppercase',
-  },
   proPromptBackdrop: {
     flex: 1,
     backgroundColor: themeColor('rgba(0,0,0,0.72)', 'surface'),
@@ -1739,9 +1505,8 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   proPromptCard: {
     width: '100%',
     maxWidth: 420,
-    borderRadius: 22,
     borderWidth: 1,
-    borderColor: themeColor('rgba(36, 245, 166, 0.34)', 'border'),
+    borderColor: colors.LINE,
     backgroundColor: PANEL,
     padding: 18,
     gap: 12,
@@ -1752,31 +1517,21 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     gap: 12,
     width: '100%',
   },
-  proPromptIconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    borderColor: themeColor('rgba(36, 245, 166, 0.42)', 'border'),
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.12)', 'surface'),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   proPromptTitle: {
     flex: 1,
-    color: themeColor('#F4F6F5', 'text'),
+    color: colors.TEXT,
     fontSize: 19,
     lineHeight: 24,
     fontWeight: '800',
   },
   proPromptBody: {
-    color: themeColor('#9A9AA3', 'text'),
+    color: colors.MUTED,
     fontSize: 13,
     fontWeight: '700',
     lineHeight: 18,
   },
-  proPromptPlus: { color: themeColor('#38BDF8', 'text'), fontWeight: '900' },
-  proPromptPro: { color: ACCENT, fontWeight: '900' },
+  proPromptPlus: { color: colors.TEXT, fontWeight: '600' },
+  proPromptPro: { color: colors.JADE, fontWeight: '600' },
   proPromptActions: {
     flexDirection: 'row',
     gap: 10,
@@ -1784,37 +1539,10 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     marginTop: 4,
   },
   proPromptSecondary: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: themeColor('rgba(255,255,255,0.12)', 'border'),
-    backgroundColor: themeColor('rgba(255,255,255,0.035)', 'surface'),
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 10,
+    flex: 1, minHeight: 44, borderWidth: 1, borderColor: colors.LINE, backgroundColor: colors.CARD,
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10,
   },
-  proPromptSecondaryText: {
-    color: themeColor('#B6B6BE', 'text'),
-    fontSize: 12,
-    fontWeight: '900',
-  },
-  proPromptPrimary: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    backgroundColor: ACCENT,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 10,
-  },
-  proPromptPrimaryText: {
-    color: themeColor('#FFFFFF', 'text'),
-    fontSize: 12,
-    fontWeight: '900',
-  },
+  proPromptSecondaryText: { color: colors.TEXT, fontSize: 13, fontWeight: '600' },
   pressed: {
     opacity: 0.92,
   },

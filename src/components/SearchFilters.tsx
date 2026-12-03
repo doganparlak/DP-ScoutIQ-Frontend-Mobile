@@ -1,6 +1,9 @@
 import React from 'react';
 import { normalizeSearchText, optionMatchesSearch } from '@/utils/searchSuggestions';
 import { PLAYER_ROLE_GRID_ORDER } from '@/services/api';
+import PortfolioFilters from './PortfolioFilters';
+import PortfolioRoleFilter from './PortfolioRoleFilter';
+import PortfolioSelectionField from './PortfolioSelectionField';
 import { Selector } from './LeaguePerformanceControls';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 
@@ -120,14 +123,7 @@ export default function SearchFilters({
     ? [styles.input, styles.rangeInput, { backgroundColor: theme.card, borderColor: theme.line }]
     : [styles.input, styles.rangeInput];
 
-  return (
-    <View style={[styles.panel, theme && { backgroundColor: theme.panel, borderColor: theme.line }]}>
-      <View style={[styles.worldCupTopStripe, { backgroundColor: theme?.accent ?? ACCENT }]} />
-      <View style={[FRAME_HEADING, { marginBottom: 10 }]}><ListFilter size={20} color={theme?.accent ?? ACCENT} /><Text style={[styles.sectionTitle, theme && { color: theme.accent }]}>
-        {t('playerPoolFilters', 'Player search filters')}
-      </Text></View>
-
-      <View style={styles.tutorialGap}>
+  const filtersHint = (
         <TutorialHint
           visible={tutorialStep === 'filters'}
         title={t('tutorialSearchFiltersTitle', 'Start with search filters')}
@@ -139,6 +135,115 @@ export default function SearchFilters({
           onAction={onTutorialContinue}
           onSkipAll={onTutorialSkipAll}
         />
+  );
+  const searchHint = (
+      <TutorialHint
+        visible={tutorialStep === 'search'}
+        title={t('tutorialSearchButtonTitle', 'Run the search')}
+        body={t(
+          'tutorialSearchButtonBody',
+          'Tap Search to list matching players.',
+        )}
+        onSkipAll={onTutorialSkipAll}
+        targetLabel={t('tutorialPressSearch', 'Press Search')}
+        arrow="up"
+      />
+  );
+  const roleSelector = positionOpen && <Selector
+        columns={3}
+        title={t('tblRoles', 'Role')}
+        tr={i18n.language.startsWith('tr')}
+        selected={position}
+        options={[
+          {key: '', label: i18n.language.startsWith('tr') ? 'Seçimi temizle' : 'Clear selection'},
+          ...PLAYER_ROLE_GRID_ORDER.map(role => ({key: role, label: role})),
+        ]}
+        onSelect={role => {setPosition(role);setPositionOpen(false);}}
+        onClose={() => setPositionOpen(false)}
+      />;
+
+  if (!worldCupMode) {
+    const tr = i18n.language.startsWith('tr');
+    const active = Boolean(name || team || league || nationality || position || minAge || maxAge);
+    const ageFields = (
+      <View style={styles.exploreField}>
+        <Text style={styles.exploreLabel}>{t('age', 'Age')}</Text>
+        <View style={styles.exploreFields}>
+          {([{ value: minAge, update: setMinAge, label: t('phMin', 'Min') }, { value: maxAge, update: setMaxAge, label: t('phMax', 'Max') }]).map(({ value, update, label }) => (
+            <TextInput key={label} accessibilityLabel={`${t('age', 'Age')} ${label}`}
+              value={value} editable={!controlsLocked} onChangeText={text => update(text.replace(/\D/g, ''))}
+              keyboardType="number-pad" placeholder={label} placeholderTextColor={MUTED}
+              style={[styles.exploreInput, styles.exploreFlex]} />
+          ))}
+        </View>
+      </View>
+    );
+    return (
+      <PortfolioFilters active={active && !controlsLocked} onClear={clearFilters}
+        advancedCount={Number(Boolean(nationality)) + Number(Boolean(minAge || maxAge))}
+        advanced={
+          <View style={styles.exploreFields}>
+            <PortfolioSelectionField testID="explore-player-nationality" label={t('fltNationality', 'Nationality')}
+              placeholder={tr ? 'Uyruk seç' : 'Select nationality'} options={nationalityOptions}
+              value={nationality ? [nationality] : []} disabled={controlsLocked} single
+              onChange={([value]) => { setNationality(value ?? ''); setSelectedNationality(value ?? null); }} />
+            {ageFields}
+          </View>
+        }
+        footer={
+          <>
+            <Pressable testID="explore-player-search" accessibilityRole="button" accessibilityState={{ disabled: !searchEnabled }}
+              disabled={!searchEnabled} onPress={onSearch}
+              style={({ pressed }) => [styles.exploreSearch, !searchEnabled && styles.disabledButton, pressed && styles.pressed]}>
+              <Text style={styles.exploreSearchLabel}>{t('playerPoolSearchButton', 'Search')}</Text>
+            </Pressable>
+            {searchHint}
+          </>
+        }
+      >
+        {filtersHint}
+        <View style={styles.exploreFields}>
+          <View style={styles.exploreField}>
+            <Text style={styles.exploreLabel}>{t('fltName', 'Name')}</Text>
+            <TextInput testID="explore-player-name" accessibilityLabel={t('fltName', 'Name')}
+              value={name} editable={!controlsLocked} onChangeText={setName}
+              placeholder={t('phSearchName', 'Search name')} placeholderTextColor={MUTED} style={styles.exploreInput} />
+          </View>
+          <PortfolioSelectionField testID="explore-player-team" label={t('fltTeam', 'Team')}
+            placeholder={tr ? 'Takım seç' : 'Select team'} options={teamOptions} value={team ? [team] : []} disabled={controlsLocked} single
+            onChange={([value]) => { setTeam(value ?? ''); setSelectedTeam(value ?? null); }} />
+        </View>
+        <View style={styles.exploreFields}>
+          <PortfolioSelectionField testID="explore-player-league" label={t('fltLeague', 'League')}
+            placeholder={tr ? 'Lig seç' : 'Select league'} options={leagueOptions} value={league ? [league] : []} disabled={controlsLocked} single
+            onChange={([value]) => { setLeague(value ?? ''); setSelectedLeague(value ?? null); }} />
+          <View style={styles.exploreField}>
+            <Text style={styles.exploreLabel}>{t('tblRoles', 'Role')}</Text>
+            <Pressable testID="explore-player-role" accessibilityRole="button" accessibilityLabel={t('tblRoles', 'Role')}
+              accessibilityState={{ expanded: positionOpen, disabled: controlsLocked }}
+              onPress={() => setPositionOpen(true)} disabled={controlsLocked} style={[styles.exploreInput, styles.exploreDropdown]}>
+              <Text numberOfLines={1} style={{ flex: 1, color: position ? TEXT : MUTED }}>
+                {position ? roleDisplayLabel(position) : t('tblRoles', 'Role')}
+              </Text>
+              <ChevronDown size={16} color={MUTED} />
+            </Pressable>
+          </View>
+        </View>
+        <PortfolioRoleFilter hideField single open={positionOpen} onOpenChange={setPositionOpen}
+          value={position ? [position] : []} onChange={([role]) => setPosition(role ?? '')} />
+      </PortfolioFilters>
+    );
+  }
+
+  return (
+    <View style={[styles.panel, theme && { backgroundColor: theme.panel, borderColor: theme.line }]}>
+      <View style={[styles.worldCupTopStripe, { backgroundColor: theme?.accent ?? ACCENT }]} />
+      <View style={[FRAME_HEADING, { marginBottom: 10 }]}><ListFilter size={20} color={theme?.accent ?? ACCENT} /><Text style={[styles.sectionTitle, theme && { color: theme.accent }]}>
+        {t('playerPoolFilters', 'Player search filters')}
+      </Text></View>
+
+      <View style={styles.tutorialGap}>
+        {filtersHint}
       </View>
 
       <View style={styles.filters}>
@@ -240,17 +345,7 @@ export default function SearchFilters({
         </Pressable>
       </View>
 
-      <TutorialHint
-        visible={tutorialStep === 'search'}
-        title={t('tutorialSearchButtonTitle', 'Run the search')}
-        body={t(
-          'tutorialSearchButtonBody',
-          'Tap Search to list matching players.',
-        )}
-        onSkipAll={onTutorialSkipAll}
-        targetLabel={t('tutorialPressSearch', 'Press Search')}
-        arrow="up"
-      />
+      {searchHint}
 
       {selector && <Modal visible transparent animationType="fade" onRequestClose={()=>setSelector(null)}><View style={styles.modalBackdrop}><View style={[styles.modalCard,{maxHeight:height*.8},theme&&{backgroundColor:theme.panel,borderColor:theme.line}]} accessibilityViewIsModal>
         <View style={styles.modalHeader}><Text style={styles.modalTitle}>{selector==='nationality'?t('fltNationality','Nationality'):selector==='league'?t('fltLeague','League'):t('fltTeam','Team')}</Text><Pressable hitSlop={12} accessibilityRole="button" accessibilityLabel={t('close','Close')} onPress={()=>setSelector(null)}><X size={22} color={theme?.accent??ACCENT}/></Pressable></View>
@@ -261,27 +356,24 @@ export default function SearchFilters({
           renderItem={({item})=>{const selected=item===(selector==='nationality'?selectedNationality:selector==='league'?selectedLeague:selectedTeam);return <Pressable accessibilityRole="radio" accessibilityState={{selected}} style={[inputStyle,selected&&{borderColor:theme?.accent??ACCENT}]} onPress={()=>{if(selector==='nationality'){setNationality(item);setSelectedNationality(item);}else if(selector==='league'){setLeague(item);setSelectedLeague(item);}else{setTeam(item);setSelectedTeam(item);}setSelector(null);}}><Text style={{color:theme?.accent??TEXT,fontWeight:'700'}}>{item}</Text></Pressable>;}}/>
       </View></View></Modal>}
 
-      {positionOpen && <Selector
-        columns={3}
-        title={t('tblRoles', 'Role')}
-        tr={i18n.language.startsWith('tr')}
-        selected={position}
-        options={[
-          {key: '', label: i18n.language.startsWith('tr') ? 'Seçimi temizle' : 'Clear selection'},
-          ...PLAYER_ROLE_GRID_ORDER.map(role => ({key: role, label: role})),
-        ]}
-        onSelect={role => {setPosition(role);setPositionOpen(false);}}
-        onClose={() => setPositionOpen(false)}
-      />}
+      {roleSelector}
     </View>
   );
 }
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {FRAME_TITLE, FRAME_STRIPE, FRAME_HEADING, TEXT, MUTED, LINE, ACCENT, CARD, DANGER, DANGER_DARK, PANEL, themeColor} = colors;
+  const {FRAME_TITLE, FRAME_STRIPE, FRAME_HEADING, TEXT, MUTED, LINE, ACCENT, CARD, CONTROL_LINE, DANGER, DANGER_DARK, JADE, PANEL, SELECTED, themeColor} = colors;
 
   const styles = StyleSheet.create({
+  exploreFields: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  exploreField: { flex: 1, minWidth: 0, gap: 4 },
+  exploreFlex: { flex: 1, minWidth: 0 },
+  exploreLabel: { color: MUTED, fontSize: 12, fontWeight: '500' },
+  exploreInput: { minHeight: 44, borderRadius: 4, borderWidth: 1, borderColor: CONTROL_LINE, backgroundColor: CARD, color: TEXT, paddingHorizontal: 10, paddingVertical: 8 },
+  exploreDropdown: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  exploreSearch: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: LINE, backgroundColor: SELECTED },
+  exploreSearchLabel: { color: JADE, fontSize: 14, fontWeight: '600' },
   panel: {
     borderRadius: 20,
     borderWidth: 1,

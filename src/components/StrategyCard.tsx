@@ -1,12 +1,11 @@
-import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
-import { ClipboardPenLine,RotateCcw,Save } from 'lucide-react-native';
+import { createThemedStyles, useThemedStyles } from '@/theme';
 import { useEffect,useState } from 'react';
-import { Pressable,StyleSheet,Text,TextInput,View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { loadStrategy,saveStrategy } from '@/storage';
 import { useTranslation } from 'react-i18next';
 
-const MIN_HEIGHT = 240;
+const MIN_HEIGHT = 200;
 const MAX_HEIGHT = 560;
 
 interface Props {
@@ -26,20 +25,22 @@ export default function StrategyCard({
   textEditingDisabled = false,
   allowParentScrollThroughInput = false,
 }: Props) {
-  const themed = useThemedStyles(getModuleTheme);
-  const {styles, shadows, ACCENT, MUTED, themeColor} = themed;
+  const { styles, MUTED } = useThemedStyles(getModuleTheme);
 
   const { t } = useTranslation();
+  const { height } = useWindowDimensions();
+  const editorHeight = Math.min(270, Math.max(MIN_HEIGHT, Math.round(height * 0.29)));
 
   const [text, setText] = useState('');                 // empty => show placeholder
-  const [inputHeight, setInputHeight] = useState(MIN_HEIGHT);
+  const [contentHeight, setContentHeight] = useState(0);
+  const [focused, setFocused] = useState(false);
   const [showSetButton, setShowSetButton] = useState(true); // when false => locked (read-only)
   const [phMode, setPhMode] = useState<'initial' | 'empty'>('initial');
 
   const locked = !showSetButton;
-  const isDisabled = disabled || locked;
   const resetDisabled = disabled || textEditingDisabled;
-  const inputEditable = !locked && !textEditingDisabled;
+  const inputEditable = !disabled && !locked && !textEditingDisabled;
+  const saveDisabled = disabled || setButtonDisabled;
 
   useEffect(() => {
     (async () => {
@@ -65,11 +66,12 @@ export default function StrategyCard({
 
   const placeholder =
     phMode === 'initial'
-      ? t('strategyInitialPlaceholder', 'We play in a 4-3-3 formation with...')
+      ? t('strategyInitialPlaceholder', 'Write your playing plan…')
       : t('strategyEmptyPlaceholder', 'No strategy is set.');
 
   async function handleSet() {
-    if (disabled) return;
+    if (saveDisabled) return;
+    Keyboard.dismiss();
 
     const value = text.trim();
     if (!value) {
@@ -96,156 +98,75 @@ export default function StrategyCard({
   }
 
   return (
-    <View style={[styles.card, shadows.card]}>
-      <View style={{flexDirection:"row",alignItems:"center",justifyContent:"center",alignSelf:"center",maxWidth:"100%",gap:8,marginBottom:8}}><ClipboardPenLine size={24} color={ACCENT}/><Text style={[styles.title,{flexShrink:1,minWidth:0,textAlign:"left",marginBottom:0}]}>
-        {t('strategyTitle', 'Team Strategy')}
-      </Text></View>
-      <Text style={styles.hint}>
-        {t('strategyHint', 'Add principles, roster notes and playstyle.')}
-      </Text>
-
+    <View style={styles.editor}>
+      <View style={styles.intro}>
+        <View style={styles.heading}>
+          <Text accessibilityRole="header" style={styles.title}>{t('strategyEditorTitle', 'Playing Plan')}</Text>
+          {locked && Boolean(text.trim()) && <Text style={styles.status}>{t('strategySavedLabel', 'Saved')}</Text>}
+        </View>
+        <Text style={styles.hint}>{t('strategyHint', 'Describe your team’s formation, playing style and squad needs.')}</Text>
+      </View>
       <TextInput
-        style={[styles.input, (!inputEditable || locked) && styles.inputDisabled, { height: inputHeight }]}
+        testID="strategy-editor"
+        accessibilityLabel={t('strategyEditorTitle', 'Playing Plan')}
+        style={[styles.input, focused && styles.focused, { height: Math.min(MAX_HEIGHT, Math.max(editorHeight, contentHeight)) }]}
         pointerEvents={allowParentScrollThroughInput ? 'none' : 'auto'}
         value={text}
         onChangeText={inputEditable ? setText : undefined}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         editable={inputEditable}
         selectTextOnFocus={inputEditable}
         placeholder={placeholder}
         placeholderTextColor={MUTED}
         multiline
         textAlignVertical="top"
-        onContentSizeChange={(e) => {
-          const h = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, e.nativeEvent.contentSize.height + 24));
-          setInputHeight(h);
-        }}
+        onContentSizeChange={event => setContentHeight(event.nativeEvent.contentSize.height + 28)}
       />
-
-      {showSetButton ? (
-        // Two equal-width buttons (initial / unlocked)
-        <View style={styles.actionsRow}>
-          <Pressable
-            onPress={handleReset}
-            disabled={resetDisabled}
-            style={({ pressed }) => [
-              styles.btnHalf,
-              styles.btnOutline,
-              resetDisabled && styles.btnDisabled,
-              pressed && !resetDisabled && styles.pressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={t('resetStrategy', 'Reset Strategy')}
-          >
-            <RotateCcw size={18} color={themeColor("white", 'text')} />
-            <Text style={styles.btnText}>{t('resetStrategy', 'Reset Strategy')}</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={handleSet}
-            disabled={disabled || setButtonDisabled}
-            style={({ pressed }) => [
-              styles.btnHalf,
-              styles.btnPrimary,
-              (disabled || setButtonDisabled) && styles.btnDisabled,
-              pressed && !disabled && !setButtonDisabled && styles.pressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={t('setStrategy', 'Set Strategy')}
->
-            <Save size={18} color={ACCENT} />
-            <Text style={[styles.btnText, styles.btnTextAccent]}>{t('setStrategy', 'Set Strategy')}</Text>
-          </Pressable>
-        </View>
-      ) : (
-        // After Set (locked): single centered Reset
-        <View style={styles.singleWrap}>
-          <Pressable
-            onPress={handleReset}
-            disabled={resetDisabled}
-            style={({ pressed }) => [
-              styles.singleBtn,
-              styles.btnOutline,
-              resetDisabled && styles.btnDisabled,
-              pressed && !resetDisabled && styles.pressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={t('resetStrategy', 'Reset Strategy')}
-          >
-            <RotateCcw size={18} color={themeColor("white", 'text')} />
-            <Text style={styles.btnText}>{t('resetStrategy', 'Reset Strategy')}</Text>
-          </Pressable>
+      {!locked && !tutorialPresetText && (
+        <View style={styles.example}>
+          <Text style={styles.exampleLabel}>{t('strategyExampleLabel', 'Example')}</Text>
+          <Text style={styles.hint}>{t('strategyExampleText', 'We play a 4-3-3, press high and attack through the wings after regaining possession.')}</Text>
         </View>
       )}
+      <View style={styles.actions}>
+        <Pressable testID="strategy-reset" accessibilityRole="button" accessibilityState={{ disabled: resetDisabled }}
+          onPress={() => void handleReset()} disabled={resetDisabled}
+          style={({ pressed }) => [styles.button, styles.reset, resetDisabled && styles.disabled, pressed && styles.pressed]}>
+          <Text style={styles.resetText}>{t('resetStrategy', 'Reset Strategy')}</Text>
+        </Pressable>
+        {showSetButton && (
+          <Pressable testID="strategy-save" accessibilityRole="button" accessibilityState={{ disabled: saveDisabled }}
+            onPress={() => void handleSet()} disabled={saveDisabled}
+            style={({ pressed }) => [styles.button, styles.primary, saveDisabled && styles.disabled, pressed && styles.pressed]}>
+            <Text style={styles.accentText}>{t('setStrategy', 'Set Strategy')}</Text>
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
 
-
-const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, BG, MUTED, PANEL, LINE, shadows, themeColor} = colors;
-
-  const styles = StyleSheet.create({
-  card: {
-    backgroundColor: PANEL,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    borderRadius: 18,
-    padding: 18,
-    marginHorizontal: 16,
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  title: { color: ACCENT, fontSize: 18, fontWeight: '700', textAlign: 'center' },
-  hint: { color: MUTED, marginTop: 6, marginBottom: 14, fontSize: 14, textAlign: 'center'},
-
-  input: {
-    color: themeColor('white', 'text'),
-    backgroundColor: BG,
-    borderColor: LINE,
-    borderWidth: 1.5,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
-    lineHeight: 22,
-  },
-  inputDisabled: { opacity: 0.7 },
-
-  actionsRow: {
-    marginTop: 14,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    width: '100%',
-  },
-  btnHalf: {
-    width: '48%',
-    height: 48,
-    borderRadius: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  singleWrap: { marginTop: 14, alignItems: 'center' },
-  singleBtn: {
-    width: '100%',
-    height: 48,
-    borderRadius: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  btnPrimary: {
-    borderWidth: 1,
-    borderColor: ACCENT,
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.12)', 'surface'),
-  },
-  btnOutline: { borderWidth: 1.5, borderColor: LINE, backgroundColor: 'transparent' },
-  btnText: { color: themeColor('white', 'text'), fontWeight: '800', marginLeft: 8 },
-  btnTextAccent: { color: ACCENT },
-  pressed: { opacity: 0.9 },
-  btnDisabled: { opacity: 0.45 },
-});
-  return {ACCENT, BG, MUTED, PANEL, LINE, shadows, styles, themeColor};
-});
+const getModuleTheme = createThemedStyles(({ CARD, CONTROL_LINE, JADE, LINE, MUTED, PANEL, SELECTED, TEXT }) => ({
+  MUTED,
+  styles: StyleSheet.create({
+    editor: { gap: 12 },
+    intro: { gap: 5, marginBottom: 2 },
+    heading: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+    title: { flexGrow: 1, color: TEXT, fontSize: 22, fontWeight: '600', letterSpacing: -0.4 },
+    status: { color: JADE, fontSize: 12, fontWeight: '600' },
+    hint: { color: MUTED, fontSize: 13, lineHeight: 19 },
+    input: { color: TEXT, backgroundColor: CARD, borderColor: CONTROL_LINE, borderWidth: 1, padding: 14, fontSize: 15, lineHeight: 23 },
+    focused: { borderColor: JADE },
+    example: { gap: 4, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: PANEL, borderLeftWidth: 2, borderLeftColor: JADE },
+    exampleLabel: { color: TEXT, fontSize: 12, lineHeight: 17, fontWeight: '600' },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 8, borderTopWidth: 1, borderColor: LINE },
+    button: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 7 },
+    reset: { paddingHorizontal: 2 },
+    resetText: { color: MUTED, fontSize: 13, fontWeight: '600' },
+    primary: { backgroundColor: SELECTED, borderWidth: 1, borderColor: LINE },
+    accentText: { color: JADE, fontSize: 13, fontWeight: '600' },
+    pressed: { opacity: 0.72 },
+    disabled: { opacity: 0.45 },
+  }),
+}));

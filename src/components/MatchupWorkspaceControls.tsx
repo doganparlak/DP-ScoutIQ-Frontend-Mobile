@@ -1,7 +1,7 @@
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 
 import { getMatchupSources,type MatchupSource } from "@/services/api";
-import { Database,Settings2,SlidersHorizontal,X } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import React from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -39,7 +39,7 @@ export default function MatchupWorkspaceControls({
   onSourceOptions,
 }: Props) {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, FRAME_HEADING, ACCENT, FRAME_TITLE, MUTED, TEXT, DANGER} = themed;
+  const {styles, ACCENT, MUTED, DANGER} = themed;
 
   const { i18n } = useTranslation();
   const tr = i18n.language.startsWith("tr");
@@ -89,22 +89,7 @@ export default function MatchupWorkspaceControls({
   return (
     <>
       <View style={styles.panel}>
-        <View style={styles.topStripe} />
-        <View style={FRAME_HEADING}><Settings2 size={20} color={ACCENT} /><Text style={[styles.title, FRAME_TITLE]}>
-          {tr ? "Karşılaştırma Ayarları" : "Comparison Settings"}
-        </Text></View>
-        <Pressable
-          testID="matchup-configure-sources"
-          onPress={() => setOpen(true)}
-          disabled={!players.length}
-          accessibilityState={{ disabled: !players.length }}
-          style={[styles.sourceButton, !players.length && { opacity: 0.4 }]}
-        >
-          <Database size={18} color={ACCENT} />
-          <Text style={styles.activeText}>
-            {tr ? "Veri Kaynaklarını Ayarla" : "Configure Data Sources"}
-          </Text>
-        </Pressable>
+        <Text accessibilityRole="header" style={styles.title}>{tr ? 'Karşılaştırma Görünümü' : 'Comparison View'}</Text>
         {!hideModeSwitch && (
         <View style={styles.switchRow}>
           {([2, 3, 4] as const).map((value) => (
@@ -135,9 +120,6 @@ export default function MatchupWorkspaceControls({
               onPress={() => onCustom(value)}
               style={[styles.option, custom === value && styles.active]}
             >
-              {value && (
-                <SlidersHorizontal size={15} color={custom ? ACCENT : MUTED} />
-              )}
               <Text
                 style={[styles.text, custom === value && styles.activeText]}
               >
@@ -145,11 +127,15 @@ export default function MatchupWorkspaceControls({
                   ? tr
                     ? "Kişiselleştir"
                     : "Customize"
-                  : <Text style={{ color: TEXT }}>Scout<Text style={{ color: ACCENT }}>Wise</Text>{tr ? ' Bakışı' : ' View'}</Text>}
+                  : (tr ? 'ScoutWise Bakışı' : 'ScoutWise View')}
               </Text>
             </Pressable>
           ))}
         </View>
+        {!!players.length && <Pressable testID="matchup-configure-sources" accessibilityRole="button"
+          onPress={() => setOpen(true)} style={styles.sourceButton}>
+          <Text style={styles.activeText}>{tr ? 'Veri Kaynakları' : 'Data Sources'}</Text>
+        </Pressable>}
       </View>
       <Modal
         visible={open}
@@ -158,17 +144,19 @@ export default function MatchupWorkspaceControls({
         onRequestClose={() => setOpen(false)}
       >
         <View style={styles.backdrop}>
-          <View style={styles.modal}>
+          <View style={styles.modal} accessibilityViewIsModal testID="matchup-source-dialog">
             <View style={styles.heading}>
               <Text style={styles.title}>
                 {tr ? "Veri Kaynaklarını Ayarla" : "Configure Data Sources"}
               </Text>
               <Pressable
+                testID="matchup-close-sources"
                 onPress={() => setOpen(false)}
+                accessibilityRole="button"
                 accessibilityLabel={tr ? "Kapat" : "Close"}
-                style={{ padding: 10 }}
+                style={styles.close}
               >
-                <X color={DANGER} size={22} />
+                <X color={MUTED} size={20} />
               </Pressable>
             </View>
             <Text style={styles.hint}>
@@ -199,8 +187,10 @@ export default function MatchupWorkspaceControls({
                   const selected = sources[row.id] || [];
                   return (
                     <View key={row.id} style={styles.player}>
-                      <Text style={styles.activeText}>{row.player.name}</Text>
+                      <Text style={styles.title}>{row.player.name}</Text>
                       <Pressable
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: !selected.length }}
                         onPress={() => update(row.id, [])}
                         style={[
                           styles.sourceButton,
@@ -269,6 +259,7 @@ export default function MatchupWorkspaceControls({
               </ScrollView>
             )}
             <Pressable
+              accessibilityRole="button"
               onPress={() => setOpen(false)}
               style={styles.sourceButton}
             >
@@ -283,71 +274,22 @@ export default function MatchupWorkspaceControls({
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {FRAME_STRIPE, FRAME_TITLE, FRAME_HEADING, ACCENT, CARD, DANGER, LINE, MUTED, PANEL, TEXT, themeColor} = colors;
-
+  const { JADE: ACCENT, CARD, DANGER, LINE, MUTED, PANEL, SELECTED, TEXT, themeColor } = colors;
   const styles = StyleSheet.create({
-  panel: {
-    padding: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    backgroundColor: PANEL,
-    gap: 14,
-  },
-  title: { flex: 1, fontSize: 16, fontWeight: "800", color: ACCENT },
-  topStripe: { ...FRAME_STRIPE, marginBottom: -4 },
-  heading: { flexDirection: "row", alignItems: "center" },
-  sourceButton: {
-    minHeight: 46,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    borderRadius: 12,
-  },
-  switchRow: { flexDirection: "row", gap: 5 },
-  option: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 44,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 5,
-    padding: 7,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: LINE,
-    backgroundColor: CARD,
-  },
-  active: { borderColor: ACCENT, backgroundColor: themeColor("rgba(22,163,74,0.12)", 'surface') },
-  text: { color: TEXT, fontWeight: "700", fontSize: 12, textAlign: "center" },
-  activeText: { color: ACCENT, fontWeight: "800", fontSize: 12 },
-  hint: { color: MUTED, fontSize: 12, lineHeight: 18 },
-  backdrop: {
-    flex: 1,
-    justifyContent: "center",
-    padding: 20,
-    backgroundColor: themeColor("rgba(0,0,0,0.75)", 'surface'),
-  },
-  modal: {
-    maxHeight: "85%",
-    backgroundColor: PANEL,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    padding: 18,
-    gap: 16,
-  },
-  player: {
-    gap: 8,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderColor: LINE,
-  },
-});
-  return {FRAME_STRIPE, FRAME_TITLE, FRAME_HEADING, ACCENT, CARD, DANGER, LINE, MUTED, PANEL, TEXT, styles, themeColor};
+    panel: { paddingTop: 12, borderTopWidth: 1, borderColor: LINE, gap: 8 },
+    title: { color: TEXT, fontWeight: '600', fontSize: 14, flexShrink: 1 },
+    heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    close: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+    sourceButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 7, borderWidth: 1, borderColor: LINE, backgroundColor: CARD },
+    switchRow: { flexDirection: 'row', borderWidth: 1, borderColor: LINE, backgroundColor: CARD, padding: 3 },
+    option: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 6 },
+    active: { backgroundColor: SELECTED },
+    text: { color: TEXT, fontWeight: '600', fontSize: 12, textAlign: 'center' },
+    activeText: { color: ACCENT, fontWeight: '600', fontSize: 12 },
+    hint: { color: MUTED, fontSize: 12, lineHeight: 18 },
+    backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16, backgroundColor: themeColor('rgba(0,0,0,0.7)', 'surface') },
+    modal: { width: '100%', maxWidth: 560, maxHeight: '85%', backgroundColor: PANEL, borderWidth: 1, borderColor: LINE, padding: 14, gap: 12 },
+    player: { gap: 6, paddingBottom: 12, borderBottomWidth: 1, borderColor: LINE },
+  });
+  return { ACCENT, DANGER, MUTED, styles };
 });

@@ -1,3 +1,4 @@
+import { orderRadarPoints } from '@/utils/radarOrder';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 // src/components/SpiderChart.tsx
 import ErrorsDisciplineTiles from '@/components/ErrorsDisciplineTiles';
@@ -29,12 +30,14 @@ export type SpiderPoint = {
   min: number;
   max: number;
 };
-const MIN_RADAR_METRICS = 4;
+export const MIN_RADAR_METRICS = 4;
 
 type Props = {
   title: string;
   chartSize?: number;
   hideTitle?: boolean;
+  workspace?: boolean;
+  orderByStrength?: boolean;
   points: SpiderPoint[];
   Icon?: React.ComponentType<{ size?: number; color?: string }>;
 };
@@ -113,10 +116,11 @@ type NormalizedPoint = {
 
 const AVATAR = 34;
 
-export default function SpiderChart({ title, points, Icon, chartSize, hideTitle = false,
+export default function SpiderChart({ title, points, Icon, chartSize, hideTitle = false, workspace = false, orderByStrength = false,
  }: Props) {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, MUTED, TEXT, ACCENT, themeColor} = themed;
+  const {styles, MUTED, TEXT, JADE, themeColor} = themed;
+  const ACCENT = workspace ? JADE : themed.ACCENT;
 
   const { t } = useTranslation();
   const { width: windowWidth } = useWindowDimensions();
@@ -128,6 +132,8 @@ export default function SpiderChart({ title, points, Icon, chartSize, hideTitle 
     return (
       <ErrorsDisciplineTiles
         title={title}
+        hideTitle={hideTitle}
+        workspace={workspace}
         points={points}
         Icon={Icon ?? ShieldAlert}
         thresholds={{ good: 0.25, warn: 0.55 }} // optional
@@ -154,8 +160,9 @@ export default function SpiderChart({ title, points, Icon, chartSize, hideTitle 
   // ---- Radar normalization (only used if we have 3+ metrics) ----
   let cleaned = normalize(points);
 
-  // spread angles for In Possession so stats are equally located
-  if (isInPossession && cleaned.length > 1) {
+  if (orderByStrength) {
+    cleaned = orderRadarPoints(cleaned, point => point.y).map((point, index) => ({ ...point, x: index + 1 }));
+  } else if (isInPossession && cleaned.length > 1) {
     const spread = spreadByStride(cleaned);
     cleaned = spread.map((p, i) => ({ ...p, x: i + 1 }));
   }
@@ -165,6 +172,7 @@ export default function SpiderChart({ title, points, Icon, chartSize, hideTitle 
       return (
         <SpiderBarsFallback
           hideTitle={hideTitle}
+          workspace={workspace}
           title={title}
           points={points}
           Icon={AutoIcon}
@@ -212,7 +220,7 @@ export default function SpiderChart({ title, points, Icon, chartSize, hideTitle 
 
   return (
     <View
-      style={styles.card}
+      style={[styles.card, workspace && styles.workspaceCard]}
       onLayout={({ nativeEvent }) => {
         const nextWidth = Math.floor(nativeEvent.layout.width - 24);
         if (nextWidth > 0 && nextWidth !== measuredWidth) setMeasuredWidth(nextWidth);
@@ -220,9 +228,9 @@ export default function SpiderChart({ title, points, Icon, chartSize, hideTitle 
     >
       {/* header bubble with icon + title */}
       {!hideTitle && <View style={styles.headerRow}>
-        <View style={styles.titleFrame}>
-          {AutoIcon ? <AutoIcon size={18} color={themeColor("white", 'onAccent')} /> : null}
-          <Text style={styles.title}>{title}</Text>
+        <View style={!workspace && styles.titleFrame}>
+          {!workspace && AutoIcon ? <AutoIcon size={18} color={themeColor("white", 'onAccent')} /> : null}
+          <Text accessibilityRole="header" style={workspace ? styles.workspaceTitle : styles.title}>{title}</Text>
         </View>
       </View>}
 
@@ -343,9 +351,11 @@ export default function SpiderChart({ title, points, Icon, chartSize, hideTitle 
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, TEXT, CARD, MUTED, themeColor} = colors;
+  const {ACCENT, JADE, TEXT, CARD, MUTED, themeColor} = colors;
 
   const styles = StyleSheet.create({
+  workspaceCard: { borderRadius: 0 },
+  workspaceTitle: { color: TEXT, fontSize: 15, fontWeight: '600' },
   card: { width: '100%', backgroundColor: CARD, borderRadius: 16, padding: 12, gap: 8 },
   chartWrap: { width: '100%', alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -373,5 +383,5 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     gap: 8,
   },
 });
-  return {ACCENT, TEXT, CARD, MUTED, styles, themeColor};
+  return {ACCENT, JADE, TEXT, CARD, MUTED, styles, themeColor};
 });

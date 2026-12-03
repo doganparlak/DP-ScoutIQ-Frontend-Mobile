@@ -36,8 +36,8 @@ export function reportPercentileCompetition(data: DomesticPercentiles | undefine
   return competitions.find(item => String(item.leagueId) === scope);
 }
 
-export function reportPercentileRows(competition: DomesticCompetition, role: string, groupKey: string, unit: EnterpriseMetricUnit, metricLabels: readonly string[] = REPORT_PERCENTILE_METRICS[groupKey] || []) {
-  const options = reportPercentileRoles(competition, groupKey, unit, metricLabels);
+export function reportPercentileRows(competition: DomesticCompetition, role: string, groupKey: string, unit: EnterpriseMetricUnit, metricLabels: readonly string[] = REPORT_PERCENTILE_METRICS[groupKey] || [], minimumMinutes = 300) {
+  const options = reportPercentileRoles(competition, groupKey, unit, metricLabels, minimumMinutes);
   const selectedRole = options.some(([key]) => key === role) ? role : options[0]?.[0];
   const benchmark = selectedRole ? competition.benchmarks[selectedRole] : undefined;
   const rows = metricLabels.flatMap(label => {

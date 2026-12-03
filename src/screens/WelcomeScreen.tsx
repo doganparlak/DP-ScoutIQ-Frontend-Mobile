@@ -1,92 +1,109 @@
-import SocialAuthButtons from '@/components/SocialAuthButtons';
+import AuthPitchBackdrop from '@/components/AuthPitchBackdrop';
 import ScoutWiseBrandMark from '@/components/ScoutWiseBrandMark';
+import SocialAuthButtons from '@/components/SocialAuthButtons';
+import ThemeToggle from '@/components/ThemeToggle';
+import { useLanguage } from '@/context/LanguageProvider';
 import { createThemedStyles, useThemedStyles, type ThemeColors } from '@/theme';
+import type { RootStackParamList } from '@/types';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Check, ChevronDown } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Globe, ChevronDown, Check } from 'lucide-react-native';
-import { useLanguage } from '@/context/LanguageProvider';
-import { RootStackParamList } from '@/types';
 import { useTranslation } from 'react-i18next';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-type Nav = NativeStackNavigationProp<RootStackParamList, 'Login'>;
+type Nav = NativeStackNavigationProp<RootStackParamList, 'Welcome'>;
 
 export default function WelcomeScreen() {
-  const { styles, MUTED, ACCENT } = useThemedStyles(getModuleTheme);
+  const { styles, JADE, MUTED } = useThemedStyles(getModuleTheme);
   const navigation = useNavigation<Nav>();
   const { lang, setLang } = useLanguage();
   const { t } = useTranslation();
-  const { width, height } = useWindowDimensions();
   const [langOpen, setLangOpen] = useState(false);
-  const logoSize = Math.max(96, Math.min(148, height * 0.17, width * 0.35));
 
   useEffect(() => { if (!lang) void setLang('en'); }, [lang, setLang]);
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} testID="auth-welcome">
       <ScrollView contentContainerStyle={styles.wrap} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <View style={styles.langWrapper}>
-            <Pressable accessibilityRole="button" accessibilityLabel={t('language')}
-              accessibilityState={{ expanded: langOpen }} onPress={() => setLangOpen(v => !v)}
-              style={({ pressed }) => [styles.langButton, pressed && { opacity: 0.7 }]}>
-              <Globe size={17} color={MUTED} />
-              <Text style={styles.langLabel}>{lang === 'tr' ? 'Türkçe' : 'English'}</Text>
-              <ChevronDown size={15} color={MUTED} />
-            </Pressable>
-            {langOpen && <View style={styles.langDropdown}>
-              {(['tr', 'en'] as const).map(value => <Pressable key={value} accessibilityRole="button"
-                accessibilityState={{ selected: lang === value }}
-                onPress={() => { void setLang(value); setLangOpen(false); }}
-                style={({ pressed }) => [styles.langOption, pressed && { opacity: 0.7 }]}>
-                <Text style={styles.langOptionText}>{value === 'tr' ? 'Türkçe' : 'English'}</Text>
-                {lang === value && <Check size={16} color={ACCENT} />}
-              </Pressable>)}
-            </View>}
+          <ThemeToggle compact />
+          <Pressable testID="auth-language-menu" accessibilityRole="button" accessibilityLabel={t('language')}
+            accessibilityState={{ expanded: langOpen }} onPress={() => setLangOpen(open => !open)}
+            style={({ pressed }) => [styles.langButton, langOpen && styles.selected, pressed && styles.pressed]}>
+            <Text style={styles.langLabel}>{lang === 'tr' ? 'Türkçe' : 'English'}</Text>
+            <ChevronDown size={15} color={MUTED} />
+          </Pressable>
+        </View>
+
+        <View style={styles.workspace}>
+          <AuthPitchBackdrop testIDPrefix="welcome" />
+          <View style={styles.content}>
+            <View style={styles.brand}>
+              <ScoutWiseBrandMark style={styles.mark} />
+              <Text accessibilityRole="header" style={styles.appName}>Scout<Text style={styles.brandAccent}>Wise</Text></Text>
+              <Text style={styles.tagline}>{t('navigationTagline')}</Text>
+            </View>
+
+            <View style={styles.actions}>
+              <Pressable testID="auth-continue-email" accessibilityRole="button"
+                onPress={() => { setLangOpen(false); navigation.navigate('Login'); }}
+                style={({ pressed }) => [styles.emailButton, pressed && styles.pressed]}>
+                <Text style={styles.emailLabel}>{t('continueWithEmail')}</Text>
+              </Pressable>
+              <SocialAuthButtons appearance="welcome" />
+            </View>
           </View>
         </View>
 
-        <View style={[styles.hero, { paddingVertical: height < 700 ? 24 : 40 }]}>
-          <ScoutWiseBrandMark style={{ width: logoSize, height: logoSize }} />
-          <Text style={[styles.appName, { fontSize: Math.min(36, width * 0.085) }]}>
-            <Text style={styles.appNameScout}>SCOUT</Text><Text style={styles.appNameWise}>WISE</Text>
-          </Text>
-          <Text style={styles.tagline}>{t('navigationTagline')}</Text>
-        </View>
-
-        <View style={styles.actions}>
-          <SocialAuthButtons appearance="welcome" />
-          <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Login')}
-            style={({ pressed }) => [styles.actionButton, styles.loginButton, pressed && { opacity: 0.85 }]}>
-            <Text style={styles.loginText}>{t('continueWithEmail')}</Text>
-          </Pressable>
-        </View>
+        {langOpen && <View pointerEvents="box-none" style={styles.languageOverlay}>
+          <View pointerEvents="box-none" style={styles.menuAnchor}>
+            <View style={styles.langMenu}>
+              {(['tr', 'en'] as const).map(value => (
+                <Pressable key={value} testID={`auth-language-${value}`} accessibilityRole="radio"
+                  accessibilityState={{ checked: lang === value }}
+                  onPress={() => { void setLang(value); setLangOpen(false); }}
+                  style={({ pressed }) => [styles.langOption, lang === value && styles.selected, pressed && styles.pressed]}>
+                  <Text style={styles.langLabel}>{value === 'tr' ? 'Türkçe' : 'English'}</Text>
+                  {lang === value && <Check size={16} color={JADE} />}
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        </View>}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-const getModuleTheme = createThemedStyles((c: ThemeColors) => ({ MUTED: c.MUTED, ACCENT: c.ACCENT,
+const getModuleTheme = createThemedStyles(({ BG, JADE, LINE, MUTED, PANEL, SELECTED, TEXT }: ThemeColors) => ({
+  JADE, MUTED,
   styles: StyleSheet.create({
-    safe: { flex: 1, backgroundColor: c.BG },
-    wrap: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 24, paddingTop: 8, paddingBottom: 24 },
-    header: { width: '100%', maxWidth: 480, alignItems: 'flex-end', zIndex: 2 },
-    langWrapper: { position: 'relative' },
-    langButton: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: c.PANEL, borderWidth: 1, borderColor: c.LINE },
-    langLabel: { color: c.TEXT, fontSize: 13, fontWeight: '600' },
-    langDropdown: { position: 'absolute', top: 46, right: 0, width: 152, borderRadius: 14, borderWidth: 1, borderColor: c.LINE, backgroundColor: c.PANEL, overflow: 'hidden', zIndex: 3, elevation: 6 },
-    langOption: { minHeight: 46, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    langOptionText: { color: c.TEXT, fontSize: 14, fontWeight: '600' },
-    hero: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center' },
-    appName: { fontWeight: '800', letterSpacing: 0.5, marginTop: 20 },
-    appNameScout: { color: c.TEXT },
-    appNameWise: { color: c.ACCENT },
-    tagline: { color: c.MUTED, fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 10 },
-    actions: { width: '100%', maxWidth: 420, gap: 12 },
-    actionButton: { width: '100%', minHeight: 52, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-    loginButton: { backgroundColor: c.ACCENT_DARK, borderColor: c.ACCENT_DARK },
-    loginText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600', textAlign: 'center' },
+    safe: { flex: 1, backgroundColor: BG },
+    wrap: { flexGrow: 1, alignItems: 'center', paddingTop: 8, paddingBottom: 10 },
+    header: { width: '88%', maxWidth: 400, minHeight: 46, flexDirection: 'row',
+      alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+    langButton: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44,
+      paddingHorizontal: 12, backgroundColor: PANEL, borderWidth: 1, borderColor: LINE },
+    langLabel: { color: TEXT, fontSize: 13, fontWeight: '600' },
+    languageOverlay: { position: 'absolute', top: 58, left: 0, right: 0, zIndex: 2 },
+    menuAnchor: { width: '88%', maxWidth: 400, alignSelf: 'center', alignItems: 'flex-end' },
+    langMenu: { width: 152, backgroundColor: PANEL, borderWidth: 1, borderColor: LINE },
+    langOption: { minHeight: 46, paddingVertical: 8, paddingHorizontal: 12, flexDirection: 'row',
+      alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    selected: { backgroundColor: SELECTED },
+    workspace: { flexGrow: 1, width: '100%', alignItems: 'center', justifyContent: 'center', paddingVertical: 38 },
+    content: { width: '80%', maxWidth: 370, gap: 19 },
+    brand: { alignItems: 'center' },
+    mark: { width: 66, height: 66, marginBottom: 7 },
+    appName: { color: TEXT, fontSize: 38, fontWeight: '700', letterSpacing: -1.2, textAlign: 'center' },
+    brandAccent: { color: JADE },
+    tagline: { color: MUTED, fontSize: 14, lineHeight: 21, marginTop: 3, textAlign: 'center' },
+    actions: { width: '100%', padding: 14, borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    emailButton: { minHeight: 52, paddingHorizontal: 16, paddingVertical: 12, alignItems: 'center',
+      justifyContent: 'center', backgroundColor: SELECTED, borderWidth: 1, borderColor: JADE },
+    emailLabel: { color: JADE, fontSize: 15, fontWeight: '700', textAlign: 'center' },
+    pressed: { opacity: 0.8 },
   }),
 }));

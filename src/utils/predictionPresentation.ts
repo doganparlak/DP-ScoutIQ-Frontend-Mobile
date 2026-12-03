@@ -15,3 +15,14 @@ export function predictionWeekLabel(value: string, tr: boolean): string {
   const locale = tr ? 'tr-TR' : 'en-GB';
   return `${start.toLocaleDateString(locale, options)} – ${end.toLocaleDateString(locale, options)}`;
 }
+
+/** Show podium finishes that contribute to the all-time score. */
+export function predictionPodiumSummary(placements: {
+  championships: number;
+  secondPlaces: number;
+  thirdPlaces: number;
+}, tr: boolean): string {
+  const counts = [placements.championships, placements.secondPlaces, placements.thirdPlaces];
+  const labels = tr ? ['Birincilik', 'İkincilik', 'Üçüncülük'] : ['First', 'Second', 'Third'];
+  return counts.flatMap((count, index) => count > 0 ? [`${count}× ${labels[index]}`] : []).join(' · ');
+}

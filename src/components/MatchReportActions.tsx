@@ -28,6 +28,7 @@ export default function MatchReportActions({
   strictPhase = false,
   topSpacing = 12,
   scoutWisePredicted = false,
+  portfolio = false,
 }: {
   fixture: MatchFixture;
   favorites: FavoriteMatch[];
@@ -37,9 +38,11 @@ export default function MatchReportActions({
   strictPhase?: boolean;
   topSpacing?: number;
   scoutWisePredicted?: boolean;
+  portfolio?: boolean;
 }) {
   const themed = useThemedStyles(getModuleTheme);
-  const {s, ACCENT, MUTED, SCOUTWISE} = themed;
+  const {s, ACCENT, JADE, MUTED} = themed;
+  const accent = portfolio ? JADE : ACCENT;
 
   const ads = useWorkspaceActionAd();
   const [preMatchOpen, setPreMatchOpen] = useState(false);
@@ -75,7 +78,7 @@ export default function MatchReportActions({
               busy: action === "processing",
             }}
             disabled={!enabled || ads.busy}
-            style={[s.button, showForecast && s.forecastButton, !enabled && { opacity: 0.4 }]}
+            style={[s.button, portfolio && s.portfolioButton, showForecast && s.forecastButton, !enabled && { opacity: 0.4 }]}
             onPress={async () => {
               try {
                 await ads.run(type === 'pre_match' ? 'preMatchReport' : 'postMatchReport', () => {
@@ -89,11 +92,11 @@ export default function MatchReportActions({
           >
             <View style={s.buttonTitle}>
               {action === "processing" ? (
-                <ActivityIndicator size="small" color={showForecast ? SCOUTWISE : ACCENT} />
+                <ActivityIndicator size="small" color={showForecast ? JADE : accent} />
               ) : (
-                <FileText size={16} color={showForecast ? SCOUTWISE : enabled ? ACCENT : MUTED} />
+                !portfolio && <FileText size={16} color={showForecast ? JADE : enabled ? accent : MUTED} />
               )}
-              <Text numberOfLines={1} style={[s.label, { color: showForecast ? SCOUTWISE : enabled ? ACCENT : MUTED }]}>{title}</Text>
+              <Text numberOfLines={portfolio ? 2 : 1} style={[s.label, portfolio && s.portfolioLabel, { color: showForecast ? JADE : enabled ? accent : MUTED }]}>{title}</Text>
             </View>
             {showForecast && <Text style={s.forecastHint}>{tr ? 'ScoutWise’ın tahminini gör' : 'See ScoutWise’s prediction'}</Text>}
           </Pressable>
@@ -107,9 +110,7 @@ export default function MatchReportActions({
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, MUTED, themeColor} = colors;
-
-  const SCOUTWISE = themeColor('#A78BFA', 'text');
+  const {ACCENT, CARD, JADE, LINE, MUTED, SELECTED} = colors;
   const s = StyleSheet.create({
   row: { flexDirection: "row", gap: 12, alignItems: "center" },
   button: {
@@ -126,10 +127,12 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     paddingHorizontal: 8,
     paddingVertical: 11,
   },
+  portfolioButton: { borderRadius: 0, borderColor: LINE, backgroundColor: CARD },
+  portfolioLabel: { fontSize: 12, fontWeight: '600' },
   buttonTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, maxWidth: '100%' },
-  forecastButton: { flexDirection: 'column', gap: 5, borderColor: SCOUTWISE, backgroundColor: themeColor('rgba(167,139,250,.08)', 'surface') },
-  forecastHint: { color: SCOUTWISE, fontSize: 10, lineHeight: 14, fontWeight: '600', textAlign: 'center' },
+  forecastButton: { flexDirection: 'column', gap: 4, borderRadius: 0, borderColor: JADE, backgroundColor: SELECTED },
+  forecastHint: { color: MUTED, fontSize: 11, lineHeight: 15, textAlign: 'center' },
   label: { flexShrink: 1, textAlign: "center", fontSize: 10.5, fontWeight: "800" },
 });
-  return {ACCENT, MUTED, SCOUTWISE, s, themeColor};
+  return {ACCENT, JADE, MUTED, s};
 });

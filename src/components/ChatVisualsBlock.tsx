@@ -3,11 +3,11 @@ import PlayerCard from '@/components/PlayerCard';
 import SpiderChart from '@/components/SpiderChart';
 import { addFavoritePlayer,rolePickerCode } from '@/services/api';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
-import { BrickWall,DraftingCompass,LogIn,Map as MapIcon,ShieldAlert,ShieldCheck,Star } from 'lucide-react-native';
+import { Map as MapIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert,StyleSheet,Text,View } from 'react-native';
-import Svg,{ Defs,Line,LinearGradient,Polygon,Rect,Stop,Text as SvgText } from 'react-native-svg';
+import Svg,{ Circle,Defs,G,Line,LinearGradient,Path,Polygon,Rect,Stop,Text as SvgText } from 'react-native-svg';
 
 
 import {
@@ -101,7 +101,97 @@ function hasPitchMapData(player: PlayerData) {
   return Object.keys(counts).length > 0 || namesSeen.length > 0;
 }
 
-export function ChatPitchMap({ player, pro = false }: { player: PlayerData; pro?: boolean }) {
+function WorkspacePitchMap({ zoneCounts, activeZones, total, roles, vertical }: {
+  zoneCounts: Partial<Record<PitchRoleZoneCode, number>>;
+  activeZones: Set<string>;
+  total: number;
+  roles: { role: string; pct: number | null }[];
+  vertical: boolean;
+}) {
+  const { styles, CARD, JADE, LINE, MUTED, TEXT } = useThemedStyles(getModuleTheme);
+  const { t } = useTranslation();
+  const shadeCounts = vertical ? buildPitchZoneColorValues(zoneCounts) : zoneCounts;
+  const max = Math.max(0, ...Object.values(shadeCounts));
+  const zones = PITCH_ROLE_ZONES.map(zone => ({
+    code: zone.code,
+    x: vertical ? zone.x : 100 - zone.y - zone.h,
+    y: vertical ? zone.y : zone.x,
+    width: vertical ? zone.w : zone.h,
+    height: vertical ? zone.h : zone.w,
+  }));
+  const [pitchWidth, setPitchWidth] = React.useState(0);
+  const summary = roles.map(({ role, pct }) => pct === null ? role : `${role} ${pct || '<1'}%`).join(', ');
+
+  return (
+    <View style={[styles.workspaceMap, vertical && styles.verticalWorkspaceMap]}
+      testID={vertical ? 'player-report-vertical-pitch' : 'workspace-pitch-map'}
+      onLayout={vertical ? ({ nativeEvent: { layout } }) => setPitchWidth(Math.min(layout.width, layout.height * 0.56, 360)) : undefined}>
+      <View style={[styles.workspacePitch, vertical && { width: pitchWidth, aspectRatio: 56 / 100 }]}>
+        <Svg viewBox={vertical ? '0 0 56 100' : '0 0 100 56'} width="100%" height="100%" accessible accessibilityRole="image"
+          accessibilityLabel={[t('pitchMap', 'Pitch Map'), summary].filter(Boolean).join('. ')}>
+          {zones.map(({ code, ...area }) => {
+            const shade = shadeCounts[code] ?? 0;
+            const active = shade > 0 || activeZones.has(code);
+            let adjacentRoleShade = 0;
+            if (vertical && !active) {
+              if (code === 'CAM' || code === 'CDM') adjacentRoleShade = zoneCounts.CM ?? 0;
+              if (code === 'CM') adjacentRoleShade = Math.max(zoneCounts.CAM ?? 0, zoneCounts.CDM ?? 0);
+              if (code === 'LM') adjacentRoleShade = zoneCounts.LB ?? 0;
+              if (code === 'RM') adjacentRoleShade = zoneCounts.RB ?? 0;
+            }
+            const shaded = active || adjacentRoleShade > 0;
+            const fillOpacity = shaded
+              ? (0.12 + (max > 0 ? (active ? shade : adjacentRoleShade) / max : 0) * 0.18) * (active ? 1 : 0.5)
+              : 0;
+            if (!vertical && !shaded) return null;
+            return <Rect key={code} {...area} testID={shaded ? `workspace-pitch-active-${code}` : undefined}
+              fill={shaded ? JADE : 'none'} fillOpacity={fillOpacity}
+              stroke={active ? JADE : MUTED} strokeOpacity={active ? 0.68 : 0.22} strokeWidth={0.26} />;
+          })}
+          <G transform={vertical ? 'matrix(0 -1 1 0 0 100)' : undefined} fill="none" stroke={MUTED} strokeOpacity={0.55} strokeWidth={0.34}>
+            <Rect x={2} y={2} width={96} height={52} />
+            <Path d="M50 2v52 M2 16h13v24H2 M98 16H85v24h13 M2 22h5v12H2 M98 22h-5v12h5" />
+            {vertical && <Path testID="player-report-pitch-penalty-arcs"
+              d="M15 22a7.5 7.5 0 0 1 0 12 M85 22a7.5 7.5 0 0 0 0 12" />}
+            <Circle cx={50} cy={28} r={7} />
+            <Circle cx={50} cy={28} r={0.45} fill={MUTED} />
+          </G>
+          {zones.map(({ code, x, y, width, height }) => {
+            const centerX = x + width / 2;
+            const centerY = y + height / 2;
+            const count = zoneCounts[code] ?? 0;
+            const active = activeZones.has(code);
+            const share = count > 0 && total > 0 ? `${Math.round(count / total * 100) || '<1'}%` : '';
+            const markerHeight = share ? 8 : 5.6;
+
+            return (
+              <G key={code}>
+                <Rect x={centerX - 5.3} y={centerY - markerHeight / 2} width={10.6} height={markerHeight}
+                  rx={0.3} fill={CARD} stroke={active ? JADE : LINE} strokeWidth={0.22} />
+                <SvgText x={centerX} y={centerY - (share ? 1.6 : 0)} textAnchor="middle" alignmentBaseline="middle"
+                  fill={active ? TEXT : MUTED} fontSize={2.9} fontWeight={active ? '700' : '500'}>{code}</SvgText>
+                {!!share && <SvgText x={centerX} y={centerY + 1.9} textAnchor="middle" alignmentBaseline="middle"
+                  fill={JADE} fontSize={2.55} fontWeight="700">{share}</SvgText>}
+              </G>
+            );
+          })}
+        </Svg>
+      </View>
+      {!vertical && roles.length > 0 && (
+        <View style={styles.workspaceRoleList} testID="workspace-pitch-role-summary">
+          {roles.map(({ role, pct }) => (
+            <View key={role} style={styles.workspaceRolePill}>
+              <Text style={styles.workspaceRoleCode}>{role}</Text>
+              {pct !== null && <Text style={styles.workspaceRolePct}>{pct || '<1'}%</Text>}
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+export function ChatPitchMap({ player, pro = false, workspace = false, vertical = false }: { player: PlayerData; pro?: boolean; workspace?: boolean; vertical?: boolean }) {
   const themed = useThemedStyles(getModuleTheme);
   const {styles, ACCENT, themeColor, PITCH_COLORS} = themed;
 
@@ -123,6 +213,11 @@ export function ChatPitchMap({ player, pro = false }: { player: PlayerData; pro?
       role,
       pct: total ? Math.round((count / total) * 100) : null,
     }));
+
+  if (workspace) {
+    const roles = roleEntries.length ? roleEntries : [...activeZones].map(role => ({ role, pct: null }));
+    return <WorkspacePitchMap zoneCounts={zoneCounts} activeZones={activeZones} total={total} roles={roles} vertical={vertical} />;
+  }
 
   return (
     <View style={[styles.pitchBubble, pro && {padding:0, backgroundColor:'transparent'}]}>
@@ -225,6 +320,7 @@ function PlayerCardBlock({ players }: Props) {
         <PlayerCard
           key={p.name}
           player={p}
+          portfolio
           actionsInside
           onAddFavorite={async (player) => {
             try {
@@ -265,12 +361,14 @@ function PlayerCardBlock({ players }: Props) {
 }
 
 function PitchMapBlock({ players }: Props) {
+  const { t } = useTranslation();
+  const { styles } = useThemedStyles(getModuleTheme);
   const pitchPlayers = players.filter(hasPitchMapData);
   if (!pitchPlayers.length) return null;
   return (
     <View style={{ paddingHorizontal: 12, marginBottom: 12, gap: 10 }}>
       {pitchPlayers.map((player) => (
-        <ChatPitchMap key={player.name} player={player} />
+        <View key={player.name} style={styles.chatPitch}><Text style={styles.pitchTitle}>{t('pitchMap', 'Pitch Map')}</Text><ChatPitchMap player={player} workspace /></View>
       ))}
     </View>
   );
@@ -302,22 +400,22 @@ function MetricsBlock({ players }: Props) {
 
         return (
           <View key={p.name} style={{ gap: 10 }}>
-            {gk.length > 0 ? <SpiderChart title={t('chartGK', 'Goalkeeping')} points={gk} Icon={ShieldCheck} /> : null}
+            {gk.length > 0 ? <SpiderChart title={t('chartGK', 'Goalkeeping')} points={gk} workspace /> : null}
 
             {contrib.length > 0 ? (
-              <SpiderChart title={t('contribution_impact', 'Contribution & Impact')} points={contrib} Icon={Star} />
+              <SpiderChart title={t('contribution_impact', 'Contribution & Impact')} points={contrib} workspace />
             ) : null}
 
             {shooting.length > 0 ? (
-              <SpiderChart title={t('shooting', 'Shooting & Finishing')} points={shooting} Icon={LogIn} />
+              <SpiderChart title={t('shooting', 'Shooting & Finishing')} points={shooting} workspace />
             ) : null}
 
             {passing.length > 0 ? (
-              <SpiderChart title={t('passing', 'Passing & Delivery')} points={passing} Icon={DraftingCompass} />
+              <SpiderChart title={t('passing', 'Passing & Delivery')} points={passing} workspace />
             ) : null}
 
             {defending.length > 0 ? (
-              <SpiderChart title={t('defending', 'Defending')} points={defending} Icon={BrickWall} />
+              <SpiderChart title={t('defending', 'Defending')} points={defending} workspace />
             ) : null}
 
             {errors.length > 0 ? (
@@ -326,7 +424,7 @@ function MetricsBlock({ players }: Props) {
                 points={errors}
                 collapsedCount={3}
                 defaultCollapsed
-                Icon={ShieldAlert}
+                workspace
               />
             ) : null}
           </View>
@@ -356,9 +454,10 @@ export default React.memo(ChatVisualsBlockInner);
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   const {PITCH_COLORS} = colors;
-  const {ACCENT, CARD, LINE, MUTED, PANEL, TEXT, themeColor} = colors;
+  const {ACCENT, CARD, JADE, LINE, MUTED, PANEL, TEXT, themeColor} = colors;
 
   const styles = StyleSheet.create({
+  chatPitch: {borderWidth:1,borderColor:LINE,backgroundColor:PANEL,padding:12,gap:10},
   pitchBubble: {
     borderRadius: 16,
     borderWidth: 1,
@@ -423,6 +522,13 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     fontSize: 10.5,
     fontWeight: '900',
   },
+  workspaceMap: { gap: 10 },
+  verticalWorkspaceMap: { flex: 1, minHeight: 0, justifyContent: 'center', width: '100%' },
+  workspacePitch: { width: '100%', maxWidth: 520, alignSelf: 'center', aspectRatio: 100 / 56, backgroundColor: CARD, borderWidth: 1, borderColor: LINE, overflow: 'hidden' },
+  workspaceRoleList: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  workspaceRolePill: { minHeight: 27, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 7, borderWidth: 1, borderColor: LINE, backgroundColor: CARD },
+  workspaceRoleCode: { color: JADE, fontSize: 12, fontWeight: '600' },
+  workspaceRolePct: { color: TEXT, fontSize: 12, fontVariant: ['tabular-nums'] },
   pitchMapWrap: {
     width: '58%',
     maxWidth: 232,
@@ -448,5 +554,5 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     overflow: 'hidden',
   },
 });
-  return {PITCH_COLORS, ACCENT, CARD, LINE, MUTED, PANEL, TEXT, styles, themeColor};
+  return {PITCH_COLORS, ACCENT, CARD, JADE, LINE, MUTED, PANEL, TEXT, styles, themeColor};
 });

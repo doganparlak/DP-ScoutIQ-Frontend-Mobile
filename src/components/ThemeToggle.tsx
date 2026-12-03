@@ -1,35 +1,37 @@
-import { createThemedStyles,useThemedStyles,useThemePreference,type ThemeMode } from '@/theme';
-import { Moon,Sun } from 'lucide-react-native';
+import { createThemedStyles, useThemedStyles, useThemePreference } from '@/theme';
 import { useTranslation } from 'react-i18next';
-import { Pressable,StyleSheet,Text,View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-export default function ThemeToggle({ compact = false }: { compact?: boolean }) {
-  const {mode, setMode} = useThemePreference();
-  const {i18n} = useTranslation();
+export default function ThemeToggle({ compact = false }: { compact?: boolean } = {}) {
+  const { mode, setMode } = useThemePreference();
+  const { i18n } = useTranslation();
   const tr = i18n.language.startsWith('tr');
-  const {styles, ACCENT, MUTED} = useThemedStyles(getStyles);
-  return <View style={[styles.row, compact && styles.compactRow]}>
-    <Text style={[styles.label, compact && styles.compactLabel]}>{tr ? 'Görünüm' : 'Theme'}</Text>
-    <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel={tr ? 'Görünüm' : 'Theme'}>
-      {([{value: 'light', Icon: Sun, label: tr ? 'Açık' : 'Light'},
-        {value: 'dark', Icon: Moon, label: tr ? 'Koyu' : 'Dark'}] as const).map(({value, Icon, label}) =>
-        <Pressable key={value} accessibilityRole="radio" accessibilityState={{checked: mode === value}}
-          accessibilityLabel={label} onPress={() => setMode(value as ThemeMode)}
-          style={({pressed}) => [styles.option, mode === value && styles.selected, pressed && {opacity: 0.7}]}>
-          <Icon size={15} color={mode === value ? ACCENT : MUTED}/>
-        </Pressable>
-      )}
+  const { styles } = useThemedStyles(getStyles);
+  const title = tr ? 'Görünüm' : 'Theme';
+  return (
+    <View style={styles.row}>
+      {!compact && <Text style={styles.label}>{title}</Text>}
+      <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel={title}>
+        {([{ value: 'light', label: tr ? 'Açık' : 'Light' }, { value: 'dark', label: tr ? 'Koyu' : 'Dark' }] as const).map(({ value, label }) => (
+          <Pressable key={value} testID={`${compact ? 'welcome' : 'panel'}-theme-${value}`} accessibilityRole="radio" accessibilityState={{ checked: mode === value }}
+            onPress={() => setMode(value)} style={[styles.option, compact && styles.compactOption, mode === value && styles.selected, compact && mode === value && styles.compactSelected]}>
+            <Text style={[styles.label, mode === value && styles.active]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
     </View>
-  </View>;
+  );
 }
-const getStyles = createThemedStyles(({ACCENT, CARD, LINE, MUTED}) => ({ACCENT, MUTED,
+
+const getStyles = createThemedStyles(({ JADE, CARD, LINE, MUTED, SELECTED }) => ({
   styles: StyleSheet.create({
-    row: {flexDirection: 'row', alignItems: 'center', gap: 8, width: '100%', maxWidth: 178},
-    compactRow: {flexDirection: 'column', alignItems: 'flex-end', gap: 4},
-    compactLabel: {width: 'auto', textAlign: 'right', flexShrink: 1},
-    label: {color: MUTED, width: 78, minWidth: 0, flexShrink: 1, fontSize: 12, fontWeight: '600'},
-    segment: {width: 92, minHeight: 44, flexDirection: 'row', alignItems: 'stretch', borderWidth: 1, borderColor: LINE, borderRadius: 12, padding: 3, gap: 3, backgroundColor: CARD},
-    option: {flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 9, borderWidth: 1, borderColor: 'transparent'},
-    selected: {borderColor: `${ACCENT}55`, backgroundColor: `${ACCENT}12`},
+    row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    label: { color: MUTED, fontSize: 12 },
+    segment: { flexDirection: 'row', borderWidth: 1, borderColor: LINE, backgroundColor: CARD },
+    option: { minWidth: 45, minHeight: 44, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+    compactOption: { minWidth: 56, paddingHorizontal: 9, borderBottomWidth: 2, borderColor: 'transparent' },
+    selected: { backgroundColor: SELECTED },
+    compactSelected: { borderBottomColor: JADE },
+    active: { color: JADE, fontWeight: '600' },
   }),
 }));

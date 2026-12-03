@@ -1,7 +1,8 @@
+import { X } from 'lucide-react-native';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView,StyleSheet,Text } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 
 function Bullet({ children }: { children: React.ReactNode }) {
@@ -63,10 +64,37 @@ export default function DataUsage() {
 }
 
 
+export function DataUsageDialog({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { styles, MUTED } = useThemedStyles(getModuleTheme);
+  const { t } = useTranslation();
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={styles.backdrop}>
+        <View testID="data-usage-dialog" style={styles.dialog} accessibilityViewIsModal>
+          <View style={styles.header}>
+            <Text accessibilityRole="header" style={styles.title}>{t('dataUsageTitle', 'Data Usage')}</Text>
+            <Pressable testID="data-usage-close" accessibilityRole="button" accessibilityLabel={t('close', 'Close')}
+              onPress={onClose} style={styles.close}>
+              <X size={19} color={MUTED} />
+            </Pressable>
+          </View>
+          <View style={styles.body}><DataUsage /></View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {TEXT, MUTED, themeColor} = colors;
+  const { LINE, MUTED, PANEL, RAIL, SELECTED, TEXT } = colors;
 
   const styles = StyleSheet.create({
+  backdrop: { flex: 1, padding: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,.55)' },
+  dialog: { width: '100%', maxWidth: 560, maxHeight: '85%', flexShrink: 1, backgroundColor: PANEL, borderWidth: 1, borderColor: LINE },
+  header: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingLeft: 14, backgroundColor: RAIL, borderBottomWidth: 1, borderColor: LINE },
+  title: { flex: 1, color: TEXT, fontSize: 16, fontWeight: '600' },
+  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  body: { flexShrink: 1, padding: 14 },
   summaryBox: {
     color: TEXT,
     fontSize: 14,
@@ -74,8 +102,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     fontWeight: '700',
     marginBottom: 12,
     padding: 12,
-    borderRadius: 10,
-    backgroundColor: themeColor('rgba(255,255,255,0.04)', 'surface'),
+    backgroundColor: SELECTED,
   },
   scroll: {
     width: '100%',
@@ -105,5 +132,5 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     color: TEXT,
   },
 });
-  return {TEXT, MUTED, styles, themeColor};
+  return { MUTED, styles };
 });

@@ -1,3 +1,4 @@
+import { tableCellValue } from "./tableCellValue";
 import type { PlayerData } from "@/types";
 import { portfolioTeamShortName } from "./portfolioTeamShortName";
 const LEAGUES: Record<string, string> = {
@@ -21,7 +22,7 @@ export function comparisonSourceShortLabel(source: {
   leagueShortCode?: string;
   team: string;
 }) {
-  const normalized = source.competition
+  const normalized = String(tableCellValue(source.competition))
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()

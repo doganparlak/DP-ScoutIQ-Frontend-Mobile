@@ -1,20 +1,20 @@
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
-// screens/ManagePlanScreen.tsx
 import { useNavigation } from '@react-navigation/native';
 import React from 'react';
+import { ArrowLeft, ChevronDown } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import type {TFunction} from 'i18next';
 import {
 Alert,
 AppState,
 Linking,
+KeyboardAvoidingView,
 Platform,
 Pressable,
 ScrollView,
 StyleSheet,
 Text,
 TextInput,
-TouchableOpacity,
 View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -59,6 +59,12 @@ const ANDROID_SKU_YEARLY = 'scoutwise_pro_yearly_android';
 const isPro = (p: Plan) => p === 'Pro Monthly' || p === 'Pro Yearly';
 const isPaidSubscription = (p: Plan) => p === 'No Ads Monthly' || isPro(p);
 
+const proBenefitGroups = [
+  { heading: 'proBenefitsScouting', benefits: ['Unlimited', 'Fit', 'Similar'] },
+  { heading: 'proBenefitsAnalysis', benefits: ['MatchForecast', 'LeaguePerformance', 'DetailedReports'] },
+  { heading: 'proBenefitsComparison', benefits: ['ThreeWay', 'CustomComparison', '1'] },
+] as const;
+
 function periodLabel(period: string, t: TFunction) {
   const match = /^P(\d+)([DWMY])$/.exec(period);
   return match ? t(`offerPeriod${match[2]}`, {count: Number(match[1])}) : period;
@@ -66,19 +72,9 @@ function periodLabel(period: string, t: TFunction) {
 
 //const log = (...args: any[]) => console.log('[IAP]', ...args);
 
-function PlanFeatureLabel({ label, color }: { label: string; color: string }) {
-  const themed = useThemedStyles(getModuleTheme);
-  const {styles} = themed;
-
-  const emphasis = label.match(/^(?:3’lü ve 4’lü|3- and 4-way|2’li|3’lü|2-way|3-way|Temel|Genişletilmiş|Kapsamlı|Sınırlı|Sınırsız|Detaylı|Özel|Reklamlı|Reklamsız|Basic|Extended|Comprehensive|Limited|Unlimited|Detailed|Custom|Ad-free|With ads)(?=\s|$)/u)?.[0];
-  return <Text style={styles.planFeatureText}>
-    {emphasis ? <><Text style={{ color, fontWeight: '900' }}>{emphasis}</Text>{label.slice(emphasis.length)}</> : label}
-  </Text>;
-}
-
 export default function ManagePlan() {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, themeColor} = themed;
+  const {styles, JADE, MUTED} = themed;
 
   const nav = useNavigation();
   const { t, i18n } = useTranslation();
@@ -87,7 +83,8 @@ export default function ManagePlan() {
   }, [nav]);
 
   const [currentPlan, setCurrentPlan] = React.useState<Plan>('Free');
-  const [selected, setSelected] = React.useState<Plan>('Free');
+  const [selectedPlan, setSelected] = React.useState<Plan>();
+  const selected = selectedPlan ?? currentPlan;
   const [proBillingPlan, setProBillingPlan] = React.useState<Plan>('Pro Monthly');
 
   React.useEffect(() => {
@@ -98,6 +95,9 @@ export default function ManagePlan() {
   const [iapReady, setIapReady] = React.useState(false);
   const [products, setProducts] = React.useState<ProductSubscription[]>([]);
   const [referral, setReferral] = React.useState<ReferralState>({code: null, offers: {}});
+  const [referralOpen, setReferralOpen] = React.useState(false);
+  const [featuresOpen, setFeaturesOpen] = React.useState<string | null>(null);
+  const [benefitsOpen, setBenefitsOpen] = React.useState(false);
   const [referralInput, setReferralInput] = React.useState('');
   const [referralBusy, setReferralBusy] = React.useState(false);
   const [referralError, setReferralError] = React.useState('');
@@ -194,7 +194,6 @@ export default function ManagePlan() {
         const me = await getMe();
         const cp = (me?.plan as Plan) || 'Free';
         setCurrentPlan(cp);
-        setSelected(cp);
         setSubscriptionEndAt(me.subscriptionEndAt ?? null);
       } catch {
         Alert.alert(t('error', 'Error'));
@@ -433,9 +432,15 @@ export default function ManagePlan() {
       }
       if (platform === 'ios' && price.hasOffer) {
         setSaving(false);
-        Alert.alert(t('referralRedeemTitle'), t(fresh.storeEnvironment === 'sandbox' ? 'referralSandboxBody' : 'referralRedeemBody', {code: price.redemptionCode}), [
+        const referralCode = fresh.referral.code?.trim();
+        const body = fresh.storeEnvironment === 'sandbox'
+          ? t('referralSandboxBody')
+          : referralCode
+            ? t('referralRedeemBody', {code: referralCode})
+            : t('referralRedeemWithoutCodeBody');
+        Alert.alert(t('referralRedeemTitle'), body, [
           {text: t('cancel'), style: 'cancel'},
-          {text: t('referralRedeem'), onPress: async () => {
+          {text: t('referralContinueToApple'), onPress: async () => {
             try {
               if (fresh.storeEnvironment === 'sandbox') {
                 // Apple's sandbox uses one-time codes entered by the tester in this sheet.
@@ -463,507 +468,216 @@ export default function ManagePlan() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={[]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Pressable
-          onPress={goToProfileHome}
-          style={({ pressed }) => [styles.back, { opacity: pressed ? 0.7 : 1 }]}
-          accessibilityLabel={t('backToProfile', 'Back to Profile')}
-        >
-          <Text style={styles.backIcon}>←</Text>
-          <Text style={styles.backText}>{t('myProfile', 'My Profile')}</Text>
+    <SafeAreaView style={styles.safe} edges={[]} testID="plan-workspace">
+      <View style={styles.toolbar}>
+        <Pressable testID="plan-back-panel" accessibilityRole="button" accessibilityLabel={t('backToProfile', 'Back to Panel')}
+          onPress={goToProfileHome} style={styles.back}>
+          <ArrowLeft size={16} color={JADE} /><Text style={styles.actionText}>{t('tabProfile', 'Panel')}</Text>
         </Pressable>
-        <Text style={styles.title}>{t('managePlan', 'Manage Plan')}</Text>
       </View>
-
-      {/* ✅ Scrollable content */}
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.card}>
-          <View style={styles.referralBox}>
-            <Text style={styles.referralTitle}>{t(referral.code ? 'referralApplied' : 'referralOptional', {code: referral.code})}</Text>
-            {!referral.code && <View style={styles.referralInputRow}>
-              <TextInput value={referralInput} onChangeText={setReferralInput}
-                placeholder={t('referralPlaceholder')} placeholderTextColor={themed.MUTED}
-                autoCapitalize="characters" autoCorrect={false} maxLength={32}
-                editable={!saving && !referralBusy} style={styles.referralInput}
-                returnKeyType="done" onSubmitEditing={applyReferral} />
-              <Pressable onPress={applyReferral} disabled={saving || referralBusy || !referralInput.trim()}
-                style={[styles.referralApply, (saving || referralBusy || !referralInput.trim()) && {opacity: .5}]}>
-                <Text style={styles.referralApplyText}>{t(referralBusy ? 'saving' : 'referralApply')}</Text>
-              </Pressable>
+      <KeyboardAvoidingView style={styles.scroll} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.panel}>
+            <View style={styles.summaryRow}>
+              <Text accessibilityRole="header" style={styles.title}>{t('currentPlan', 'Current plan')}</Text>
+              <Text style={styles.currentPlan}>{planLabel(currentPlan)}</Text>
+            </View>
+            {isPaidSubscription(currentPlan) && formattedEndDate && <View style={styles.summaryRow}>
+              <Text style={styles.caption}>{t('subscriptionEndsAt', 'Subscription end date')}</Text>
+              <Text style={styles.value}>{formattedEndDate}</Text>
             </View>}
-            <Text style={styles.billingHint}>{t(referral.code ? 'referralStoreEligibility' : 'referralPermanent')}</Text>
-            {!!referralError && <Text style={styles.referralError}>{referralError}</Text>}
-          </View>
-          {/* 1) Mobile-first plan comparison */}
-          <View style={styles.planComparisonHeader}>
-            <Text style={styles.planComparisonTitle}>{t('tblFeatures', 'Features')}</Text>
-            <Text style={styles.planComparisonHint}>{t('planComparisonHint', 'Choose the plan that fits your workflow')}</Text>
           </View>
 
-          <View style={styles.planCards}>
-            {PLANS.map(p => {
-              const price = pricing[p.name];
+          <Text accessibilityRole="header" style={styles.sectionTitle}>{t('planAvailableOptions', 'Available plans')}</Text>
+          <View accessibilityRole="radiogroup" style={styles.plans}>
+            {PLANS.map(({ name }) => {
+              const price = pricing[name];
               const offeredPrice = price?.offerAmount != null ? formatMoney(price.offerAmount, price.currency, i18n.language) : undefined;
               const displayPrice = price?.offerDisplay ?? offeredPrice ?? price?.regularDisplay;
-              const {reference, discount} = subscriptionSavings(p.name, price, pricing['Pro Monthly']);
-              const originalPrice = discount && reference != null && price
-                ? formatMoney(reference, price.currency, i18n.language) : undefined;
-              const regularYearlyPrice = p.name === 'Pro Yearly' && price?.hasOffer && price.comparable
-                && price.regularAmount != null && price.offerAmount != null
-                && price.offerAmount < price.regularAmount && price.regularAmount !== reference
-                ? formatMoney(price.regularAmount, price.currency, i18n.language) : undefined;
-              const active = selected === p.name;
-              const proCard = isPro(p.name);
-              const featureColor = proCard ? themeColor('#4ADE80') : p.name === 'No Ads Monthly' ? themeColor('#38BDF8') : themeColor('#CBD5E1');
-              const duration = p.name === 'Free'
-                ? t('durationUnlimited', 'Unlimited')
-                : p.name === 'No Ads Monthly' || p.name === 'Pro Monthly'
-                  ? t('duration_month', '1 month')
-                  : t('duration_year', '1 year');
+              const {reference, discount} = subscriptionSavings(name, price, pricing['Pro Monthly']);
+              const originalPrice = discount && reference != null && price ? formatMoney(reference, price.currency, i18n.language) : undefined;
+              const regularYearlyPrice = name === 'Pro Yearly' && price?.hasOffer && price.comparable
+                && price.regularAmount != null && price.offerAmount != null && price.offerAmount < price.regularAmount
+                && price.regularAmount !== reference ? formatMoney(price.regularAmount, price.currency, i18n.language) : undefined;
+              const active = selected === name;
+              const proCard = isPro(name);
+              const key = proCard ? 'pro' : name === 'Free' ? 'free' : 'plus';
+              const open = featuresOpen === key;
+              const duration = name === 'Free' ? t('durationUnlimited', 'Unlimited')
+                : name === 'Pro Yearly' ? t('duration_year', '1 year') : t('duration_month', '1 month');
+
               return (
-                <View
-                  key={proCard ? 'pro' : p.name}
-                  style={[styles.planCard, active && styles.planCardActive]}
-                >
-                  <Pressable
-                    onPress={() => setSelected(p.name)}
-                    disabled={saving}
-                    accessibilityRole="radio"
-                    accessibilityState={{checked: active, disabled: saving}}
-                    accessibilityLabel={`${t('choose', 'Choose')} ${planLabel(p.name)}`}
-                    style={({pressed}) => [styles.planCardTop, pressed && {opacity: .75}]}
-                  >
+                <View key={key} style={[styles.panel, active && styles.selectedPanel]}>
+                  <Pressable testID={`plan-option-${key}`} accessibilityRole="radio" accessibilityState={{checked: active, disabled: saving}}
+                    accessibilityLabel={`${t('choose', 'Choose')} ${planLabel(name)}`} disabled={saving} onPress={() => setSelected(name)}
+                    style={({ pressed }) => [styles.planRow, pressed && styles.pressed]}>
+                    <View style={[styles.selector, active && styles.selectorActive]}>
+                      {active && <View style={styles.selectorDot} />}
+                    </View>
                     <View style={styles.planIdentity}>
-                      <View style={[styles.planSelector, active && styles.planSelectorActive]}>
-                        {active ? <View style={styles.planSelectorDot} /> : null}
-                      </View>
-                      <View style={styles.planNameGroup}>
-                        <Text style={[styles.planName, active && styles.planNameActive]}>{proCard ? 'Pro' : planLabel(p.name)}</Text>
-                        <View style={styles.planSubtitleRow}>
-                          <Text style={styles.planDuration}>{duration}</Text>
-                          {p.name === 'Pro Yearly' ? (
-                            <>
-                              <Text style={styles.planSubtitleDivider}>•</Text>
-                              <Text style={[styles.planBestPrice, active && styles.planBestPriceActive]}>
-                                {t('proYearlySubtitle', 'Best price')}
-                              </Text>
-                            </>
-                          ) : null}
-                        </View>
-                      </View>
+                      <Text style={[styles.title, active && styles.actionText]}>{proCard ? 'Pro' : planLabel(name)}</Text>
+                      <Text style={styles.caption}>{duration}</Text>
                     </View>
-                    <View style={styles.planPriceGroup}>
-                      {discount != null ? (
-                        <View style={styles.discountBadge}><Text style={styles.discountBadgeText}>−{new Intl.NumberFormat(i18n.language, {maximumFractionDigits: 1}).format(discount)}%</Text></View>
-                      ) : null}
-                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.planPriceRow}>
-                        {originalPrice ? (
-                          <Text style={styles.planOriginalPrice}>{originalPrice}{'  '}</Text>
-                        ) : null}
-                        {regularYearlyPrice ? (
-                          <Text style={styles.planOriginalPrice}>{regularYearlyPrice}{'  '}</Text>
-                        ) : null}
-                        <Text style={[styles.planPrice, active && styles.planPriceActive]}>
-                          {p.name === 'Free' ? t('freePrice', 'Free') : displayPrice ?? t('pricePending', '...')}
-                        </Text>
+                    {name !== 'Free' && <View style={styles.priceGroup}>
+                      {discount != null && <Text style={styles.discount}>−{new Intl.NumberFormat(i18n.language, {maximumFractionDigits: 1}).format(discount)}%</Text>}
+                      {!!originalPrice && <Text style={styles.originalPrice}>{originalPrice}</Text>}
+                      {!!regularYearlyPrice && <Text style={styles.originalPrice}>{regularYearlyPrice}</Text>}
+                      <Text style={[styles.value, active && styles.actionText]}>
+                        {displayPrice ?? t('planPriceUnavailable', 'Price unavailable')}
                       </Text>
-                    </View>
+                    </View>}
                   </Pressable>
 
-                  {price?.hasOffer && <View style={styles.offerDetails}>
-                    <Text style={styles.referralTitle}>{t('referralOfferAvailable')}</Text>
-                    {price.phases ? price.phases.map((phase, index) => <Text key={index} style={styles.offerDetailText}>
+                  {proCard && <View accessibilityRole="radiogroup" accessibilityLabel={t('planBillingPeriod', 'Billing period')} style={styles.billing}>
+                    {(['Pro Monthly', 'Pro Yearly'] as const).map(period => {
+                      const chosen = proBillingPlan === period;
+                      return <Pressable key={period} testID={period === 'Pro Yearly' ? 'plan-yearly' : 'plan-monthly'}
+                        accessibilityRole="radio" accessibilityState={{checked: chosen, disabled: saving}}
+                        accessibilityLabel={planLabel(period)} disabled={saving}
+                        onPress={() => { setProBillingPlan(period); setSelected(period); }}
+                        style={[styles.billingOption, chosen && styles.selectedPanel]}>
+                        <Text style={[styles.caption, chosen && styles.actionText]}>{t(period === 'Pro Monthly' ? 'planBillingMonthly' : 'planBillingYearly')}</Text>
+                      </Pressable>;
+                    })}
+                  </View>}
+
+                  {price?.hasOffer && <View style={styles.offer}>
+                    <Text style={styles.value}>{t('referralOfferAvailable')}</Text>
+                    {price.phases ? price.phases.map((phase, index) => <Text key={index} style={styles.caption}>
                       {phase.recurrenceMode === 1
                         ? t('referralRenewal', {price: phase.formattedPrice, period: periodLabel(phase.billingPeriod, t)})
                         : t('referralPhase', {price: phase.formattedPrice, period: periodLabel(phase.billingPeriod, t), count: phase.billingCycleCount || 1})}
                     </Text>) : <>
-                      <Text style={styles.offerDetailText}>{price.offerAmount != null
-                        ? t('referralPhase', {price: displayPrice, period: periodLabel(price.offerPeriod ?? planPeriod(p.name), t), count: price.offerCycles})
+                      <Text style={styles.caption}>{price.offerAmount != null
+                        ? t('referralPhase', {price: displayPrice, period: periodLabel(price.offerPeriod ?? planPeriod(name), t), count: price.offerCycles})
                         : t('referralApplePriceConfirmation')}</Text>
-                      <Text style={styles.offerDetailText}>{t('referralRenewal', {price: price.regularDisplay, period: periodLabel(planPeriod(p.name), t)})}</Text>
+                      <Text style={styles.caption}>{t('referralRenewal', {price: price.regularDisplay, period: periodLabel(planPeriod(name), t)})}</Text>
                     </>}
                   </View>}
 
-                  {proCard && <View style={styles.billingSection}>
-                    <View accessibilityRole="radiogroup" accessibilityLabel={t('planBillingPeriod', 'Billing period')} style={styles.billingSwitch}>
-                      {(['Pro Monthly', 'Pro Yearly'] as const).map(period => {
-                        const chosen = proBillingPlan === period;
-                        return <Pressable key={period} disabled={saving}
-                          accessibilityRole="radio" accessibilityState={{checked: chosen, disabled: saving}}
-                          accessibilityLabel={planLabel(period)}
-                          onPress={() => {setProBillingPlan(period); setSelected(period);}}
-                          style={({pressed}) => [styles.billingOption, chosen && styles.billingOptionActive, pressed && {opacity: .75}]}>
-                          <Text style={[styles.billingOptionText, chosen && styles.billingOptionTextActive]}>{t(period === 'Pro Monthly' ? 'planBillingMonthly' : 'planBillingYearly')}</Text>
-                        </Pressable>;
-                      })}
-                    </View>
+                  <Pressable testID={`plan-features-${key}`} accessibilityRole="button" accessibilityState={{expanded: open}}
+                    onPress={() => setFeaturesOpen(open ? null : key)} style={styles.disclosure}>
+                    <Text style={styles.caption}>{t('tblFeatures', 'Features')}</Text>
+                    <ChevronDown size={16} color={MUTED} style={open && styles.chevronUp} />
+                  </Pressable>
+                  {open && <View style={styles.featureList}>
+                    {planFeatures(name).map(feature => <Text key={feature} style={styles.feature}>{feature}</Text>)}
                   </View>}
-
-                  <View style={styles.planFeatureList}>
-                    {planFeatures(p.name).map(feature => (
-                      <View key={feature} style={[styles.planFeaturePill, active && styles.planFeaturePillActive]}>
-                        <View style={[styles.planFeatureDot, active && styles.planFeatureDotActive]} />
-                        <PlanFeatureLabel label={feature} color={featureColor} />
-                      </View>
-                    ))}
-                  </View>
                 </View>
               );
             })}
           </View>
 
-          {/* 1.5) Subscription end date (Pro only) */}
-          {isPaidSubscription(currentPlan) && formattedEndDate && (
-            <View style={styles.subscriptionRow}>
-              <Text style={styles.subscriptionLabel}>
-                {t('subscriptionEndsAt', 'Subscription end date')}
-              </Text>
-              <Text style={styles.subscriptionValue}>{formattedEndDate}</Text>
-            </View>
-          )}
-
-          {/* 2) Current plan */}
-          <View style={styles.currentWrap}>
-            <Text style={styles.currentLabel}>{t('currentPlan', 'Current plan')}</Text>
-            <View style={styles.currentPillRow}>
-              <View style={styles.currentPillBox}>
-                <View style={styles.currentPill}>
-                  <Text style={styles.currentPillText}>{planLabel(currentPlan)}</Text>
-                </View>
-              </View>
-            </View>
+          <View style={styles.panel}>
+            <Pressable testID="plan-referral" accessibilityRole="button" accessibilityState={{expanded: referralOpen}}
+              onPress={() => setReferralOpen(open => !open)} style={styles.disclosure}>
+              <Text style={styles.value}>{t(referral.code ? 'referralApplied' : 'referralOptional', {code: referral.code})}</Text>
+              <ChevronDown size={16} color={MUTED} style={referralOpen && styles.chevronUp} />
+            </Pressable>
+            {referralOpen && <View style={styles.detail}>
+              {!referral.code && <View style={styles.summaryRow}>
+                <TextInput testID="plan-referral-input" value={referralInput} onChangeText={setReferralInput}
+                  accessibilityLabel={t('referralOptional')} placeholder={t('referralPlaceholder')} placeholderTextColor={MUTED}
+                  autoCapitalize="characters" autoCorrect={false} maxLength={32} editable={!saving && !referralBusy}
+                  style={styles.input} returnKeyType="done" onSubmitEditing={applyReferral} />
+                <Pressable accessibilityRole="button" onPress={applyReferral} disabled={saving || referralBusy || !referralInput.trim()}
+                  style={[styles.button, (saving || referralBusy || !referralInput.trim()) && styles.disabled]}>
+                  <Text style={styles.actionText}>{t(referralBusy ? 'saving' : 'referralApply')}</Text>
+                </Pressable>
+              </View>}
+              <Text style={styles.caption}>{t(referral.code ? 'referralStoreEligibility' : 'referralPermanent')}</Text>
+              {!!referralError && <Text accessibilityLiveRegion="polite" style={styles.error}>{referralError}</Text>}
+            </View>}
           </View>
 
-          {/* Save */}
-          <TouchableOpacity
-            onPress={onSave}
-            disabled={saving || referralBusy}
-            accessibilityRole="button"
-            style={[styles.primaryBtn, saving && { opacity: 0.6 }]}
-          >
-            <Text style={styles.primaryBtnText}>
-              {saving ? t('saving', 'Saving...') : platform === 'ios' && pricing[selected]?.hasOffer ? t('referralRedeem') : t('setPlan', 'Set Plan')}
-            </Text>
-          </TouchableOpacity>
-
-          {/* Cancel note */}
-          <Text style={styles.cancelNote}>
-            {t(
-              'cancelNote',
-              'Your paid access will stay active until your current period ends.',
-            )}
-          </Text>
-        </View>
-
-        {/* Pro benefits (always visible) */}
-        <View style={styles.proUpsellTable}>
-          <Text style={styles.proUpsellTitle}>{t('goProTitle', 'Pro benefits')}</Text>
-
-          <Text style={styles.proUpsellBody}>
-            {t(
-              'goProBody',
-              'Upgrade to Pro for a faster experience.',
-            )}
-          </Text>
-          <View style={styles.proUpsellTableInner}>
-            <View style={[styles.proUpsellRow, styles.proUpsellHeaderRow]}>
-              <View style={styles.proUpsellCellWrap}>
-                <Text style={[styles.proUpsellCell, styles.proUpsellHeaderCell]}>
-                  {t('whyGoPro', 'Why Pro?')}
-                </Text>
-              </View>
-            </View>
-
-            {[
-              t('proBenefitUnlimited', "Unlimited access to ScoutWise Pro"),
-              t('proBenefitMatchForecast', "Direct access to Match Forecast"),
-              t('proBenefitFit', "Team, league and team strategy fit analysis"),
-              t('proBenefitSimilar', "Discover alternative profiles with detailed similar-player analysis"),
-              t('proBenefitLeaguePerformance', "League performance analysis with advanced metrics"),
-              t('proBenefitDetailedReports', "Detailed scouting, pre-match, post-match and team analysis reports"),
-              t('proBenefitThreeWay', "3- or 4-player comparison"),
-              t('proBenefitCustomComparison', "Customizable comparison charts"),
-              t('proBenefit1', "Ad-free experience"),
-            ].map((benefit, index) => (
-              <View key={benefit} style={styles.proUpsellRow}>
-                <View style={styles.benefitNumber}><Text style={styles.benefitNumberText}>{String(index + 1).padStart(2, '0')}</Text></View>
-                <View style={styles.proUpsellCellWrap}>
-                  <Text style={styles.proUpsellCell}>{benefit}</Text>
+          <View style={styles.benefitsPanel}>
+            <Pressable testID="plan-pro-benefits" accessibilityRole="button" accessibilityState={{expanded: benefitsOpen}}
+              onPress={() => setBenefitsOpen(open => !open)}
+              style={({pressed}) => [styles.benefitsHeader, benefitsOpen && styles.benefitsHeaderOpen, pressed && styles.pressed]}>
+              <Text style={styles.benefitsTitle}>{t('proBenefitsTitle', 'Pro Benefits')}</Text>
+              <ChevronDown size={18} color={benefitsOpen ? JADE : MUTED} style={benefitsOpen && styles.chevronUp} />
+            </Pressable>
+            {benefitsOpen && <View testID="plan-pro-benefits-content">
+              {proBenefitGroups.map((group, index) => (
+                <View key={group.heading} style={[styles.benefitsGroup, index > 0 && styles.benefitsDivider]}>
+                  <Text accessibilityRole="header" style={styles.benefitsGroupTitle}>{t(group.heading)}</Text>
+                  {group.benefits.map(benefit => <Text key={benefit} style={styles.benefitText}>{t(`proBenefit${benefit}`)}</Text>)}
                 </View>
-              </View>
-            ))}
+              ))}
+            </View>}
           </View>
 
-          <Text style={styles.proUpsellFootnote}>
-            {t('upsellNote', 'Select your Pro plan and tap “Set plan” to upgrade.')}
-          </Text>
+          {isPaidSubscription(currentPlan) && <Text style={styles.caption}>{t('cancelNote')}</Text>}
+        </ScrollView>
+
+        <View style={styles.footer}>
+          <View style={styles.footerInner}>
+            <View style={styles.selection}>
+              <Text style={styles.caption}>{t('planSelected', 'Selected plan')}</Text>
+              <Text style={styles.value}>{planLabel(selected)}</Text>
+            </View>
+            <Pressable testID="plan-set" accessibilityRole="button" accessibilityState={{disabled: saving || referralBusy, busy: saving}}
+              disabled={saving || referralBusy} onPress={onSave} style={[styles.button, (saving || referralBusy) && styles.disabled]}>
+              <Text style={styles.actionText}>{saving ? t('saving', 'Saving…')
+                : platform === 'ios' && pricing[selected]?.hasOffer ? t('referralRedeem') : t('setPlan', 'Set Plan')}</Text>
+            </Pressable>
+          </View>
         </View>
-      </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-
-const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {BG, TEXT, PANEL, CARD, MUTED, LINE, ACCENT, themeColor} = colors;
-
-  const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: BG },
-
-  // ✅ scrolling
-  scroll: { flex: 1 },
-  scrollContent: { paddingBottom: 24 },
-
-  // header (title below back)
-  header: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  backIcon: { color: TEXT, fontSize: 18, fontWeight: '800', marginRight: 2 },
-  backText: { color: TEXT, fontWeight: '700' },
-  title: { color: TEXT, fontSize: 22, fontWeight: '800', marginTop: 8, textAlign: 'center' },
-
-  // card
-  card: {
-    backgroundColor: PANEL,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: LINE,
-    padding: 16,
-    marginHorizontal: 16,
-    marginTop: 12,
-  },
-
-  sectionTitle: { color: MUTED, fontWeight: '600', marginBottom: 10 },
-  referralBox: {marginBottom: 18, gap: 8},
-  referralTitle: {color: ACCENT, fontWeight: '800', fontSize: 13},
-  referralInputRow: {flexDirection: 'row', gap: 8, alignItems: 'center'},
-  referralInput: {flex: 1, minWidth: 0, color: TEXT, backgroundColor: CARD, borderColor: LINE, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, minHeight: 46},
-  referralApply: {backgroundColor: ACCENT, borderRadius: 12, paddingHorizontal: 14, minHeight: 46, justifyContent: 'center'},
-  referralApplyText: {color: '#fff', fontWeight: '800'},
-  referralError: {color: themeColor('#EF4444'), fontSize: 12},
-  offerDetails: {padding: 12, gap: 5, borderWidth: 1, borderColor: LINE,
-    borderRadius: 12, backgroundColor: BG},
-  offerDetailText: {color: MUTED, fontSize: 12, lineHeight: 18},
-
-  planComparisonHeader: { alignItems: 'center', gap: 4, marginBottom: 12 },
-  planComparisonTitle: { color: TEXT, fontSize: 18, fontWeight: '900' },
-  planComparisonHint: { color: MUTED, fontSize: 12, lineHeight: 17, textAlign: 'center' },
-  planCards: { gap: 10 },
-  planCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: LINE,
-    backgroundColor: CARD,
-    padding: 13,
-    gap: 12,
-  },
-  planCardActive: {
-    borderColor: ACCENT,
-    backgroundColor: themeColor('#15241A', 'surface'),
-    shadowColor: ACCENT,
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
-  },
-  planCardPressed: { opacity: 0.9, transform: [{ scale: 0.992 }] },
-  planCardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  planIdentity: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  planSelector: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.5,
-    borderColor: themeColor('#55605A', 'border'),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  planSelectorActive: { borderColor: ACCENT },
-  planSelectorDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: ACCENT },
-  planNameGroup: { flex: 1, minWidth: 0, gap: 2 },
-  planName: { color: TEXT, fontSize: 15, fontWeight: '800' },
-  planNameActive: { color: themeColor('#4ADE80', 'text') },
-  planSubtitleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 },
-  planDuration: { color: MUTED, fontSize: 11, fontWeight: '600' },
-  planSubtitleDivider: { color: themeColor('#667069', 'text'), fontSize: 10, fontWeight: '800' },
-  planBestPrice: { color: themeColor('#A7B5AC', 'text'), fontSize: 11, fontWeight: '800' },
-  planBestPriceActive: { color: themeColor('#4ADE80', 'text') },
-  planPriceGroup: { flexGrow: 1.65, flexShrink: 1, flexBasis: 0, minWidth: 0, alignItems: 'flex-end', gap: 5 },
-  planPriceRow: { alignSelf: 'stretch', textAlign: 'right', fontSize: 14 },
-  planOriginalPrice: {
-    color: MUTED,
-    fontSize: 11,
-    fontWeight: '700',
-    textDecorationLine: 'line-through',
-  },
-  planPrice: { color: TEXT, fontSize: 14, fontWeight: '900' },
-  planPriceActive: { color: themeColor('#4ADE80', 'text') },
-  discountBadge: {
-    borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    backgroundColor: ACCENT,
-  },
-  discountBadgeText: { color: themeColor('#07150C', 'onAccent'), fontSize: 11, fontWeight: '900' },
-  billingSection: { gap: 8 },
-  billingSwitch: { flexDirection: 'row', gap: 6, borderRadius: 14, padding: 5, borderWidth: 1, borderColor: LINE, backgroundColor: BG },
-  billingOption: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: 'transparent' },
-  billingOptionActive: { borderColor: ACCENT, backgroundColor: themeColor('rgba(22,163,74,.15)', 'surface') },
-  billingOptionText: { color: MUTED, fontSize: 13, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
-  billingOptionTextActive: { color: themeColor('#4ADE80', 'text'), fontWeight: '900' },
-  billingHint: { color: MUTED, fontSize: 11, lineHeight: 17 },
-  planFeatureList: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  planFeaturePill: {
-    maxWidth: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: LINE,
-    backgroundColor: themeColor('#111614', 'surface'),
-    paddingHorizontal: 9,
-    paddingVertical: 7,
-  },
-  planFeaturePillActive: { borderColor: themeColor('rgba(22,163,74,0.48)', 'border'), backgroundColor: themeColor('rgba(22,163,74,0.10)', 'surface') },
-  planFeatureDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: themeColor('#718078', 'surface') },
-  planFeatureDotActive: { backgroundColor: themeColor('#4ADE80', 'surface') },
-  planFeatureText: { flexShrink: 1, color: themeColor('#CAD4CE', 'text'), fontSize: 11, lineHeight: 15, fontWeight: '600' },
-
-  // subscription row
-  subscriptionRow: {
-    marginTop: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    backgroundColor: CARD,
-    borderWidth: 1,
-    borderColor: LINE,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  subscriptionLabel: { color: MUTED, fontWeight: '600' },
-  subscriptionValue: { color: TEXT, fontWeight: '700' },
-
-  // current plan pill
-  currentWrap: { marginTop: 14 },
-  currentLabel: { color: MUTED, fontWeight: '600', marginBottom: 6, textAlign: 'left' },
-  currentPillRow: { alignItems: 'center' },
-  currentPillBox: { minWidth: '33%', maxWidth: '70%' },
-  currentPill: {
-    backgroundColor: themeColor('#18221B', 'surface'),
-    borderWidth: 1,
-    borderColor: ACCENT,
-    borderRadius: 12,
-    paddingVertical: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  currentPillText: { color: ACCENT, fontWeight: '800', textAlign: 'center' },
-
-  // segmented options
-  label: { color: MUTED, marginBottom: 6, marginTop: 12 },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  option: {
-    flexGrow: 1,
-    flexBasis: '47%',
-    backgroundColor: CARD,
-    borderWidth: 1,
-    borderColor: LINE,
-    borderRadius: 12,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  optionActive: { borderColor: ACCENT, backgroundColor: themeColor('#18221B', 'surface') },
-  optionText: { color: TEXT, fontWeight: '600', textAlign: 'center' },
-  optionTextActive: { color: ACCENT },
-
-  // CTA
-  primaryBtn: {
-    marginTop: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.12)', 'surface'),
-  },
-  primaryBtnText: { color: ACCENT, fontWeight: '900', fontSize: 16 },
-
-  cancelNote: {
-    marginTop: 8,
-    color: MUTED,
-    fontSize: 12,
-    textAlign: 'center',
-  },
-
-  // ---- Pro upsell (separate table below main frame) ----
-  proUpsellTable: {
-    marginTop: 12,
-    marginHorizontal: 16,
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: PANEL,
-    borderWidth: 1,
-    borderColor: LINE,
-  },
-  proUpsellTitle: { color: ACCENT, fontWeight: '900', fontSize: 16, textAlign: 'center' },
-  proUpsellBody: { color: MUTED, fontSize: 12, textAlign: 'center', marginTop: 6, lineHeight: 16 },
-
-  proUpsellTableInner: {
-    marginTop: 12,
-    borderRadius: 12,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: LINE,
-    backgroundColor: CARD,
-  },
-  proUpsellRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 10,
-    borderTopWidth: 1,
-    borderTopColor: LINE,
-    backgroundColor: CARD,
-  },
-  proUpsellHeaderRow: { backgroundColor: themeColor('#151716', 'surface'), borderTopWidth: 0 },
-
-  // text
-  proUpsellCell: { textAlign: 'left', color: TEXT, fontSize: 13, lineHeight: 18, fontWeight: '600' },
-  proUpsellHeaderCell: { color: MUTED, fontWeight: '800', textAlign: 'center' },
-  benefitNumber: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: themeColor('rgba(22,163,74,0.45)', 'border'),
-    backgroundColor: themeColor('rgba(22,163,74,0.10)', 'surface'),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  benefitNumberText: { color: ACCENT, fontSize: 10, fontWeight: '900' },
-
-  // ✅ true "cell" wrapper for vertical alignment
-  proUpsellCellWrap: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'stretch',
-  },
-
-  proUpsellFootnote: {
-    marginTop: 10,
-    color: MUTED,
-    fontSize: 12,
-    textAlign: 'center',
-  },
-});
-  return {BG, TEXT, PANEL, CARD, MUTED, LINE, ACCENT, styles, themeColor};
-});
+const getModuleTheme = createThemedStyles(({ BG, CARD, CONTROL_LINE, DANGER, JADE, LINE, MUTED, PANEL, RAIL, SELECTED, TEXT }: ThemeColors) => ({
+  JADE, MUTED,
+  styles: StyleSheet.create({
+    safe: { flex: 1, backgroundColor: BG },
+    toolbar: { borderBottomWidth: 1, borderColor: LINE, paddingHorizontal: 14 },
+    back: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+    scroll: { flex: 1, minHeight: 0 },
+    content: { width: '100%', maxWidth: 640, alignSelf: 'center', padding: 14, paddingBottom: 20, gap: 10 },
+    panel: { padding: 10, gap: 6, borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    summaryRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: 28 },
+    title: { color: TEXT, fontSize: 15, fontWeight: '600', flexShrink: 1 },
+    sectionTitle: { color: TEXT, fontSize: 15, fontWeight: '600', marginTop: 4 },
+    currentPlan: { color: JADE, fontSize: 14, fontWeight: '700' },
+    caption: { color: MUTED, fontSize: 12, lineHeight: 18, flexShrink: 1 },
+    value: { color: TEXT, fontSize: 13, lineHeight: 19, fontWeight: '600', flexShrink: 1 },
+    plans: { gap: 8 },
+    selectedPanel: { borderColor: JADE, backgroundColor: SELECTED },
+    planRow: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 48 },
+    selector: { width: 18, height: 18, borderWidth: 1, borderColor: CONTROL_LINE, alignItems: 'center', justifyContent: 'center' },
+    selectorActive: { borderColor: JADE },
+    selectorDot: { width: 8, height: 8, backgroundColor: JADE },
+    planIdentity: { flex: 1, minWidth: 0, gap: 2 },
+    priceGroup: { maxWidth: '52%', alignItems: 'flex-end' },
+    originalPrice: { color: MUTED, fontSize: 11, lineHeight: 15, textDecorationLine: 'line-through' },
+    discount: { color: JADE, fontSize: 12, fontWeight: '700' },
+    offer: { backgroundColor: CARD, padding: 8, gap: 4, borderWidth: 1, borderColor: LINE },
+    billing: { flexDirection: 'row', gap: 6 },
+    billingOption: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', padding: 4, borderWidth: 1, borderColor: LINE, backgroundColor: CARD },
+    disclosure: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    chevronUp: { transform: [{ rotate: '180deg' }] },
+    featureList: { borderTopWidth: 1, borderColor: LINE, paddingTop: 4 },
+    feature: { color: TEXT, fontSize: 13, lineHeight: 19, paddingVertical: 5 },
+    benefitsPanel: { borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    benefitsHeader: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      gap: 10, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: RAIL },
+    benefitsHeaderOpen: { borderBottomWidth: 1, borderColor: LINE },
+    benefitsTitle: { flex: 1, color: TEXT, fontSize: 15, fontWeight: '600' },
+    benefitsGroup: { paddingHorizontal: 14, paddingVertical: 12, gap: 7 },
+    benefitsDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: LINE },
+    benefitsGroupTitle: { color: JADE, fontSize: 13, lineHeight: 18, fontWeight: '600' },
+    benefitText: { color: TEXT, fontSize: 13, lineHeight: 19 },
+    detail: { gap: 8 },
+    input: { flex: 1, minWidth: 110, minHeight: 44, paddingHorizontal: 8, color: TEXT, borderRadius: 4, borderWidth: 1, borderColor: CONTROL_LINE, backgroundColor: CARD },
+    button: { minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 5, backgroundColor: SELECTED, borderWidth: 1, borderColor: LINE },
+    actionText: { color: JADE, fontSize: 13, fontWeight: '600', flexShrink: 1 },
+    error: { color: DANGER, fontSize: 12 },
+    disabled: { opacity: .48 },
+    pressed: { opacity: .72 },
+    footer: { backgroundColor: PANEL, borderTopWidth: 1, borderColor: LINE },
+    footerInner: { width: '100%', maxWidth: 640, alignSelf: 'center', minHeight: 58, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 6 },
+    selection: { flex: 1, minWidth: 105 },
+  }),
+}));

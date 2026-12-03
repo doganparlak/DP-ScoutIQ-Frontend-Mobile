@@ -1,77 +1,150 @@
-import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
-import { Activity,CalendarCheck2,Home,Plane,ShieldCheck,ShieldX,Target } from 'lucide-react-native';
-import { useState } from 'react';
-import { Image,StyleSheet,Text,View } from 'react-native';
-
-import { matchDateOnly } from '@/services/matchPool';
+import { formatMatchScore, matchDateOnly } from '@/services/matchPool';
 import type { PlayedMatch } from '@/services/teamAnalysis';
 import type { Team } from '@/services/teamPool';
+import { createThemedStyles, useThemedStyles, type ThemeColors } from '@/theme';
+import { StyleSheet, Text, View } from 'react-native';
 
-function isHome(m:PlayedMatch,team:Team){return m.homeTeamId!=null?String(m.homeTeamId)===String(team.id):m.homeTeam===team.name;}
-function result(m:PlayedMatch,team:Team){
-  const home=isHome(m,team), scored=home?m.homeScore:m.awayScore, conceded=home?m.awayScore:m.homeScore;
-  if(scored==null||conceded==null)return '—';
-  return scored===conceded?'B':scored>conceded?'G':'M';
-}
-function summary(matches:PlayedMatch[],team:Team){
-  return matches.reduce((s,m)=>{
-    const home=isHome(m,team), r=result(m,team);
-    s.matches++;s.goalsFor+=(home?m.homeScore:m.awayScore)??0;s.goalsAgainst+=(home?m.awayScore:m.homeScore)??0;
-    if(r==='G')s.wins++;else if(r==='B')s.draws++;else if(r==='M')s.losses++;
-    return s;
-  },{matches:0,wins:0,draws:0,losses:0,goalsFor:0,goalsAgainst:0});
+function isHome(match: PlayedMatch, team: Team) {
+  return match.homeTeamId != null ? String(match.homeTeamId) === team.id : match.homeTeam === team.name;
 }
 
-const label=(r:string,tr:boolean)=>tr?r:({G:'W',B:'D',M:'L'}[r]??r);
-export default function TeamReportFormResults({team,matches,tr}:{team:Team;matches:PlayedMatch[];tr:boolean}){
-  const themed = useThemedStyles(getModuleTheme);
-  const {ACCENT, AWAY, s, TEXT, DANGER, color} = themed;
+function result(match: PlayedMatch, team: Team) {
+  const home = isHome(match, team);
+  const scored = home ? match.homeScore : match.awayScore;
+  const conceded = home ? match.awayScore : match.homeScore;
+  if (scored == null || conceded == null) return '';
+  return scored === conceded ? 'B' : scored > conceded ? 'G' : 'M';
+}
 
-  const [logoFailed,setLogoFailed]=useState(false);
-  const chronological=[...matches].sort((a,b)=>a.startingAt.localeCompare(b.startingAt)),total=summary(matches,team);
-  const breakdown=(home:boolean)=>{
-    const stats=summary(matches.filter(m=>isHome(m,team)===home),team),accent=home?ACCENT:AWAY,Icon=home?Home:Plane;
-    return <View style={[s.frame,{borderColor:`${accent}80`}]}><View style={s.row}><Icon color={accent} size={21}/><View style={{flex:1}}><Text style={s.title}>{home?(tr?'İç Saha Performansı':'Home Performance'):(tr?'Deplasman Performansı':'Away Performance')}</Text><Text style={s.caption}>{stats.matches} {tr?'maç':'matches'}</Text></View></View><View style={s.row}>{[
-      {label:tr?'Galibiyet':'Wins',value:stats.wins,color:ACCENT},{label:tr?'Beraberlik':'Draws',value:stats.draws,color:TEXT},{label:tr?'Mağlubiyet':'Losses',value:stats.losses,color:DANGER},
-    ].map(item=><View style={s.mini} key={item.label}><Text style={[s.number,{color:item.color}]}>{item.value}</Text><Text style={s.miniLabel}>{item.label}</Text></View>)}</View><Text style={s.goals}>{tr?'Gol':'Goals'}: <Text style={{color:TEXT}}>{stats.goalsFor} – {stats.goalsAgainst}</Text></Text></View>;
-  };
-  return <View style={s.page}>
-    <View style={[s.frame,{backgroundColor:`${ACCENT}0C`}]}><View style={s.row}>{team.logoUrl&&!logoFailed?<Image source={{uri:team.logoUrl}} style={s.logo} resizeMode="contain" onError={()=>setLogoFailed(true)}/>:<ShieldCheck size={45} color={ACCENT}/>}<View style={{flex:1}}><Text style={s.kicker}>{tr?'FORM VE SONUÇLAR':'FORM & RESULTS'}</Text><Text style={s.name}>{team.name}</Text></View></View>
-      <View style={[s.row,{justifyContent:'space-between'}]}><Text style={s.caption}>{tr?'En Eski':'Oldest'}</Text><Text style={s.caption}>{tr?'En Yeni':'Newest'}</Text></View>
-      <View style={s.row}>{chronological.map((m,i)=>{const r=result(m,team);return <View key={m.fixtureId} style={s.sequence}><View style={[s.badge,{borderColor:color(r),backgroundColor:`${color(r)}15`}]}><Text style={[s.badgeText,{color:color(r)}]}>{label(r,tr)}</Text></View><Text style={s.caption}>{i+1}</Text></View>;})}</View>
+function summarize(matches: PlayedMatch[], team: Team) {
+  return matches.reduce((summary, match) => {
+    const home = isHome(match, team);
+    const outcome = result(match, team);
+    summary.matches++;
+    summary.goalsFor += (home ? match.homeScore : match.awayScore) ?? 0;
+    summary.goalsAgainst += (home ? match.awayScore : match.homeScore) ?? 0;
+    if (outcome === 'G') summary.wins++;
+    if (outcome === 'B') summary.draws++;
+    if (outcome === 'M') summary.losses++;
+    return summary;
+  }, { matches: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0 });
+}
+
+export default function TeamReportFormResults({ team, matches, tr }: { team: Team; matches: PlayedMatch[]; tr: boolean }) {
+  const { styles, JADE, MUTED, SELECTED } = useThemedStyles(getModuleTheme);
+  const chronological = [...matches].sort((a, b) => a.startingAt.localeCompare(b.startingAt));
+  const total = summarize(matches, team);
+  const summary = [
+    { label: tr ? 'Maç' : 'Matches', value: total.matches },
+    { label: tr ? 'Galibiyet Oranı' : 'Win Rate', value: `${total.matches ? Math.round(total.wins / total.matches * 100) : 0}%` },
+    { label: tr ? 'Atılan Gol' : 'Goals For', value: total.goalsFor },
+    { label: tr ? 'Yenilen Gol' : 'Goals Against', value: total.goalsAgainst },
+  ];
+  const splits = [
+    { home: true, label: tr ? 'İç Saha' : 'Home' },
+    { home: false, label: tr ? 'Deplasman' : 'Away' },
+  ].map(split => ({ ...split, ...summarize(matches.filter(match => isHome(match, team) === split.home), team) }));
+  const outcomeLabel = { G: tr ? 'G' : 'W', B: tr ? 'B' : 'D', M: tr ? 'M' : 'L', '': '' };
+  const outcomeColor = { G: JADE, B: MUTED, M: MUTED, '': MUTED };
+  const badge = (outcome: ReturnType<typeof result>) => (
+    <View style={[styles.badge, outcome === 'G' && { backgroundColor: SELECTED }]}>
+      <Text style={[styles.badgeLabel, { color: outcomeColor[outcome] }]}>{outcomeLabel[outcome]}</Text>
     </View>
-    <View style={s.grid}>{[
-      {Icon:CalendarCheck2,label:tr?'Maç':'Matches',value:total.matches,color:AWAY},
-      {Icon:Activity,label:tr?'Galibiyet Oranı':'Win Rate',value:`${total.matches?Math.round(total.wins/total.matches*100):0}%`,color:ACCENT},
-      {Icon:Target,label:tr?'Atılan Gol':'Goals For',value:total.goalsFor,color:ACCENT},
-      {Icon:ShieldX,label:tr?'Yenilen Gol':'Goals Against',value:total.goalsAgainst,color:DANGER},
-    ].map(({Icon,label,value,color})=><View key={label} style={[s.stat,{borderColor:`${color}60`}]}><View style={s.row}><Icon size={18} color={color}/><Text style={s.caption}>{label}</Text></View><Text style={[s.number,{color}]}>{value}</Text></View>)}</View>
-    {breakdown(true)}{breakdown(false)}
-    <View style={s.frame}><View style={[s.row,{justifyContent:'space-between'}]}><Text style={s.title}>{tr?'Maç Sonuçları':'Match Results'}</Text><Text style={s.caption}>{tr?'Eski → Yeni':'Old → New'}</Text></View>
-      {chronological.map((m,i)=>{const home=isHome(m,team),Icon=home?Home:Plane,r=result(m,team),accent=home?ACCENT:AWAY;return <View key={m.fixtureId} style={s.match}>
-        <View style={s.row}><Text style={s.caption}>{String(i+1).padStart(2,'0')}</Text><Icon size={17} color={accent}/><Text style={[s.caption,{color:accent,flex:1}]}>{home?(tr?'İç Saha':'Home'):(tr?'Deplasman':'Away')}</Text><Text style={[s.result,{color:color(r)}]}>{label(r,tr)} · {m.homeScore??'—'} – {m.awayScore??'—'}</Text></View>
-        <Text style={s.opponent}>{home?m.awayTeam:m.homeTeam}</Text><Text style={s.caption}>{m.league} · {matchDateOnly(m.startingAt)}</Text>
-      </View>;})}
-      {!matches.length&&<Text style={s.caption}>{tr?'Analiz için maç seçilmedi.':'No matches selected for analysis.'}</Text>}
+  );
+
+  if (!matches.length) {
+    return <View style={styles.panel}><Text style={styles.empty}>{tr ? 'Analiz için maç seçilmedi.' : 'No matches selected for analysis.'}</Text></View>;
+  }
+
+  return (
+    <View style={styles.page}>
+      <View style={styles.panel}>
+        <View style={styles.header}>
+          <Text style={styles.title}>{tr ? 'Form Özeti' : 'Form Summary'}</Text>
+          <Text style={styles.caption}>{tr ? 'Eskiden yeniye' : 'Oldest first'}</Text>
+        </View>
+        <View style={styles.sequence}>
+          {chronological.map(match => <View key={match.fixtureId}>{badge(result(match, team))}</View>)}
+        </View>
+        <View style={styles.summary}>
+          {summary.map(item => (
+            <View key={item.label} style={styles.stat}>
+              <Text style={styles.caption}>{item.label}</Text>
+              <Text style={styles.number}>{item.value}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      <View style={styles.panel}>
+        <View style={styles.header}>
+          <Text style={styles.title}>{tr ? 'İç Saha ve Deplasman' : 'Home & Away'}</Text>
+        </View>
+        <View style={styles.tableHead}>
+          <Text style={[styles.caption, styles.venue]}>{tr ? 'Saha' : 'Venue'}</Text>
+          <Text style={styles.columnLabel}>{tr ? 'Maç' : 'MP'}</Text>
+          <Text accessibilityLabel={tr ? 'Galibiyet' : 'Wins'} style={styles.columnLabel}>{outcomeLabel.G}</Text>
+          <Text accessibilityLabel={tr ? 'Beraberlik' : 'Draws'} style={styles.columnLabel}>{outcomeLabel.B}</Text>
+          <Text accessibilityLabel={tr ? 'Mağlubiyet' : 'Losses'} style={styles.columnLabel}>{outcomeLabel.M}</Text>
+          <Text style={[styles.columnLabel, styles.goals]}>{tr ? 'Gol' : 'Goals'}</Text>
+        </View>
+        {splits.map(split => (
+          <View key={split.label} style={styles.tableRow}>
+            <Text style={[styles.cell, styles.venue]}>{split.label}</Text>
+            {[split.matches, split.wins, split.draws, split.losses].map((value, i) => (
+              <Text key={i} style={[styles.cell, styles.column]}>{value}</Text>
+            ))}
+            <Text style={[styles.cell, styles.column, styles.goals]}>{split.goalsFor}–{split.goalsAgainst}</Text>
+          </View>
+        ))}
+      </View>
+
+      <View style={styles.panel}>
+        <View style={styles.header}><Text style={styles.title}>{tr ? 'Maç Sonuçları' : 'Match Results'}</Text></View>
+        {chronological.map(match => {
+          const home = isHome(match, team);
+          return (
+            <View key={match.fixtureId} style={styles.match}>
+              <View style={styles.venue}>
+                <Text style={styles.opponent}>{home ? match.awayTeam : match.homeTeam}</Text>
+                <Text style={styles.caption}>{[match.league, matchDateOnly(match.startingAt), home ? splits[0].label : splits[1].label].filter(Boolean).join(' · ')}</Text>
+              </View>
+              <Text style={styles.score}>{formatMatchScore(match.homeScore, match.awayScore)}</Text>
+              {badge(result(match, team))}
+            </View>
+          );
+        })}
+      </View>
     </View>
-  </View>;
+  );
 }
 
-
-const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, CARD, DANGER, LINE, MUTED, TEXT, themeColor} = colors;
-
-  const AWAY=themeColor('#38BDF8');
-
-  const color=(r:string)=>r==='G'?ACCENT:r==='M'?DANGER:TEXT;
-
-  const s=StyleSheet.create({
- page:{gap:12},frame:{borderWidth:1,borderColor:`${ACCENT}70`,backgroundColor:CARD,borderRadius:18,padding:14,gap:13},
- row:{flexDirection:'row',alignItems:'center',gap:8},logo:{width:56,height:64},kicker:{color:ACCENT,fontSize:10,fontWeight:'800',letterSpacing:1},name:{color:TEXT,fontSize:23,fontWeight:'900',marginTop:5},
- caption:{color:MUTED,fontSize:11,fontWeight:'600',flexShrink:1},sequence:{flex:1,alignItems:'center',gap:5},badge:{width:36,minHeight:36,borderWidth:1,borderRadius:18,alignItems:'center',justifyContent:'center'},badgeText:{fontSize:13,fontWeight:'900'},
- grid:{flexDirection:'row',flexWrap:'wrap',gap:10},stat:{flexGrow:1,flexBasis:'45%',minWidth:110,borderWidth:1,borderRadius:16,padding:13,gap:12,backgroundColor:CARD},number:{fontSize:25,fontWeight:'900'},
- title:{color:TEXT,fontSize:15,fontWeight:'800',flexShrink:1},mini:{flex:1,borderWidth:1,borderColor:LINE,borderRadius:12,paddingVertical:10,paddingHorizontal:3,alignItems:'center',gap:5},miniLabel:{color:MUTED,fontSize:9,fontWeight:'700',textAlign:'center'},goals:{color:MUTED,fontSize:12,fontWeight:'700',textAlign:'center'},
- match:{borderWidth:1,borderColor:LINE,borderRadius:14,padding:11,gap:9,backgroundColor:themeColor('#FFFFFF03', 'surface')},result:{fontSize:14,fontWeight:'900'},opponent:{color:TEXT,fontSize:15,fontWeight:'800'},
-});
-  return {ACCENT, CARD, DANGER, LINE, MUTED, TEXT, AWAY, color, s, themeColor};
-});
+const getModuleTheme = createThemedStyles(({ JADE, LINE, MUTED, PANEL, RAIL, SELECTED, TEXT }: ThemeColors) => ({
+  JADE, MUTED, SELECTED,
+  styles: StyleSheet.create({
+    page: { gap: 12 },
+    panel: { borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
+      gap: 5, padding: 12, backgroundColor: RAIL, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: LINE },
+    title: { color: TEXT, fontSize: 15, fontWeight: '600' },
+    caption: { color: MUTED, fontSize: 12, lineHeight: 17 },
+    sequence: { padding: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    badge: { minWidth: 27, height: 27, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center',
+      backgroundColor: RAIL, borderWidth: StyleSheet.hairlineWidth, borderColor: LINE },
+    badgeLabel: { fontSize: 12, fontWeight: '700' },
+    summary: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: StyleSheet.hairlineWidth, borderColor: LINE },
+    stat: { flexBasis: '50%', paddingHorizontal: 12, paddingVertical: 8, gap: 3 },
+    number: { color: TEXT, fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    tableHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8 },
+    tableRow: { flexDirection: 'row', alignItems: 'center', padding: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: LINE },
+    venue: { flex: 1, gap: 3 },
+    column: { width: 30, textAlign: 'center' },
+    columnLabel: { width: 30, textAlign: 'center', color: MUTED, fontSize: 11 },
+    goals: { width: 42 },
+    cell: { color: TEXT, fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    match: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: LINE },
+    opponent: { color: TEXT, fontSize: 14, fontWeight: '600' },
+    score: { color: TEXT, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    empty: { color: MUTED, padding: 12, fontSize: 13, lineHeight: 19 },
+  }),
+}));

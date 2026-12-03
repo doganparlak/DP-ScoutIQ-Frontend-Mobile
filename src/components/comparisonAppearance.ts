@@ -16,7 +16,7 @@ export type ComparisonTheme = {
 
 
 export function formatValue(value?: number) {
-  if (typeof value !== "number" || !Number.isFinite(value)) return "-";
+  if (typeof value !== "number" || !Number.isFinite(value)) return "";
   if (Math.abs(value) >= 100) return String(Math.round(value));
   if (Number.isInteger(value)) return String(value);
   return value.toFixed(2).replace(/\.?0+$/, "");
@@ -86,7 +86,7 @@ export function comparisonParticipantLabels(
     const slot = league
       ? `${tr ? "Lig" : "League"} ${++leagueIndex}`
       : player.entityType === "season"
-        ? `${tr ? "GEÇMİŞ OYUNCU" : "HISTORICAL PLAYER"} ${++seasonIndex}`
+        ? `${tr ? "Sezon kaydı" : "Season record"} ${++seasonIndex}`
         : `${tr ? "Oyuncu" : "Player"} ${++playerIndex}`;
     const name = league
       ? `${player.name} ${tr ? "Ort." : "Avg."}`
@@ -324,11 +324,6 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   },
   headerRolePctText: {
     color: MUTED,
-  },
-  headerRoleMissing: {
-    color: MUTED,
-    fontSize: 12,
-    fontWeight: "800",
   },
   identityGrid: {
     gap: 6,
@@ -803,3 +798,69 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
 export const getThemed_COMPARISON_COLORS = (colors: ThemeColors) => getModuleTheme(colors).COMPARISON_COLORS;
 export const getThemed_scoreColor = (colors: ThemeColors) => getModuleTheme(colors).scoreColor;
 export const getThemed_comparisonStyles = (colors: ThemeColors) => getModuleTheme(colors).comparisonStyles;
+
+export const getThemed_workspaceComparisonStyles = createThemedStyles((colors: ThemeColors) => {
+  const { CARD, JADE, LINE, MUTED, PANEL, RAIL, SELECTED, TABLE_HEADER, TEXT } = colors;
+  const base = getThemed_comparisonStyles(colors);
+  return StyleSheet.create({
+    ...base,
+    modalCard: { ...base.modalCard, borderRadius: 0, height: '100%', maxHeight: '100%', padding: 0 },
+    modalHeader: { ...base.modalHeader, minHeight: 52, marginBottom: 0, paddingLeft: 14, backgroundColor: RAIL, borderBottomWidth: 1, borderColor: LINE },
+    modalTitle: { color: TEXT, fontSize: 17, fontWeight: '600' },
+    resultClose: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+    resultScroll: { flex: 1 },
+    resultNavigation: { padding: 12, gap: 10, borderBottomWidth: 1, borderColor: LINE },
+    resultBody: { padding: 12, gap: 10 },
+    resultStatus: { flex: 1, justifyContent: 'center', paddingHorizontal: 14 },
+    participantsToggle: { minHeight: 44, paddingHorizontal: 10, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: LINE, backgroundColor: CARD },
+    participantsNames: { flex: 1, minWidth: 0, color: TEXT, fontSize: 13, fontWeight: '600' },
+    participantsAction: { color: JADE, fontSize: 12, fontWeight: '600' },
+    resultTabs: { gap: 5 },
+    resultTab: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', borderWidth: 1, borderColor: LINE, backgroundColor: CARD },
+    resultTabActive: { borderColor: JADE, backgroundColor: SELECTED },
+    resultTabLabel: { color: MUTED, fontWeight: '600', fontSize: 12 },
+    resultTabLabelActive: { color: JADE },
+    playersStack: { ...base.playersStack, marginBottom: 0 },
+    playerHeader: { ...base.playerHeader, minHeight: 0, borderRadius: 0, backgroundColor: PANEL },
+    playerSlotLabel: { ...base.playerSlotLabel, textTransform: 'none', fontWeight: '600' },
+    playerName: { ...base.playerName, fontSize: 14, fontWeight: '600' },
+    playerPortraitFrame: { ...base.playerPortraitFrame, width: 44, height: 44, borderRadius: 0, backgroundColor: SELECTED },
+    playerPortrait: { ...base.playerPortrait, borderRadius: 0 },
+    headerScorePill: { ...base.headerScorePill, borderWidth: 0, backgroundColor: 'transparent' },
+    headerScoreLabel: { ...base.headerScoreLabel, fontSize: 11, fontWeight: '500' },
+    headerScoreValue: { ...base.headerScoreValue, color: TEXT, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    headerRolesArea: { ...base.headerRolesArea, minHeight: 0, borderRadius: 0, backgroundColor: CARD },
+    headerRolePill: { ...base.headerRolePill, borderRadius: 0, borderColor: LINE, backgroundColor: PANEL },
+    headerRoleText: { ...base.headerRoleText, color: TEXT },
+    identityPill: { ...base.identityPill, borderWidth: 0, backgroundColor: 'transparent' },
+    identityPillLabel: { ...base.identityPillLabel, fontWeight: '600' },
+    identityPillValue: { ...base.identityPillValue, fontWeight: '600' },
+    summaryBlock: { ...base.summaryBlock, borderRadius: 0, backgroundColor: PANEL, marginBottom: 0 },
+    summaryTitle: { ...base.summaryTitle, color: TEXT, fontWeight: '600' },
+    summaryRow: { ...base.summaryRow, borderRadius: 0, backgroundColor: CARD },
+    summaryOverall: { borderColor: LINE, backgroundColor: SELECTED },
+    summaryCategory: { ...base.summaryCategory, fontWeight: '600' },
+    summaryWinner: { ...base.summaryWinner, fontWeight: '600' },
+    groupBlock: { ...base.groupBlock, borderRadius: 0, backgroundColor: PANEL, marginBottom: 0 },
+    groupHeader: { ...base.groupHeader, backgroundColor: TABLE_HEADER },
+    groupTitle: { ...base.groupTitle, color: TEXT, fontWeight: '600' },
+    chartToggle: { ...base.chartToggle, minHeight: 44, borderRadius: 0, borderColor: LINE, backgroundColor: CARD },
+    chartToggleText: { ...base.chartToggleText, textTransform: 'none', color: JADE, fontWeight: '600', fontSize: 12 },
+    dualChartCard: { ...base.dualChartCard, borderRadius: 0 },
+    dualTilesCard: { ...base.dualTilesCard, borderRadius: 0, backgroundColor: CARD },
+    dualTileRow: { ...base.dualTileRow, borderRadius: 0, backgroundColor: PANEL },
+    dualTileMetric: { ...base.dualTileMetric, fontWeight: '600' },
+    dualRiskCell: { ...base.dualRiskCell, borderRadius: 0, backgroundColor: CARD },
+    dualRiskTrack: { ...base.dualRiskTrack, borderRadius: 0, height: 4, backgroundColor: LINE },
+    dualRiskFill: { ...base.dualRiskFill, borderRadius: 0 },
+    twoValueHeaderBlock: { ...base.twoValueHeaderBlock, backgroundColor: TABLE_HEADER },
+    twoValueHeaderCell: { ...base.twoValueHeaderCell, borderRadius: 0, backgroundColor: PANEL },
+    twoValueCell: { ...base.twoValueCell, borderRadius: 0, backgroundColor: CARD },
+    metricName: { ...base.metricName, fontWeight: '600' },
+  });
+});
+
+export const getThemed_workspaceComparisonColors = createThemedStyles((colors: ThemeColors) => [
+  colors.JADE,
+  ...(colors.mode === 'light' ? ['#225C95', '#995C17', '#664A9F'] : ['#71B7E6', '#E8B46B', '#B9A7EE']),
+]);

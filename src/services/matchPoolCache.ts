@@ -3,6 +3,7 @@ import type { MatchFixture } from './matchPool';
 
 export type CachedFixtureSearch = {
   isDefault?: boolean;
+  stale?: boolean;
   teamId: number;
   leagueId: number;
   filterLeagueId?: number;

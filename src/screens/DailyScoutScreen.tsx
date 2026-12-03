@@ -44,7 +44,7 @@ export default function DailyScoutScreen() {
     <TutorialPageGuide page='daily' frame={1} />
     {showBanner && <InlineBannerSlot canLoad tr={tr} onClose={()=>setBannerPrompt(true)}/>}
   </>;
-  return <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1,backgroundColor:colors.BG,padding:16}}>
+  return <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1,backgroundColor:colors.BG}}>
     <DailyScoutChallengeModal embedded visible header={header} refreshKey={refreshKey} onUpdated={() => void refresh()} />
     <BannerAdFreePrompt visible={showBanner && bannerPrompt} tr={tr} onClose={()=>setBannerPrompt(false)}/>
     <DiscoveryLeagueRankings data={data} visible={ranking} onClose={() => setRanking(false)} />

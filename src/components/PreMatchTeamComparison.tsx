@@ -44,8 +44,8 @@ export default function PreMatchTeamComparison({data,tr,active,free,rewarded,onO
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, LINE, MUTED, TEXT, themeColor} = colors;
+  const {JADE: ACCENT, LINE, MUTED, PANEL, TEXT} = colors;
 
-  const s=StyleSheet.create({frame:{borderWidth:1,borderColor:`${ACCENT}70`,borderRadius:18,padding:13,gap:12},title:{color:TEXT,fontSize:16,fontWeight:'800'},row:{borderTopWidth:1,borderTopColor:LINE,paddingTop:10,gap:5},name:{fontSize:13,fontWeight:'700'},caption:{color:MUTED,fontSize:11,lineHeight:17},feedback:{paddingVertical:40,alignItems:'center',gap:15}});
-  return {ACCENT, LINE, MUTED, TEXT, s, themeColor};
+  const s=StyleSheet.create({frame:{borderWidth:1,borderColor:LINE,backgroundColor:PANEL,padding:13,gap:12},title:{color:TEXT,fontSize:16,fontWeight:'800'},row:{borderTopWidth:1,borderTopColor:LINE,paddingTop:10,gap:5},name:{fontSize:13,fontWeight:'700'},caption:{color:MUTED,fontSize:11,lineHeight:17},feedback:{paddingVertical:40,alignItems:'center',gap:15}});
+  return {ACCENT, MUTED, s};
 });

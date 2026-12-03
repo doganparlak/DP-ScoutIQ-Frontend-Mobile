@@ -1,5 +1,5 @@
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
-import { ChevronDown,RefreshCcw,Shirt,Users,X } from 'lucide-react-native';
+import { Check,ChevronDown,Plus,Shirt,X } from 'lucide-react-native';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -14,6 +14,7 @@ View,
 } from 'react-native';
 
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TutorialHint } from './Tutorial';
 
 export type LineUpPlayer = {
@@ -40,6 +41,8 @@ const FORMATION_GROUPS: FormationGroup[] = [
 ];
 
 const DEFAULT_FORMATION = '4-3-3';
+// The legacy phone layout showed roughly 344 points of pitch width at 620 points tall.
+const PHONE_PITCH_ASPECT_RATIO = 344 / 620;
 
 const POSITION_GROUPS = {
   GOALKEEPING: ['GK'],
@@ -163,8 +166,9 @@ export default function LineUp({
   onTutorialSkip?: () => void;
 }) {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, ACCENT, DANGER_DARK, DANGER, MUTED, TEXT, ON_ACCENT} = themed;
+  const {styles, ACCENT, MUTED, TEXT} = themed;
 
+  const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const [teamName, setTeamName] = React.useState('');
   const [formation, setFormation] = React.useState(DEFAULT_FORMATION);
@@ -268,23 +272,18 @@ export default function LineUp({
   }, [activeSlotId, assignedPlayers, players]);
 
   return (
-    <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.modalCard}>
+    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen"
+      statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      <View style={[styles.screen, {
+        paddingTop: insets.top, paddingBottom: insets.bottom,
+        paddingLeft: insets.left, paddingRight: insets.right,
+      }]}>
+        <View style={styles.workspace}>
           <View style={styles.header}>
-            <View style={styles.headerTitleRow}>
-              <View style={styles.iconBubble}>
-                <Users size={18} color={ACCENT} strokeWidth={2.5} />
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.title}>{t('lineupTitle', 'Lineup Builder')}</Text>
-                <Text style={styles.subtitle}>
-                  {t('lineupSubtitle', 'Build a formation from your Player Portfolio.')}
-                </Text>
-              </View>
-            </View>
-            <Pressable onPress={onClose} hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}>
-              {({ pressed }) => <X size={22} color={pressed ? DANGER_DARK : DANGER} strokeWidth={2.4} />}
+            <Text accessibilityRole="header" style={styles.title}>{t('lineupTitle', 'Lineup Builder')}</Text>
+            <Pressable testID="lineup-close" accessibilityRole="button" accessibilityLabel={t('close', 'Close')}
+              onPress={onClose} style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}>
+              <X size={21} color={MUTED} strokeWidth={2} />
             </Pressable>
           </View>
 
@@ -305,12 +304,11 @@ export default function LineUp({
             </View>
           ) : null}
 
-          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <View style={styles.formationPanel}>
               <View style={styles.panelHeader}>
                 <Text style={styles.panelTitle}>{t('lineupSetup', 'Lineup setup')}</Text>
-                <Pressable onPress={resetLineup} style={({ pressed }) => [styles.resetButton, pressed && styles.pressed]}>
-                  <RefreshCcw size={14} color={MUTED} strokeWidth={2.4} />
+                <Pressable accessibilityRole="button" onPress={resetLineup} style={({ pressed }) => [styles.resetButton, pressed && styles.pressed]}>
                   <Text style={styles.resetText}>{t('lineupClear', 'Clear')}</Text>
                 </Pressable>
               </View>
@@ -319,6 +317,7 @@ export default function LineUp({
                 <View style={styles.setupCol}>
                   <Text style={styles.inputLabel}>{t('lineupTeamName', 'Team name')}</Text>
                   <TextInput
+                    accessibilityLabel={t('lineupTeamName', 'Team name')}
                     value={teamName}
                     onChangeText={(value) => setTeamName(value.slice(0, 15))}
                     maxLength={15}
@@ -331,6 +330,10 @@ export default function LineUp({
                 <View style={styles.setupCol}>
                   <Text style={styles.inputLabel}>{t('lineupFormation', 'Formation')}</Text>
                   <Pressable
+                    testID="lineup-formation"
+                    accessibilityRole="button"
+                    accessibilityLabel={t('lineupFormation', 'Formation')}
+                    accessibilityState={{ expanded: formationOpen }}
                     onPress={() => setFormationOpen((open) => !open)}
                     style={({ pressed }) => [styles.dropdownButton, pressed && styles.pressed]}
                   >
@@ -356,6 +359,9 @@ export default function LineUp({
                           return (
                             <Pressable
                               key={item}
+                              testID={`lineup-formation-${item}`}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: active }}
                               onPress={() => selectFormation(item)}
                               style={({ pressed }) => [
                                 styles.formationChip,
@@ -376,26 +382,7 @@ export default function LineUp({
               ) : null}
             </View>
 
-            <View style={styles.pitch}>
-              <View style={styles.pitchMarkings} pointerEvents="none">
-                <View style={styles.halfwayLine} />
-                <View style={styles.centerCircle} />
-                <View style={styles.centerSpot} />
-                <View style={styles.penaltyAreaTop} />
-                <View style={styles.goalAreaTop} />
-                <View style={styles.penaltySpotTop} />
-                <View style={styles.penaltyArcTop} />
-                <View style={styles.goalTop} />
-                <View style={styles.penaltyAreaBottom} />
-                <View style={styles.goalAreaBottom} />
-                <View style={styles.penaltySpotBottom} />
-                <View style={styles.penaltyArcBottom} />
-                <View style={styles.goalBottom} />
-                <View style={[styles.cornerArc, styles.cornerTopLeft]} />
-                <View style={[styles.cornerArc, styles.cornerTopRight]} />
-                <View style={[styles.cornerArc, styles.cornerBottomLeft]} />
-                <View style={[styles.cornerArc, styles.cornerBottomRight]} />
-              </View>
+            <View style={styles.pitchPanel}>
               <View style={styles.pitchHeader}>
                 <Text numberOfLines={1} style={styles.pitchTeamName}>
                   {teamName.trim() || t('lineupUntitledTeam', 'Untitled XI')}
@@ -406,63 +393,80 @@ export default function LineUp({
                 </View>
                 <Text style={styles.pitchFormation}>{formation}</Text>
               </View>
-              {rows.map((row, rowIndex) => {
-                const compactRow = row.length >= 6;
-                return (
-                <View key={`row-${rowIndex}`} style={[styles.pitchRow, compactRow && styles.pitchRowCompact]}>
-                  {row.map((slot) => {
-                    const player = playersById.get(assignments[slot.id] || '');
-                    return (
-                      <Pressable
-                        key={slot.id}
-                        onPress={() => setActiveSlotId(slot.id)}
-                        style={({ pressed }) => [
-                          styles.slot,
-                          compactRow && styles.slotCompact,
-                          pressed && styles.slotPressed,
-                        ]}
-                      >
-                        <View
-                          style={[
-                            player ? styles.slotIconFilled : styles.slotIcon,
-                            compactRow && styles.slotIconCompact,
-                          ]}
-                        >
-                          <LineUpPortrait player={player} iconSize={compactRow ? 15 : 18} color={player ? ON_ACCENT : ACCENT} />
-                        </View>
-                        <Text
-                          numberOfLines={1}
-                          adjustsFontSizeToFit
-                          minimumFontScale={0.68}
-                          style={[styles.slotName, compactRow && styles.slotNameCompact]}
-                        >
-                          {player ? displayLineupName(player.name) : slot.label}
-                        </Text>
-                        {typeof player?.form === 'number' ? (
-                          <Text numberOfLines={1} style={[styles.slotForm, compactRow && styles.slotFormCompact]}>
-                            {player.form}
-                          </Text>
-                        ) : null}
-                        {!player ? (
-                          <Text numberOfLines={1} style={[styles.slotLabel, compactRow && styles.slotLabelCompact]}>
-                            {slot.label}
-                          </Text>
-                        ) : null}
-                      </Pressable>
-                    );
-                  })}
+              <View style={[styles.pitch, { minHeight: Math.max(560, 28 + rows.length * 100) }]}>
+                <View style={styles.pitchMarkings} pointerEvents="none">
+                  <View style={styles.halfwayLine} />
+                  <View style={styles.centerCircle} />
+                  <View style={styles.centerSpot} />
+                  <View style={styles.penaltyAreaTop} />
+                  <View style={styles.goalAreaTop} />
+                  <View style={styles.penaltySpotTop} />
+                  <View style={styles.penaltyArcTop} />
+                  <View style={styles.goalTop} />
+                  <View style={styles.penaltyAreaBottom} />
+                  <View style={styles.goalAreaBottom} />
+                  <View style={styles.penaltySpotBottom} />
+                  <View style={styles.penaltyArcBottom} />
+                  <View style={styles.goalBottom} />
+                  <View style={[styles.cornerArc, styles.cornerTopLeft]} />
+                  <View style={[styles.cornerArc, styles.cornerTopRight]} />
+                  <View style={[styles.cornerArc, styles.cornerBottomLeft]} />
+                  <View style={[styles.cornerArc, styles.cornerBottomRight]} />
                 </View>
-                );
-              })}
+                {rows.map((row, rowIndex) => {
+                  const compactRow = row.length >= 5;
+                  return (
+                    <View key={`row-${rowIndex}`} style={[styles.pitchRow, compactRow && styles.pitchRowCompact]}>
+                      {row.map((slot) => {
+                        const player = playersById.get(assignments[slot.id] || '');
+                        return (
+                          <Pressable
+                            key={slot.id}
+                            testID={`lineup-slot-${slot.id}`}
+                            accessibilityRole="button"
+                            accessibilityLabel={player ? `${slot.label}, ${player.name}` : slot.label}
+                            onPress={() => setActiveSlotId(slot.id)}
+                            style={({ pressed }) => [
+                              styles.slot,
+                              player ? styles.slotFilled : styles.slotEmpty,
+                              compactRow && styles.slotCompact,
+                              pressed && styles.slotPressed,
+                            ]}
+                          >
+                            {player ? (
+                              <>
+                                <View style={styles.slotPortrait}>
+                                  <LineUpPortrait player={player} iconSize={23} color={ACCENT} />
+                                  {Number.isFinite(player.form) && (
+                                    <Text numberOfLines={1} style={styles.slotForm}>{formatFormValue(player.form)}</Text>
+                                  )}
+                                </View>
+                                <Text numberOfLines={1} style={styles.slotName}>
+                                  {displayLineupName(player.name)}
+                                </Text>
+                              </>
+                            ) : (
+                              <>
+                                <Plus size={20} color={ACCENT} strokeWidth={1.7} />
+                                <Text numberOfLines={1} style={styles.slotPosition}>{slot.label}</Text>
+                              </>
+                            )}
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  );
+                })}
+              </View>
             </View>
           </ScrollView>
 
           <Modal transparent visible={!!activeSlotId} animationType="fade" onRequestClose={() => setActiveSlotId(null)}>
             <View style={styles.pickerBackdrop}>
-              <View style={styles.pickerCard}>
+              <View testID="lineup-player-picker" style={styles.pickerCard} accessibilityViewIsModal>
                 <View style={styles.pickerHeader}>
-                  <View>
-                    <Text style={styles.pickerTitle}>
+                  <View style={styles.pickerHeading}>
+                    <Text accessibilityRole="header" style={styles.pickerTitle}>
                       {t('lineupPickPlayer', 'Pick a player')}
                     </Text>
                     <Text style={styles.pickerSubtitle}>
@@ -471,22 +475,21 @@ export default function LineUp({
                         : ''}
                     </Text>
                   </View>
-                  <Pressable onPress={() => setActiveSlotId(null)} hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}>
-                    <X size={20} color={DANGER} strokeWidth={2.4} />
+                  <Pressable testID="lineup-picker-close" accessibilityRole="button" accessibilityLabel={t('close', 'Close')} style={styles.closeButton} onPress={() => setActiveSlotId(null)}>
+                    <X size={20} color={MUTED} strokeWidth={2} />
                   </Pressable>
                 </View>
 
-                <Pressable onPress={() => assignPlayer(undefined)} style={styles.clearSlotButton}>
-                  <Text style={styles.clearSlotText}>{t('lineupClearSlot', 'Clear this slot')}</Text>
-                </Pressable>
-
-                <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={styles.playerList}>
+                <ScrollView style={styles.playerList}>
                   {pickerPlayers.length ? (
                     pickerPlayers.map((player) => {
                       const selected = assignments[activeSlotId || ''] === player.id;
                       return (
                         <Pressable
                           key={player.id}
+                          testID={`lineup-player-${player.id}`}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
                           onPress={() => assignPlayer(player.id)}
                           style={({ pressed }) => [
                             styles.playerOption,
@@ -494,7 +497,7 @@ export default function LineUp({
                             pressed && styles.pressed,
                           ]}
                         >
-                          <View style={styles.playerOptionIcon}>
+                          <View style={styles.pickerPortrait}>
                             <LineUpPortrait player={player} iconSize={16} color={selected ? TEXT : ACCENT} />
                           </View>
                           <View style={styles.playerOptionMain}>
@@ -505,7 +508,7 @@ export default function LineUp({
                             <Text style={styles.playerFormLabel}>{t('lineupFormShort', 'Form')}</Text>
                             <Text style={styles.playerFormValue}>{formatFormValue(player.form)}</Text>
                           </View>
-                          {selected ? <ChevronDown size={18} color={ACCENT} strokeWidth={2.4} /> : null}
+                          {selected ? <Check size={18} color={ACCENT} strokeWidth={2.4} /> : null}
                         </Pressable>
                       );
                     })
@@ -515,6 +518,14 @@ export default function LineUp({
                     </Text>
                   )}
                 </ScrollView>
+                {!!activeSlotId && !!assignments[activeSlotId] && (
+                  <View style={styles.pickerFooter}>
+                    <Pressable testID="lineup-picker-clear" accessibilityRole="button"
+                      onPress={() => assignPlayer(undefined)} style={styles.clearSlotButton}>
+                      <Text style={styles.clearSlotText}>{t('lineupClearSlot', 'Clear this slot')}</Text>
+                    </Pressable>
+                  </View>
+                )}
               </View>
             </View>
           </Modal>
@@ -526,52 +537,27 @@ export default function LineUp({
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, CARD, DANGER, DANGER_DARK, LINE, MUTED, PANEL, TEXT, PITCH_COLORS, themeColor} = colors;
+  const {JADE: ACCENT, BG, CARD, CONTROL_LINE, DANGER, LINE, MUTED, PANEL, RAIL, SELECTED, TEXT} = colors;
   const light = colors.mode === 'light';
-  const ON_ACCENT = themeColor(TEXT, 'onAccent');
+  const pitchLine = light ? '#829B8F' : '#456755';
 
   const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: themeColor('rgba(0,0,0,0.62)', 'surface'),
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 14,
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 620,
-    maxHeight: '88%',
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    backgroundColor: PANEL,
-    overflow: 'hidden',
-  },
+  screen: { flex: 1, backgroundColor: BG },
+  workspace: { flex: 1, width: '100%', maxWidth: 680, alignSelf: 'center' },
   header: {
+    minHeight: 60,
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    padding: 14,
+    paddingHorizontal: 16,
+    backgroundColor: RAIL,
     borderBottomWidth: 1,
     borderBottomColor: LINE,
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.10)', 'surface'),
   },
-  headerTitleRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  iconBubble: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.13)', 'surface'),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: { color: TEXT, fontSize: 18, fontWeight: '900' },
-  subtitle: { color: MUTED, marginTop: 3, fontSize: 12, fontWeight: '700' },
-  content: { padding: 14, gap: 14 },
+  title: { flex: 1, color: TEXT, fontSize: 23, fontWeight: '700', letterSpacing: -0.4 },
+  closeButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  content: { padding: 16, gap: 14, paddingBottom: 24 },
   tutorialWrap: {
     paddingHorizontal: 14,
     paddingTop: 12,
@@ -580,34 +566,31 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     borderBottomColor: LINE,
   },
   formationPanel: {
-    borderRadius: 16,
     borderWidth: 1,
     borderColor: LINE,
-    backgroundColor: CARD,
+    backgroundColor: PANEL,
     padding: 12,
     gap: 10,
   },
   panelHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  panelTitle: { color: ACCENT, fontWeight: '900', fontSize: 14 },
+  panelTitle: { color: TEXT, fontWeight: '700', fontSize: 15 },
   setupGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  setupCol: { flexBasis: '48%', flexGrow: 1, gap: 6, minWidth: 150 },
-  inputLabel: { color: MUTED, fontSize: 12, fontWeight: '800' },
+  setupCol: { flexBasis: '48%', flexGrow: 1, gap: 6, minWidth: 124 },
+  inputLabel: { color: MUTED, fontSize: 12 },
   teamInput: {
     minHeight: 44,
-    borderRadius: 12,
     borderWidth: 1,
-    borderColor: LINE,
-    backgroundColor: PANEL,
+    borderColor: CONTROL_LINE,
+    backgroundColor: CARD,
     color: TEXT,
     paddingHorizontal: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   dropdownButton: {
     minHeight: 44,
-    borderRadius: 12,
     borderWidth: 1,
-    borderColor: ACCENT,
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.11)', 'surface'),
+    borderColor: CONTROL_LINE,
+    backgroundColor: CARD,
     paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
@@ -617,7 +600,6 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   dropdownText: { color: TEXT, fontWeight: '900' },
   dropdownIconOpen: { transform: [{ rotate: '180deg' }] },
   dropdownMenu: {
-    borderRadius: 14,
     borderWidth: 1,
     borderColor: LINE,
     backgroundColor: PANEL,
@@ -631,7 +613,6 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     borderWidth: 1,
     borderColor: LINE,
     backgroundColor: PANEL,
-    borderRadius: 999,
     paddingVertical: 6,
     paddingHorizontal: 10,
   },
@@ -641,24 +622,25 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   formationGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   formationChip: {
     minWidth: 70,
-    borderRadius: 999,
     borderWidth: 1,
     paddingVertical: 8,
     paddingHorizontal: 10,
     alignItems: 'center',
   },
-  formationChipActive: { borderColor: ACCENT, backgroundColor: ACCENT },
+  formationChipActive: { borderColor: ACCENT, backgroundColor: SELECTED },
   formationChipInactive: { borderColor: LINE, backgroundColor: PANEL },
   formationChipText: { color: MUTED, fontWeight: '900', fontSize: 12 },
-  formationChipTextActive: { color: themeColor(TEXT, 'onAccent'), fontWeight: '900', fontSize: 12 },
+  formationChipTextActive: { color: ACCENT, fontWeight: '900', fontSize: 12 },
   pitch: {
-    minHeight: 620,
-    borderRadius: 24,
+    width: '100%',
+    alignSelf: 'center',
+    maxWidth: 590,
+    aspectRatio: PHONE_PITCH_ASPECT_RATIO,
+    maxHeight: 720,
     borderWidth: 2,
-    borderColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.72)', 'border'),
-    backgroundColor: light ? PITCH_COLORS.edge : themeColor('#0E271A', 'surface'),
-    paddingTop: 56,
-    paddingBottom: 28,
+    borderColor: pitchLine,
+    backgroundColor: light ? '#E3F0E8' : '#192C25',
+    paddingVertical: 16,
     paddingHorizontal: 8,
     gap: 8,
     overflow: 'hidden',
@@ -673,7 +655,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     left: 0,
     right: 0,
     height: 1.4,
-    backgroundColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.58)', 'surface'),
+    backgroundColor: pitchLine,
   },
   centerCircle: {
     position: 'absolute',
@@ -685,7 +667,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     marginLeft: -56,
     borderRadius: 56,
     borderWidth: 1.5,
-    borderColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.55)', 'border'),
+    borderColor: pitchLine,
   },
   centerSpot: {
     position: 'absolute',
@@ -696,7 +678,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     marginLeft: -3,
     marginTop: -3,
     borderRadius: 3,
-    backgroundColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.75)', 'surface'),
+    backgroundColor: pitchLine,
   },
   penaltyAreaTop: {
     position: 'absolute',
@@ -706,7 +688,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     height: 96,
     borderWidth: 1.5,
     borderTopWidth: 0,
-    borderColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.56)', 'border'),
+    borderColor: pitchLine,
   },
   goalAreaTop: {
     position: 'absolute',
@@ -716,7 +698,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     height: 42,
     borderWidth: 1.5,
     borderTopWidth: 0,
-    borderColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.56)', 'border'),
+    borderColor: pitchLine,
   },
   penaltySpotTop: {
     position: 'absolute',
@@ -726,7 +708,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     height: 5,
     marginLeft: -2.5,
     borderRadius: 2.5,
-    backgroundColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.70)', 'surface'),
+    backgroundColor: pitchLine,
   },
   penaltyArcTop: {
     position: 'absolute',
@@ -739,7 +721,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     borderBottomRightRadius: 38,
     borderWidth: 1.5,
     borderTopWidth: 0,
-    borderColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.45)', 'border'),
+    borderColor: pitchLine,
   },
   goalTop: {
     position: 'absolute',
@@ -749,7 +731,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     height: 7,
     borderWidth: 1.5,
     borderBottomWidth: 0,
-    borderColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.64)', 'border'),
+    borderColor: pitchLine,
   },
   penaltyAreaBottom: {
     position: 'absolute',
@@ -759,7 +741,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     height: 96,
     borderWidth: 1.5,
     borderBottomWidth: 0,
-    borderColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.56)', 'border'),
+    borderColor: pitchLine,
   },
   goalAreaBottom: {
     position: 'absolute',
@@ -769,7 +751,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     height: 42,
     borderWidth: 1.5,
     borderBottomWidth: 0,
-    borderColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.56)', 'border'),
+    borderColor: pitchLine,
   },
   penaltySpotBottom: {
     position: 'absolute',
@@ -779,7 +761,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     height: 5,
     marginLeft: -2.5,
     borderRadius: 2.5,
-    backgroundColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.70)', 'surface'),
+    backgroundColor: pitchLine,
   },
   penaltyArcBottom: {
     position: 'absolute',
@@ -792,7 +774,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     borderTopRightRadius: 38,
     borderWidth: 1.5,
     borderBottomWidth: 0,
-    borderColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.45)', 'border'),
+    borderColor: pitchLine,
   },
   goalBottom: {
     position: 'absolute',
@@ -802,13 +784,13 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     height: 7,
     borderWidth: 1.5,
     borderTopWidth: 0,
-    borderColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.64)', 'border'),
+    borderColor: pitchLine,
   },
   cornerArc: {
     position: 'absolute',
     width: 16,
     height: 16,
-    borderColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.76)', 'border'),
+    borderColor: pitchLine,
   },
   cornerTopLeft: {
     top: 0,
@@ -846,38 +828,19 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     borderRightWidth: 0,
     borderTopLeftRadius: 16,
   },
+  pitchPanel: { width: '100%', maxWidth: 592, alignSelf: 'center', borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
   pitchHeader: {
-    position: 'absolute',
-    top: 10,
-    left: 12,
-    right: 12,
-    minHeight: 28,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.18)', 'border'),
-    backgroundColor: light ? PANEL : themeColor('rgba(4, 14, 9, 0.58)', 'surface'),
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
-  pitchTeamName: { flex: 1, minWidth: 0, color: themeColor('#B7F7C8', 'text'), fontWeight: '900', fontSize: 11.5 },
-  pitchFormation: { flex: 1, color: themeColor('#B7F7C8', 'text'), fontWeight: '900', fontSize: 11.5, textAlign: 'center' },
-  pitchPowerWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderLeftColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.16)', 'border'),
-    borderRightColor: light ? PITCH_COLORS.line : themeColor('rgba(226, 255, 230, 0.16)', 'border'),
-    paddingLeft: 8,
-    paddingRight: 8,
-  },
-  pitchPowerLabel: { color: themeColor('#B7F7C8', 'text'), fontSize: 11.5, fontWeight: '900' },
+  pitchTeamName: { flex: 1, minWidth: 0, color: TEXT, fontWeight: '700', fontSize: 13 },
+  pitchFormation: { color: MUTED, fontWeight: '600', fontSize: 12 },
+  pitchPowerWrap: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  pitchPowerLabel: { color: MUTED, fontSize: 11.5, fontWeight: '900' },
   pitchPowerValue: { color: ACCENT, fontSize: 11.5, fontWeight: '900' },
   pitchRow: {
     flex: 1,
@@ -892,119 +855,69 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     justifyContent: 'space-between',
   },
   slot: {
-    width: 54,
-    height: 68,
-    borderRadius: 14,
+    width: 76,
+    height: 92,
+    flexShrink: 1,
     borderWidth: 1,
-    borderColor: themeColor('rgba(74, 222, 128, 0.34)', 'border'),
-    backgroundColor: light ? PANEL : themeColor('rgba(5, 14, 9, 0.82)', 'surface'),
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 4,
+    gap: 5,
+    paddingHorizontal: 3,
   },
-  slotCompact: {
-    width: 44,
-    height: 62,
-    borderRadius: 12,
-    paddingHorizontal: 2,
-  },
-  slotPressed: { opacity: 0.84, transform: [{ scale: 0.98 }] },
-  playerPortrait: { width: '100%', height: '100%', borderRadius: 999 },
-  slotIcon: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.13)', 'surface'),
-  },
-  slotIconFilled: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: ACCENT,
-  },
-  slotIconCompact: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-  },
-  slotName: { color: TEXT, fontSize: 12, fontWeight: '900', marginTop: 4, width: '100%', textAlign: 'center' },
-  slotNameCompact: { fontSize: 10.5, marginTop: 3 },
-  slotForm: { color: themeColor('#B7F7C8', 'text'), fontSize: 10, fontWeight: '900', marginTop: 1 },
-  slotFormCompact: { fontSize: 9 },
-  slotLabel: { color: ACCENT, fontSize: 9, fontWeight: '900', marginTop: 1 },
-  slotLabelCompact: { fontSize: 8 },
+  slotEmpty: { borderColor: pitchLine, borderStyle: 'dashed', backgroundColor: CARD },
+  slotFilled: { borderColor: ACCENT, backgroundColor: PANEL, paddingHorizontal: 0, gap: 0, overflow: 'hidden' },
+  slotCompact: { width: 58 },
+  slotPressed: { backgroundColor: SELECTED },
+  slotPosition: { color: MUTED, fontSize: 10, fontWeight: '600' },
+  slotPortrait: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center', backgroundColor: SELECTED },
+  playerPortrait: { width: '100%', height: '100%' },
+  slotName: { width: '100%', paddingVertical: 5, paddingHorizontal: 3, textAlign: 'center', color: TEXT, fontSize: 11, fontWeight: '700' },
+  slotForm: { position: 'absolute', right: 3, bottom: 3, paddingHorizontal: 3, paddingVertical: 2, backgroundColor: PANEL, color: ACCENT, fontSize: 9, fontWeight: '700', fontVariant: ['tabular-nums'] },
   pickerBackdrop: {
     flex: 1,
-    backgroundColor: themeColor('rgba(0,0,0,0.58)', 'surface'),
+    backgroundColor: 'rgba(0,0,0,0.58)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 16,
   },
   pickerCard: {
-    width: '100%',
-    maxWidth: 460,
-    maxHeight: '78%',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    backgroundColor: PANEL,
-    padding: 14,
-    gap: 10,
+    width: '100%', maxWidth: 460, maxHeight: '82%', flexShrink: 1,
+    borderWidth: 1, borderColor: LINE, backgroundColor: PANEL,
   },
-  pickerHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
-  pickerTitle: { color: TEXT, fontSize: 16, fontWeight: '900' },
-  pickerSubtitle: { color: MUTED, fontSize: 12, fontWeight: '800', marginTop: 3 },
-  clearSlotButton: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: LINE,
-    backgroundColor: CARD,
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  clearSlotText: { color: DANGER, fontWeight: '900' },
-  playerList: { gap: 8, paddingBottom: 4 },
+  pickerHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 14, paddingRight: 4,
+    backgroundColor: RAIL, borderBottomWidth: 1, borderColor: LINE, minHeight: 60 },
+  pickerHeading: { flex: 1, minWidth: 0, paddingVertical: 9, gap: 3 },
+  pickerTitle: { color: TEXT, fontSize: 16, fontWeight: '600' },
+  pickerSubtitle: { color: MUTED, fontSize: 12, lineHeight: 17 },
+  pickerFooter: { borderTopWidth: 1, borderColor: LINE, paddingHorizontal: 12, paddingVertical: 6, alignItems: 'flex-end' },
+  clearSlotButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
+  clearSlotText: { color: DANGER, fontSize: 13, fontWeight: '600' },
+  playerList: { maxHeight: 380, flexShrink: 1 },
   playerOption: {
-    minHeight: 54,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: LINE,
-    backgroundColor: CARD,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 10,
+    minHeight: 62, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: LINE, backgroundColor: PANEL,
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8,
   },
-  playerOptionSelected: { borderColor: ACCENT, backgroundColor: themeColor('rgba(22, 163, 74, 0.14)', 'surface') },
-  playerOptionIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.12)', 'surface'),
+  playerOptionSelected: { backgroundColor: SELECTED },
+  pickerPortrait: {
+    width: 40, height: 44, borderWidth: 1, borderColor: LINE, overflow: 'hidden',
+    alignItems: 'center', justifyContent: 'center', backgroundColor: RAIL,
   },
   playerOptionMain: { flex: 1, minWidth: 0 },
-  playerOptionName: { color: TEXT, fontWeight: '900' },
-  playerOptionMeta: { color: MUTED, fontSize: 12, fontWeight: '700', marginTop: 2 },
+  playerOptionName: { color: TEXT, fontSize: 14, fontWeight: '600' },
+  playerOptionMeta: { color: MUTED, fontSize: 12, lineHeight: 17, marginTop: 2 },
   playerFormChip: {
     minWidth: 54,
-    borderRadius: 10,
     borderWidth: 1,
-    borderColor: themeColor('rgba(22, 163, 74, 0.35)', 'border'),
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.10)', 'surface'),
+    borderColor: LINE,
+    backgroundColor: CARD,
     paddingHorizontal: 8,
     paddingVertical: 5,
     alignItems: 'center',
   },
-  playerFormLabel: { color: MUTED, fontSize: 9, fontWeight: '900', textTransform: 'uppercase' },
+  playerFormLabel: { color: MUTED, fontSize: 9, fontWeight: '600' },
   playerFormValue: { color: ACCENT, fontSize: 13, fontWeight: '900', marginTop: 1 },
   emptyText: { color: MUTED, textAlign: 'center', paddingVertical: 18, fontWeight: '800' },
   pressed: { opacity: 0.86 },
 });
-  return {ACCENT, CARD, DANGER, DANGER_DARK, LINE, MUTED, PANEL, TEXT, ON_ACCENT, styles, themeColor};
+  return {ACCENT, MUTED, TEXT, styles};
 });

@@ -1,39 +1,28 @@
+import { normalizeSearchText } from '@/utils/searchSuggestions';
 import InlineBannerSlot from '@/ads/InlineBannerSlot';
 import BannerAdFreePrompt from '@/components/BannerAdFreePrompt';
 import { recordRecentSearch } from '@/services/recentSearches';
 import { readLastTeam, writeLastTeam } from '@/services/teamPoolCache';
 import { type TeamFixtureOptions } from '@/services/matchPool';
 import { getTeamCard, getTeamSelectorOptions } from '@/services/teamPool';
-import { normalizeSearchText, optionMatchesSearch } from '@/utils/searchSuggestions';
+import PortfolioFilters from '@/components/PortfolioFilters';
+import PortfolioSelectionField from '@/components/PortfolioSelectionField';
 import { useWorkspaceActionAd } from '@/ads/useWorkspaceActionAd';
 import PlanDiscoveryNudge from "@/components/PlanDiscoveryNudge";
 import TeamProfileCard from "@/components/TeamProfileCard";
 import { TutorialPageGuide, useTutorial } from "@/components/Tutorial";
-import { getThemed_poolTableStyles as __getThemed_poolTableStyles } from "@/components/poolTableStyles";
 import { getFavoriteTeams,saveFavoriteTeam } from '@/services/teamPortfolio';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import { useFocusEffect,useIsFocused,useNavigation } from "@react-navigation/native";
-import {
-ChevronDown,
-ListFilter,
-RotateCcw,
-Search,
-ShieldCheck,
-X
-} from "lucide-react-native";
 import React,{ useEffect,useRef,useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
 ActivityIndicator,
-FlatList,
 Alert,
-Modal,
 Pressable,
 ScrollView,
 StyleSheet,
 Text,
-TextInput,
-useWindowDimensions,
 View
 } from "react-native";
 
@@ -45,35 +34,9 @@ import { getMe,type Plan } from "@/services/api";
 import {
 Team,
 } from "@/services/teamPool";
-function Frame({
-  title,
-  icon: Icon,
-  action,
-  children,
-}: {
-  title: string;
-  icon: any;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  const themed = useThemedStyles(getModuleTheme);
-  const {s, FRAME_STRIPE, FRAME_HEADING, ACCENT, FRAME_TITLE} = themed;
-
-  return (
-    <View style={s.frame}>
-      <View style={FRAME_STRIPE} />
-      <View style={[FRAME_HEADING, { marginBottom: 16 }]}>
-        <Icon size={20} color={ACCENT} />
-        <Text style={[FRAME_TITLE, { flex: 1 }]}>{title}</Text>
-        {action}
-      </View>
-      {children}
-    </View>
-  );
-}
 export default function TeamPoolScreen() {
   const themed = useThemedStyles(getModuleTheme);
-  const {BG, s, DANGER, MUTED, TEXT, ACCENT, poolTableStyles, FRAME_TITLE} = themed;
+  const { BG, s, DANGER, ACCENT } = themed;
 
   const { i18n } = useTranslation();
   const tr = i18n.language.startsWith("tr");
@@ -81,7 +44,6 @@ export default function TeamPoolScreen() {
   const ads = useWorkspaceActionAd();
   const isFocused = useIsFocused();
   const tutorial = useTutorial();
-  const { height, width } = useWindowDimensions();
   const [options, setOptions] = useState<TeamFixtureOptions>({leagues:[],teams:[]});
   const [leagueId, setLeagueId] = useState<number>();
   const [teamId, setTeamId] = useState<number>();
@@ -108,8 +70,6 @@ export default function TeamPoolScreen() {
     [selectedId, setSelectedId] = useState(""),
     [loading, setLoading] = useState(false),
     [error, setError] = useState("");
-  const [selector, setSelector] = useState<'team' | 'league' | null>(null);
-  const [query, setQuery] = useState('');
   const [retry, setRetry] = useState(0);
   const [plan, setPlan] = useState<Plan>("Free");
   const [planResolved, setPlanResolved] = useState(false);
@@ -215,42 +175,39 @@ export default function TeamPoolScreen() {
         contentContainerStyle={s.page}
         keyboardShouldPersistTaps="handled"
       >
-        <Frame
-          title={tr ? "Takım Arama Filtreleri" : "Team Search Filters"}
-          icon={ListFilter}
-          action={
-            <Pressable
-              accessibilityLabel={tr ? "Filtreleri temizle" : "Clear filters"}
-              hitSlop={12}
-              onPress={clear}
-            >
-              <RotateCcw size={20} color={DANGER} />
+        <PortfolioFilters active={Boolean(teamId || leagueId)} onClear={clear} footer={
+          <>
+            <Pressable testID="explore-team-search" accessibilityRole="button" disabled={!teamId || loading || optionsLoading}
+              onPress={() => { if (teamId) void loadTeam(teamId); }}
+              style={[s.searchButton, (!teamId || loading || optionsLoading) && { opacity: 0.5 }]}>
+              <Text style={s.searchLabel}>{loading ? (tr ? 'Aranıyor' : 'Searching') : (tr ? 'Takım Ara' : 'Search Team')}</Text>
             </Pressable>
-          }
-        >
+            {!!error && <Pressable onPress={() => { if (teamId) void loadTeam(teamId); }}><Text style={{ color: DANGER }}>{error}</Text><Text style={s.searchLabel}>{tr ? 'Yeniden dene' : 'Retry'}</Text></Pressable>}
+            {optionsLoading && <ActivityIndicator color={ACCENT} />}
+            {!!optionsError && <Pressable onPress={() => setRetry(v => v + 1)}><Text style={{ color: DANGER }}>{optionsError}</Text><Text style={s.searchLabel}>{tr ? 'Yeniden dene' : 'Retry'}</Text></Pressable>}
+          </>
+        }>
           <View style={s.twoCol}>
-            {(['team','league'] as const).map(key=>{
-              const label=key==='team'?(tr?'Takım':'Team'):(tr?'Lig':'League');
-              const league=options.leagues.find(l=>l.id===leagueId);
-              const value=key==='team'?options.teams.find(t=>t.id===teamId)?.name:(league?`${league.country || '—'} | ${league.name}`:'');
-              return <View key={key} style={{flex:1,minWidth:0}}><Text style={s.label}>{label}</Text><Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled:optionsLoading}} disabled={optionsLoading} style={[s.input,s.selectInput,{opacity:optionsLoading?.5:1}]} onPress={()=>{setQuery('');setSelector(key);}}><Text numberOfLines={1} style={{flex:1,color:value?TEXT:MUTED}}>{value || (key==='team'?(tr?'Takım seçin':'Select team'):(tr?'Tüm ligler':'All leagues'))}</Text><ChevronDown size={16} color={MUTED}/></Pressable></View>;
-            })}
+            <PortfolioSelectionField testID="explore-team-team" label={tr ? 'Takım' : 'Team'}
+              placeholder={tr ? 'Takım seç' : 'Select team'} options={options.teams.map(team => ({ key: String(team.id), name: team.name }))}
+              single disabled={optionsLoading} value={teamId ? [String(teamId)] : []}
+              onChange={([key]) => { clearCard(); setTeamId(key ? Number(key) : undefined); }} />
+            <PortfolioSelectionField testID="explore-team-league" label={tr ? 'Lig' : 'League'}
+              placeholder={tr ? 'Lig seç' : 'Select league'}
+              options={options.leagues.map(league => ({ key: String(league.id), name: `${league.country || '—'} | ${league.name}` }))}
+              single disabled={optionsLoading} value={leagueId ? [String(leagueId)] : []}
+              onChange={([key]) => { clearCard(); setTeamId(undefined); setLeagueId(key ? Number(key) : undefined); setOptions(current => ({ ...current, teams: [] })); }} />
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={tr ? 'Takım Ara' : 'Search Team'} accessibilityState={{disabled:!teamId || loading || optionsLoading,busy:loading}} disabled={!teamId || loading || optionsLoading} style={[s.button,{opacity:!teamId || loading || optionsLoading ? .5 : 1}]} onPress={()=>{if(teamId)void loadTeam(teamId);}}>
-            {loading ? <ActivityIndicator color={ACCENT}/> : <Search size={18} color={ACCENT}/>}
-            <Text style={s.green}>{loading ? (tr?'Aranıyor':'Searching') : (tr?'Takım Ara':'Search Team')}</Text>
-          </Pressable>
-          {!!error && <Pressable onPress={()=>{if(teamId)void loadTeam(teamId);}}><Text style={{color:DANGER,marginTop:12}}>{error}</Text><Text style={s.green}>{tr?'Yeniden dene':'Retry'}</Text></Pressable>}
-          {optionsLoading && <ActivityIndicator color={ACCENT}/>}
-          {!!optionsError && <Pressable onPress={()=>setRetry(v=>v+1)}><Text style={{color:DANGER}}>{optionsError}</Text></Pressable>}
-        </Frame>
+        </PortfolioFilters>
         <TutorialPageGuide page="teamPool" frame={0} onShow={y => pageScroll.current?.scrollTo({ y: Math.max(0, y - 12), animated: true })} />
         {showBanner && <InlineBannerSlot canLoad tr={tr} onClose={() => setBannerPrompt(true)} />}
         <TutorialPageGuide page="teamPool" frame={1} onShow={y=>pageScroll.current?.scrollTo({y:Math.max(0,y-12),animated:true})}/>
-        <Frame title={tr ? "Takım Kartı" : "Team Card"} icon={ShieldCheck}>
+        <View style={s.frame}>
+          <Text style={s.sectionTitle}>{tr ? "Takım Kartı" : "Team Card"}</Text>
           {selected ? (
             <>
               <TeamProfileCard
+                portfolio
                 team={selected}
                 tr={tr}
                 onSave={() => void saveTeam(selected)}
@@ -273,12 +230,7 @@ export default function TeamPoolScreen() {
                 : "Select a team and press Search Team to view its card."}
             </Text>
           )}
-        </Frame>
-        {selector && <Modal visible transparent animationType="fade" onRequestClose={()=>setSelector(null)}><View style={s.backdrop}><View style={[s.modal,{maxHeight:height*.8}]}>
-          <View style={s.identity}><Text style={[FRAME_TITLE,{flex:1}]}>{selector==='team'?(tr?'Takım':'Team'):(tr?'Lig':'League')}</Text><Pressable hitSlop={12} onPress={()=>setSelector(null)}><X size={22} color={DANGER}/></Pressable></View>
-          <TextInput value={query} onChangeText={setQuery} placeholder={tr?'Ara':'Search'} placeholderTextColor={MUTED} style={[s.input,{marginVertical:12}]}/>
-          <FlatList data={(selector==='league'?options.leagues.map(l=>({id:l.id,name:`${l.country || '—'} | ${l.name}`})):options.teams).filter(v=>optionMatchesSearch(v.name,normalizeSearchText(query)))} keyExtractor={v=>String(v.id)} initialNumToRender={15} maxToRenderPerBatch={15} windowSize={5} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:8}} ListHeaderComponent={selector==='league'?<Pressable style={s.option} onPress={()=>{setLeagueId(undefined);setSelector(null);}}><Text style={s.green}>{tr?'Tüm ligler':'All leagues'}</Text></Pressable>:null} ListEmptyComponent={<Text style={s.empty}>{tr?'Sonuç bulunamadı.':'No results found.'}</Text>} renderItem={({item})=><Pressable accessibilityRole="radio" accessibilityState={{selected:item.id===(selector==='team'?teamId:leagueId)}} style={[s.option,item.id===(selector==='team'?teamId:leagueId)&&s.filterSelected]} onPress={()=>{if(selector==='league'){clearCard();setTeamId(undefined);setLeagueId(item.id);setOptions(v=>({...v,teams:[]}));}else {clearCard();setTeamId(item.id);}setSelector(null);}}><Text style={[s.text,{fontWeight:'700'}]}>{item.name}</Text></Pressable>}/>
-        </View></View></Modal>}
+        </View>
       </ScrollView>
       <BannerAdFreePrompt visible={showBanner && bannerPrompt} tr={tr} onClose={() => setBannerPrompt(false)} />
       {ads.fallback}
@@ -287,124 +239,15 @@ export default function TeamPoolScreen() {
 }
 
 
-const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, BG, CARD, DANGER, LINE, MUTED, PANEL, TEXT, FRAME_STRIPE, FRAME_TITLE, FRAME_HEADING, themeColor} = colors;
-  const poolTableStyles = __getThemed_poolTableStyles(colors);
-  const s = StyleSheet.create({
-  page: { padding: 16, gap: 16, paddingBottom: 40 },
-  frame: {
-    padding: 16,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    borderRadius: 20,
-    backgroundColor: PANEL,
-  },
-  label: { fontSize: 12, color: MUTED, fontWeight: "700", marginBottom: 6 },
-  input: {
-    borderWidth: 1,
-    borderColor: LINE,
-    borderRadius: 12,
-    backgroundColor: CARD,
-    padding: 12,
-    minHeight: 44,
-    color: TEXT,
-    fontSize: 14,
-    justifyContent: "center",
-  },
-  text: { color: TEXT, fontSize: 13 },
-  twoCol: { flexDirection: "row", gap: 10, marginVertical: 14 },
-  selectInput: {flexDirection:"row",alignItems:"center",gap:6,padding:10},
-  filterSelected: {borderColor:ACCENT,backgroundColor:themeColor("rgba(22,163,74,0.12)", 'surface')},
-  chipText: {color:ACCENT,fontSize:11,fontWeight:"800",flexShrink:1},
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    borderWidth: 1,
-    borderColor: LINE,
-    borderRadius: 10,
-    padding: 7,
-    maxWidth: 200,
-  },
-  green: { color: ACCENT, fontWeight: "800", fontSize: 13 },
-  button: {
-    borderWidth: 1,
-    borderColor: ACCENT,
-    borderRadius: 14,
-    padding: 12,
-    backgroundColor: themeColor("rgba(22,163,74,.08)", 'surface'),
-    flexDirection: "row",
-    gap: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  option: {padding:14,minHeight:44,borderRadius:12,borderWidth:1,borderColor:LINE,backgroundColor:CARD},
-  table: poolTableStyles.table,
-  row: poolTableStyles.row,
-  cell: poolTableStyles.cell,
-  tableHeader: { ...poolTableStyles.headerText, fontSize: 11.5, textAlign: "center" },
-  headerCell: {
-    minWidth: 0,
-    paddingHorizontal: 3,
-    paddingVertical: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerSeparator: { borderLeftWidth: 1, borderLeftColor: LINE },
-  active: poolTableStyles.selected,
-  empty: {
-    color: MUTED,
-    textAlign: "center",
-    fontSize: 13,
-    paddingVertical: 32,
-    paddingHorizontal: 12,
-  },
-  card: {
-    backgroundColor: CARD,
-    borderWidth: 1,
-    borderColor: LINE,
-    borderRadius: 18,
-    padding: 12,
-    gap: 16,
-  },
-  identity: { flexDirection: "row", alignItems: "center", gap: 10 },
-  logo: {
-    width: 76,
-    height: 76,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  name: { fontSize: 23, fontWeight: "900", color: TEXT, marginBottom: 6 },
-  tiles: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-    justifyContent: "space-between",
-  },
-  tile: {
-    padding: 10,
-    borderWidth: 1,
-    borderColor: LINE,
-    borderRadius: 14,
-    backgroundColor: themeColor("rgba(255,255,255,.025)", 'surface'),
-  },
-  value: { fontSize: 14, color: TEXT, fontWeight: "800", marginTop: 8 },
-  backdrop: {
-    flex: 1,
-    backgroundColor: themeColor("rgba(0,0,0,.8)", 'surface'),
-    justifyContent: "center",
-    padding: 20,
-  },
-  modal: {
-    padding: 16,
-    backgroundColor: PANEL,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    borderRadius: 20,
-  },
-});
-  return {ACCENT, BG, CARD, DANGER, LINE, MUTED, PANEL, TEXT, FRAME_STRIPE, FRAME_TITLE, FRAME_HEADING, poolTableStyles, s, themeColor};
-});
+const getModuleTheme = createThemedStyles(({ ACCENT, BG, DANGER, JADE, LINE, MUTED, PANEL, SELECTED, TEXT }: ThemeColors) => ({
+  ACCENT, BG, DANGER,
+  s: StyleSheet.create({
+    searchButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: LINE, backgroundColor: SELECTED },
+    searchLabel: { color: JADE, fontSize: 14, fontWeight: '600' },
+    sectionTitle: { color: TEXT, fontSize: 17, fontWeight: '600', marginBottom: 12 },
+    page: { padding: 16, gap: 16, paddingBottom: 40 },
+    frame: { padding: 16, borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    twoCol: { flexDirection: 'row', gap: 8 },
+    empty: { color: MUTED, textAlign: 'center', fontSize: 13, paddingVertical: 32, paddingHorizontal: 12 },
+  }),
+}));

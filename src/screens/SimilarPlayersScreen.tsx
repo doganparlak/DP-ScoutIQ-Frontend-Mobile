@@ -4,32 +4,71 @@ import { useReportReward } from '@/ads/useReportReward';
 import { readSimilarReference,writeSimilarReference } from '@/services/similarReferenceCache';
 import { useWorkspaceActionAd } from '@/ads/useWorkspaceActionAd';
 import { ContractDateFilter,ContractStatusFilter } from '@/components/ContractFilters';
-import { Action,Badge,SelectField,Selector,Status } from '@/components/LeaguePerformanceControls';
+import { Badge } from '@/components/LeaguePerformanceControls';
 import LeaguePlayerCardModal from '@/components/LeaguePlayerCardModal';
 import PlayerCard from '@/components/PlayerCard';
+import MatchCrest from '@/components/MatchCrest';
+import PortfolioFilters from '@/components/PortfolioFilters';
+import PortfolioSelectionField from '@/components/PortfolioSelectionField';
 import SimilarPlayersUpgradeModal from '@/components/SimilarPlayersUpgradeModal';
 import { TutorialPageGuide, useTutorial } from '@/components/Tutorial';
-import WorkspaceSourceActions from '@/components/WorkspaceSourceActions';
 import { getMe,getPlayerPoolOptions,searchPlayerPool,type PlayerPoolFilterOptions } from '@/services/api';
 import { emptySimilarFilters,findSimilarPlayers,getSimilarEligibility,nextSimilarCount,similarFiltersValid,similarMoreAction,similarResultLimit,type SimilarFilters,type SimilarMatch,type SimilarReference } from '@/services/similarPlayers';
-import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
+import { createThemedStyles,useThemedStyles } from '@/theme';
+import type { PlayerData } from '@/types';
+import { sportmonksTeamImage } from '@/utils/sportmonksImages';
 import { portfolioViewportHeight } from '@/utils/portfolioLayout';
 import { useFocusEffect,useIsFocused,useNavigation,useRoute } from '@react-navigation/native';
-import { BookMarked,CalendarX2,ChevronDown,Gem,ListFilter,Play,RotateCcw,Search,UserRound,UsersRound } from 'lucide-react-native';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator,Alert,Pressable,ScrollView,StyleSheet,Text,TextInput,View,useWindowDimensions } from 'react-native';
+import { ActivityIndicator,Alert,Keyboard,Pressable,ScrollView,StyleSheet,Text,TextInput,View,useWindowDimensions } from 'react-native';
 
 
-function Frame({title, Icon, action, children}:{title:string;Icon:typeof Search;action?:React.ReactNode;children:React.ReactNode}) {
-  const themed = useThemedStyles(getModuleTheme);
-  const {s, FRAME_STRIPE, FRAME_HEADING, ACCENT, FRAME_TITLE} = themed;
-
-  return <View style={s.frame}><View style={FRAME_STRIPE}/><View style={[FRAME_HEADING,{marginBottom:16}]}><Icon size={20} color={ACCENT}/><Text style={[FRAME_TITLE,{flex:1}]}>{title}</Text>{action}</View>{children}</View>;
+function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  const { s } = useThemedStyles(getModuleTheme);
+  return (
+    <View style={s.frame}>
+      <View style={s.heading}>
+        <Text accessibilityRole="header" style={s.title}>{title}</Text>
+        {action}
+      </View>
+      <View style={s.body}>{children}</View>
+    </View>
+  );
 }
+
+function Button({ label, onPress, disabled = false, primary = false, testID }: {
+  label: string; onPress: () => void; disabled?: boolean; primary?: boolean; testID?: string;
+}) {
+  const { s } = useThemedStyles(getModuleTheme);
+  return (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
+      onPress={onPress} style={({ pressed }) => [s.button, primary && s.primaryButton, disabled && s.disabled, pressed && s.pressed]}>
+      <Text style={s.actionText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function PlayerIdentity({ player }: { player: PlayerData }) {
+  const { s } = useThemedStyles(getModuleTheme);
+  const meta = player.meta;
+  const details = [meta?.team, meta?.nationality].filter(Boolean).join(' · ');
+  return (
+    <View style={s.identity}>
+      <View style={s.portrait}><Badge player url={meta?.imageUrl} size={40} /></View>
+      <View style={s.identityText}>
+        <Text style={s.name}>{player.name}</Text>
+        {!!details && <View style={s.entity}>
+          {!!meta?.team && <MatchCrest imageUrl={meta.teamLogoUrl} fallback={sportmonksTeamImage(meta.teamId)} size={14} />}
+          <Text style={[s.caption, s.entityText]}>{details}</Text>
+        </View>}
+      </View>
+    </View>
+  );
+}
+
 export default function SimilarPlayersScreen(){
-  const themed = useThemedStyles(getModuleTheme);
-  const {BG, s, FEATURE_COLORS, ACCENT, DANGER, MUTED} = themed;
+  const { s, JADE, MUTED } = useThemedStyles(getModuleTheme);
 
   const {t,i18n}=useTranslation(),tr=i18n.language.startsWith('tr'),focused=useIsFocused();
   const {width,height,fontScale}=useWindowDimensions(),pairColumns=(width-66)/Math.max(1,fontScale)>=240;
@@ -41,7 +80,7 @@ export default function SimilarPlayersScreen(){
   const scroll=React.useRef<ScrollView>(null),mounted=React.useRef(true),epoch=React.useRef(0),searchLock=React.useRef(false);
   const [reference,setReference]=React.useState<SimilarReference|null>(null),[eligibility,setEligibility]=React.useState<'idle'|'checking'|'eligible'|'insufficient'|'error'>('idle');
   const [filters,setFilters]=React.useState<SimilarFilters>(emptySimilarFilters),[minAge,setMinAge]=React.useState(''),[maxAge,setMaxAge]=React.useState('');
-  const [options,setOptions]=React.useState<PlayerPoolFilterOptions|null>(null),[optionsError,setOptionsError]=React.useState(false),[optionsRetry,setOptionsRetry]=React.useState(0),[selector,setSelector]=React.useState<'nationality'|'league'|null>(null);
+  const [options,setOptions]=React.useState<PlayerPoolFilterOptions|null>(null),[optionsError,setOptionsError]=React.useState(false),[optionsRetry,setOptionsRetry]=React.useState(0);
   const [results,setResults]=React.useState<SimilarMatch[]|null>(null),[visibleCount,setVisibleCount]=React.useState(3),[limit,setLimit]=React.useState(3),[loading,setLoading]=React.useState(false),[error,setError]=React.useState(''),[searchedKey,setSearchedKey]=React.useState(''),[card,setCard]=React.useState<SimilarReference|null>(null);
   const [referenceLoading,setReferenceLoading]=React.useState(true);
   const referenceOwner=React.useRef<number|null>(null);
@@ -54,20 +93,13 @@ export default function SimilarPlayersScreen(){
   const upgradeRef = React.useRef(upgrade);
   upgradeRef.current = upgrade;
   React.useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;epoch.current++;};},[]);
-  useFocusEffect(React.useCallback(()=>{let active=true;getMe().then(me=>{if(active){
-    setIsFree(me.plan === "Free");
-    const cap=similarResultLimit(me.plan);
-    if (baseLimit.current !== cap) {
-      const previousBase = baseLimit.current;
-      baseLimit.current = cap;
-      if (previousBase === null) setLimit(current => Math.max(current, cap));
-      else {
-        setLimit(cap);
-        setResults(rows => rows ? rows.slice(0, cap) : null);
-        setVisibleCount(count => Math.min(count, cap));
-        if (cap < previousBase) setHasMoreCandidates(undefined);
-      }
-    }}}).catch(()=>{});return()=>{active=false;epoch.current++;setCard(null);setUpgrade(null);setIsFree(false);setBannerPrompt(false);};},[]));
+  useFocusEffect(React.useCallback(() => () => {
+    epoch.current++;
+    setCard(null);
+    setUpgrade(null);
+    setIsFree(false);
+    setBannerPrompt(false);
+  }, []));
   React.useEffect(()=>{if(!reference)return;let active=true;setOptionsError(false);getPlayerPoolOptions().then(value=>{if(active)setOptions(value);}).catch(()=>{if(active)setOptionsError(true);});return()=>{active=false;};},[optionsRetry,!!reference]);
   useFocusEffect(React.useCallback(()=>{
     let active=true;
@@ -76,6 +108,18 @@ export default function SimilarPlayersScreen(){
       try{
         const me=await getMe();
         if(!active)return;
+        setIsFree(me.plan === 'Free');
+        const cap = similarResultLimit(me.plan);
+        const previousBase = baseLimit.current;
+        if (previousBase !== cap) {
+          baseLimit.current = cap;
+          setLimit(current => previousBase === null ? Math.max(current, cap) : cap);
+          if (previousBase !== null) {
+            setResults(rows => rows ? rows.slice(0, cap) : null);
+            setVisibleCount(count => Math.min(count, cap));
+            if (cap < previousBase) setHasMoreCandidates(undefined);
+          }
+        }
         const sameOwner=referenceOwner.current===me.id;
         if(!sameOwner){setReference(null);setResults(null);setFilters(emptySimilarFilters());setMinAge('');setMaxAge('');setCard(null);epoch.current++;}
         referenceOwner.current=me.id;
@@ -172,55 +216,203 @@ export default function SimilarPlayersScreen(){
     else setUpgrade(action);
   }
   function reset(){setFilters(emptySimilarFilters());setMinAge('');setMaxAge('');}
-  function toggleOption(value:string){if(!selector)return;setFilters(current=>{const values=current[selector];if(!values.includes(value)&&values.length>=50){Alert.alert(tr?'Seçim sınırı':'Selection limit',tr?'En fazla 50 seçenek seçebilirsin.':'Select up to 50 options.');return current;}return {...current,[selector]:value?(values.includes(value)?values.filter(v=>v!==value):[...values,value]):[]};});}
-  const showBanner = focused && isFree && !tutorial.active && !!reference && eligibility === "eligible";
-  const shown=(results||[]).slice(0,Math.min(visibleCount,limit));
-  return <ScrollView ref={scroll} style={{flex:1,backgroundColor:BG}} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
-    {referenceLoading && !reference?<Frame title={t('similarPlayersWorkspace')} Icon={UsersRound}><ActivityIndicator color={ACCENT} style={{padding:24}}/></Frame>:!reference?<Frame title={t('similarPlayersWorkspace')} Icon={UsersRound}><View style={{gap:16}}><Text style={s.caption}>{tr?'Oyuncu Havuzu, Oyuncu Portföyü veya ScoutWise Pro’dan bir oyuncu seç. Kartındaki “Benzeri” butonuyla alternatif profilleri keşfet.':'Choose a player from Player Pool, Player Portfolio or ScoutWise Pro. Use Similar on their card to explore alternative profiles.'}</Text><WorkspaceSourceActions sources={[
-        {label:tr?'Oyuncu\nHavuzu':'Player\nPool',Icon:UserRound,onPress:()=>nav.navigate('Strategy')},
-        {label:tr?'Oyuncu\nPortföyü':'Player\nPortfolio',Icon:BookMarked,onPress:()=>nav.navigate('Portfolio'),secondary:true},
-        {label:'ScoutWise Pro',Icon:Gem,onPress:()=>nav.navigate('Chat',{screen:'ProHome'}),color:FEATURE_COLORS.pro,secondary:true},
-      ]}/></View></Frame>:<>
-    <Frame title={tr?'Oyuncu Kartı':'Player Card'} Icon={UserRound} action={<WorkspaceSourceActions header sources={[{label:tr?'Oyuncu Havuzu':'Player Pool',Icon:UserRound,onPress:()=>nav.navigate('Strategy')}]} />}>
-      <LeaguePlayerCardModal key={reference.id} initialEntry={reference} inline actionsDisabled={loading||ads.busy} renderPlayerCard={props=><PlayerCard {...props} hideSimilar/>} onClose={()=>{}}/>
-      {eligibility==='checking'&&<ActivityIndicator color={ACCENT} style={{paddingTop:12}}/>}
-      {eligibility==='insufficient'&&<View style={{gap:12,marginTop:14}}><Status text={tr?'Bu oyuncu için güvenilir benzerlik analizi yapmaya yetecek veri bulunmuyor. Oyuncu Havuzu’ndaki başka bir kartın Benzeri butonuyla devam et.':'There is not enough data for reliable similarity analysis. Continue with Similar on another card in Player Pool.'}/><Action label={tr?'Oyuncu Havuzu’na Git':'Go to Player Pool'} onPress={()=>nav.navigate('Strategy')}/></View>}
-      {eligibility==='error'&&<Action label={tr?'Veri kontrolünü tekrar dene':'Retry data check'} onPress={()=>setOptionsRetry(value=>value+1)}/>}
-    </Frame>
-    {eligibility==='eligible'&&<>
-    <TutorialPageGuide page="similarPlayers" frame={0} onShow={y=>scroll.current?.scrollTo({y:Math.max(0,y-12),animated:true})}/>
-    {showBanner && <InlineBannerSlot canLoad tr={tr} onClose={() => setBannerPrompt(true)} />}
-    <Frame title={t('similarPlayersFiltersTitle')} Icon={ListFilter} action={<View style={{flexDirection:'row',alignItems:'center',gap:20}}><Pressable accessibilityRole="button" accessibilityLabel={tr?'Tarihleri temizle':'Clear dates'} disabled={loading||ads.busy||(!filters.contractEndDate&&!filters.loanEndDate)} style={(!filters.contractEndDate&&!filters.loanEndDate)||loading||ads.busy?{opacity:.4}:undefined} hitSlop={8} onPress={()=>setFilters(current=>({...current,contractEndDate:'',loanEndDate:''}))}><CalendarX2 size={20} color={ACCENT}/></Pressable><Pressable accessibilityRole="button" accessibilityLabel={tr?'Filtreleri temizle':'Clear filters'} disabled={loading} onPress={reset} hitSlop={10}><RotateCcw size={20} color={DANGER}/></Pressable></View>}>
-      <View style={{gap:14}}><View style={[s.filterPair,!pairColumns&&{flexDirection:'column'}]}><View style={[s.filterCell,!pairColumns&&{flex:0}]}><SelectField compact additionalCount={Math.max(0,filters.nationality.length-1)} label={tr?'Ülke / Uyruk':'Country / Nationality'} value={filters.nationality[0]||(tr?'Çoklu seçim':'Multiple selections')} onPress={()=>{if(!loading&&!ads.busy)setSelector('nationality');}}/></View><View style={[s.filterCell,!pairColumns&&{flex:0}]}><Text style={s.caption}>{tr?'Yaş (Min / Maks)':'Age (Min / Max)'}</Text><View style={s.range}><View style={{flex:1,gap:7}}><TextInput accessibilityLabel={tr?'Minimum yaş':'Minimum age'} keyboardType="number-pad" value={minAge} onChangeText={setMinAge} placeholder="Min" placeholderTextColor={MUTED} style={[s.input,{paddingHorizontal:8}]} maxLength={2}/></View><View style={{flex:1,gap:7}}><TextInput accessibilityLabel={tr?'Maksimum yaş':'Maximum age'} keyboardType="number-pad" value={maxAge} onChangeText={setMaxAge} placeholder={tr?'Maks':'Max'} placeholderTextColor={MUTED} style={[s.input,{paddingHorizontal:8}]} maxLength={2}/></View></View></View></View>
-      {!criteriaValid&&<Text style={{color:DANGER,fontSize:12}}>{tr?'Yaş aralığı 14–60 olmalı; minimum yaş maksimumdan büyük olamaz.':'Ages must be between 14 and 60, with minimum no greater than maximum.'}</Text>}
-      <View style={[s.filterPair,!pairColumns&&{flexDirection:'column'}]}><View style={[s.filterCell,!pairColumns&&{flex:0}]}><SelectField compact additionalCount={Math.max(0,filters.league.length-1)} label={tr?'Lig':'League'} value={filters.league[0]||(tr?'Çoklu seçim':'Multiple selections')} onPress={()=>{if(!loading&&!ads.busy)setSelector('league');}}/></View><View style={[s.filterCell,!pairColumns&&{flex:0}]}><ContractStatusFilter aligned value={filters.contractStatus} disabled={loading} onChange={value=>setFilters(current=>({...current,contractStatus:value,loanEndDate:value==='permanent'?'':current.loanEndDate}))}/></View></View>
-      <View style={[s.filterPair,!pairColumns&&{flexDirection:'column'}]}><View style={[s.filterCell,!pairColumns&&{flex:0}]}><ContractDateFilter aligned testID="similar-contract-expiry" label={tr?'Bonservis bitiş':'Contract Expiry'} value={filters.contractEndDate} disabled={loading} onChange={value=>setFilters(current=>({...current,contractEndDate:value}))}/></View><View style={[s.filterCell,!pairColumns&&{flex:0}]}><ContractDateFilter aligned testID="similar-loan-expiry" label={tr?'Kiralık bitiş':'Loan Expiry'} value={filters.loanEndDate} disabled={loading||filters.contractStatus==='permanent'} onChange={value=>setFilters(current=>({...current,loanEndDate:value}))}/></View></View>
-      {optionsError&&<Action label={tr?'Filtre seçeneklerini yeniden yükle':'Reload filter options'} disabled={loading} onPress={()=>setOptionsRetry(v=>v+1)}/>}
-      <Action icon={<UsersRound size={18} color={ACCENT}/>} label={loading?(tr?'Benzer oyuncular bulunuyor…':'Finding similar players…'):(tr?'Benzer Oyuncuları Bul':'Find Similar Players')} disabled={!reference||eligibility!=='eligible'||!criteriaValid||loading||ads.busy} onPress={()=>void search()}/>
-      {results&&currentKey!==searchedKey&&<Text style={s.caption}>{tr?'Kriterler değişti. Sonuçları güncellemek için yeniden arama yap.':'Criteria changed. Run another search to update the results.'}</Text>}</View>
-    </Frame>
-    <TutorialPageGuide page="similarPlayers" frame={1} onShow={y=>scroll.current?.scrollTo({y:Math.max(0,y-12),animated:true})}/>
-    {(results!==null||loading||!!error)&&<Frame title={t('similarPlayersResultsTitle')} Icon={UsersRound}>
-      <View style={{gap:12}}><Text style={s.caption}>{tr?`Sonuçlar üçerli gösterilir. Bu aramada en fazla ${limit} oyuncu gösterilir.`:`Results appear in groups of three. This search shows up to ${limit} players.`}</Text>
-      {!!error&&<View style={{gap:10}}><Text style={{color:DANGER}}>{error}</Text><Action label={tr?'Tekrar Dene':'Retry'} disabled={loading} onPress={()=>void search()}/></View>}
-      {loading?<ActivityIndicator color={ACCENT} style={{padding:24}}/>:results===null?<Status text={tr?'Referans oyuncunu seçip Benzer Oyuncuları Bul butonuna bas.':'Choose your reference and press Find Similar Players.'}/>:shown.length?<ScrollView ref={resultScroll} onContentSizeChange={()=>{if(revealNewRows.current){revealNewRows.current=false;resultScroll.current?.scrollToEnd({animated:true});}}} nestedScrollEnabled bounces={false} keyboardShouldPersistTaps="handled" style={{maxHeight:portfolioViewportHeight(height)}} contentContainerStyle={{gap:8,paddingRight:5,paddingVertical:4}}>{shown.map((match,index)=><Pressable key={match.entry.id} accessibilityRole="button" accessibilityLabel={`${match.entry.player.name}, ${match.similarity}%`} onPress={()=>setCard(match.entry)} style={({pressed})=>[s.row,card?.id===match.entry.id&&s.selected,pressed&&s.pressed]}><Text style={s.rank}>{index+1}</Text><Badge player url={match.entry.player.meta?.imageUrl} size={42}/><View style={{flex:1,gap:5}}><Text style={s.name}>{match.entry.player.name}</Text><Text style={s.caption}>{match.entry.player.meta?.team||'—'} · {match.entry.player.meta?.nationality||'—'}</Text><Text style={s.caption}>{tr?'Ortak Veri Kapsamı':'Shared Data Coverage'}: %{match.coverage}</Text></View><View style={{alignItems:'flex-end',gap:5}}><Text style={s.score}>%{match.similarity}</Text><Text style={s.caption}>{tr?'Benzerlik':'Similarity'}</Text></View></Pressable>)}</ScrollView>:<Status text={tr?'Bu kriterlere ve veri koşullarına uyan benzer oyuncu bulunamadı. Filtrelerini genişletip tekrar dene.':'No similar players meet these criteria and data requirements. Broaden your filters and try again.'}/>}
-      {results&&shown.length>0&&<Text accessibilityLiveRegion="polite" style={[s.caption,{color:ACCENT,textAlign:'center',fontWeight:'700'}]}>{tr?`Gösterilen Oyuncular: ${shown.length} / ${Math.min(results.length,limit)}`:`Players Shown: ${shown.length} / ${Math.min(results.length,limit)}`}</Text>}
-      <Action icon={canWatch ? <Play size={17} color={ACCENT}/> : <ChevronDown size={18} color={ACCENT}/>} label={tr?'3 Oyuncu Daha Göster':'Show 3 More Players'} disabled={loading||ads.busy||results===null} onPress={showMore}/></View>
-    </Frame>}
-    </>}
-    </>}
-    {selector&&<Selector tr={tr} title={selector==='nationality'?(tr?'Ülke / Uyruk Seç':'Select Nationality'):(tr?'Lig Seç':'Select League')} options={[{key:'',label:tr?'Tümü / Seçimi temizle':'All / Clear selection'},...(selector==='nationality'?options?.nationalities||[]:options?.leagues||[]).map(value=>({key:value,label:`${filters[selector].includes(value)?'✓ ':''}${value}`}))]} selected="" selectedKeys={filters[selector]} searchPlaceholder={tr?'Seçeneklerde ara…':'Search options…'} onSelect={toggleOption} onClose={()=>setSelector(null)}/>}
-    {focused&&card&&<LeaguePlayerCardModal key={card.id} initialEntry={card} onClose={()=>setCard(null)}/>}
-    {focused&&upgrade&&<SimilarPlayersUpgradeModal required={upgrade} tr={tr} onClose={()=>setUpgrade(null)} reward={reward} currentLimit={limit} onDismissUnavailable={dismissUnavailable} onWatch={canWatch && upgrade!=='done' ? () => void watchForMore() : undefined}/>}
-    <BannerAdFreePrompt visible={showBanner && bannerPrompt} tr={tr} onClose={() => setBannerPrompt(false)} />
-    {ads.fallback}
-  </ScrollView>;
+  const showBanner = focused && isFree && !tutorial.active && !!reference && eligibility === 'eligible';
+  const shown = (results || []).slice(0, Math.min(visibleCount, limit));
+  const busy = loading || ads.busy;
+  const advancedCount = Number(!!filters.contractStatus) + Number(!!filters.contractEndDate) + Number(!!filters.loanEndDate);
+  const hasFilters = Boolean(filters.nationality.length || filters.league.length || minAge || maxAge || advancedCount);
+  const all = tr ? 'Tümü' : 'All';
+  const percent = new Intl.NumberFormat(tr ? 'tr-TR' : 'en', { style: 'percent', maximumFractionDigits: 1 });
+  const showGuide = (y: number) => scroll.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
+  const selectFilters = (field: 'nationality' | 'league', values: string[]) => {
+    if (values.length > 50) {
+      Alert.alert(tr ? 'Seçim sınırı' : 'Selection limit', tr ? 'En fazla 50 seçenek seçebilirsin.' : 'Select up to 50 options.');
+      return;
+    }
+    setFilters(current => ({ ...current, [field]: values }));
+  };
+
+  return (
+    <ScrollView ref={scroll} style={s.screen} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+      <Section title={tr ? 'Referans Oyuncu' : 'Reference Player'} action={reference && (
+        <Button testID="similar-change-reference" label={tr ? 'Oyuncu değiştir' : 'Change player'} onPress={() => nav.navigate('Strategy')} />
+      )}>
+        {reference ? (
+          <>
+            <Pressable testID="similar-reference-card" accessibilityRole="button"
+              accessibilityHint={t('playerCard', 'Player Card')} onPress={() => setCard(reference)}
+              style={({ pressed }) => [s.row, pressed && s.selected]}>
+              <PlayerIdentity player={reference.player} />
+              <Text style={s.actionText}>{t('playerCard', 'Player Card')}</Text>
+            </Pressable>
+            {eligibility === 'checking' && <ActivityIndicator color={JADE} accessibilityLabel={tr ? 'Oyuncu verisi kontrol ediliyor' : 'Checking player data'} />}
+            {eligibility === 'insufficient' && (
+              <Text style={s.caption}>{tr ? 'Bu oyuncunun benzerlik analizi için yeterli verisi yok.' : 'This player has insufficient data for similarity analysis.'}</Text>
+            )}
+            {eligibility === 'error' && (
+              <Button label={tr ? 'Veri kontrolünü tekrar dene' : 'Retry data check'} onPress={() => setOptionsRetry(value => value + 1)} />
+            )}
+          </>
+        ) : referenceLoading ? <ActivityIndicator color={JADE} /> : (
+          <>
+            <Text style={error ? s.error : s.caption}>{error || (tr
+              ? 'Bir oyuncu kartındaki Benzeri seçeneğiyle başla.'
+              : 'Choose Find Similar on a player card to get started.')}</Text>
+            <View style={s.sources}>
+              <Button label={tr ? 'Oyuncular' : 'Players'} onPress={() => nav.navigate('Strategy')} />
+              <Button label={tr ? 'Portföy' : 'Portfolio'} onPress={() => nav.navigate('Portfolio')} />
+              <Button label="ScoutWise Pro" onPress={() => nav.navigate('Chat', { screen: 'ProHome' })} />
+            </View>
+          </>
+        )}
+      </Section>
+      {eligibility === 'eligible' && (
+        <>
+          <TutorialPageGuide page="similarPlayers" frame={0} onShow={showGuide} />
+          {showBanner && <InlineBannerSlot canLoad tr={tr} onClose={() => setBannerPrompt(true)} />}
+          <PortfolioFilters
+            title={t('similarPlayersFiltersTitle')}
+            active={hasFilters}
+            clearDisabled={busy}
+            onClear={reset}
+            advancedCount={advancedCount}
+            advanced={
+              <>
+                <ContractStatusFilter aligned value={filters.contractStatus} disabled={busy}
+                  onChange={value => setFilters(current => ({ ...current, contractStatus: value, loanEndDate: value === 'permanent' ? '' : current.loanEndDate }))} />
+                <View style={pairColumns ? s.filterPair : s.stack}>
+                  <View style={s.filterCell}>
+                    <ContractDateFilter aligned testID="similar-contract-expiry"
+                      label={tr ? 'Bonservis bitişi' : 'Contract expiry'} value={filters.contractEndDate} disabled={busy}
+                      onChange={value => setFilters(current => ({ ...current, contractEndDate: value }))} />
+                  </View>
+                  <View style={s.filterCell}>
+                    <ContractDateFilter aligned testID="similar-loan-expiry"
+                      label={tr ? 'Kiralık bitişi' : 'Loan expiry'} value={filters.loanEndDate}
+                      disabled={busy || filters.contractStatus === 'permanent'}
+                      onChange={value => setFilters(current => ({ ...current, loanEndDate: value }))} />
+                  </View>
+                </View>
+              </>
+            }
+            footer={<Button testID="similar-search" primary
+              label={loading ? (tr ? 'Benzer oyuncular aranıyor…' : 'Finding similar players…') : (tr ? 'Benzer Oyuncuları Bul' : 'Find Similar Players')}
+              disabled={!criteriaValid || busy} onPress={() => { Keyboard.dismiss(); void search(); }} />}
+          >
+            <View style={pairColumns ? s.filterPair : s.stack}>
+              <PortfolioSelectionField testID="similar-nationality" label={tr ? 'Ülke / Uyruk' : 'Country / Nationality'}
+                placeholder={all} options={[...new Set([...(options?.nationalities ?? []), ...filters.nationality])]}
+                value={filters.nationality} disabled={busy} onChange={values => selectFilters('nationality', values)} />
+              <PortfolioSelectionField testID="similar-league" label={tr ? 'Lig' : 'League'}
+                placeholder={all} options={[...new Set([...(options?.leagues ?? []), ...filters.league])]}
+                value={filters.league} disabled={busy} onChange={values => selectFilters('league', values)} />
+            </View>
+            <View style={s.field}>
+              <Text style={s.fieldLabel}>{tr ? 'Yaş' : 'Age'}</Text>
+              <View style={s.range}>
+                <TextInput testID="similar-min-age" accessibilityLabel={tr ? 'Minimum yaş' : 'Minimum age'} keyboardType="number-pad"
+                  value={minAge} onChangeText={setMinAge} placeholder="Min" placeholderTextColor={MUTED} style={s.input} editable={!busy} maxLength={2} />
+                <TextInput testID="similar-max-age" accessibilityLabel={tr ? 'Maksimum yaş' : 'Maximum age'} keyboardType="number-pad"
+                  value={maxAge} onChangeText={setMaxAge} placeholder={tr ? 'Maks' : 'Max'} placeholderTextColor={MUTED} style={s.input} editable={!busy} maxLength={2} />
+              </View>
+            </View>
+            {!criteriaValid && <Text style={s.error}>{tr ? 'Yaş aralığı 14–60 olmalı ve minimum yaş maksimumu geçmemeli.' : 'Use ages from 14 to 60, with the minimum no greater than the maximum.'}</Text>}
+            {optionsError && <Button label={tr ? 'Filtre seçeneklerini yeniden yükle' : 'Reload filter options'} disabled={busy} onPress={() => setOptionsRetry(value => value + 1)} />}
+          </PortfolioFilters>
+          <TutorialPageGuide page="similarPlayers" frame={1} onShow={showGuide} />
+          {(results !== null || loading || !!error) && (
+            <Section title={t('similarPlayersResultsTitle')} action={shown.length > 0 && (
+              <Text style={s.caption}>{shown.length} / {Math.min(results?.length ?? 0, limit)}</Text>
+            )}>
+              {results && !matchingSearch && <Text style={s.caption}>{tr ? 'Mevcut sonuçlar önceki aramaya ait.' : 'These results are from the previous search.'}</Text>}
+              {!!error && (
+                <View style={s.stack}>
+                  <Text style={s.error}>{error}</Text>
+                  <Button label={tr ? 'Tekrar Dene' : 'Retry'} disabled={busy} onPress={() => void search()} />
+                </View>
+              )}
+              {loading ? <ActivityIndicator color={JADE} style={s.resultsLoading} /> : shown.length > 0 ? (
+                <ScrollView ref={resultScroll} onContentSizeChange={() => {
+                  if (revealNewRows.current) {
+                    revealNewRows.current = false;
+                    resultScroll.current?.scrollToEnd({ animated: true });
+                  }
+                }} nestedScrollEnabled bounces={false} keyboardShouldPersistTaps="handled"
+                  style={{ maxHeight: portfolioViewportHeight(height) }} contentContainerStyle={s.resultList}>
+                  {shown.map((match, index) => (
+                    <Pressable key={match.entry.id} testID={`similar-result-${index + 1}`} accessibilityRole="button"
+                      onPress={() => setCard(match.entry)} style={({ pressed }) => [s.row, (card?.id === match.entry.id || pressed) && s.selected]}>
+                      <View style={s.resultIdentity}>
+                        <PlayerIdentity player={match.entry.player} />
+                        <Text style={s.caption}>{tr ? 'Ortak veri kapsamı' : 'Shared data coverage'} · {percent.format(match.coverage / 100)}</Text>
+                      </View>
+                      <View style={[s.scoreTile, index === 0 && s.scoreLeading]}>
+                        <Text style={s.score}>{percent.format(match.similarity / 100)}</Text>
+                        <Text style={s.caption}>{tr ? 'Benzerlik' : 'Similarity'}</Text>
+                      </View>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              ) : !error && (
+                <Text style={s.caption}>{tr ? 'Bu kriterlere uyan benzer oyuncu bulunamadı.' : 'No similar players meet these criteria.'}</Text>
+              )}
+              {shown.length > 0 && <Button testID="similar-show-more"
+                label={tr ? '3 Oyuncu Daha Göster' : 'Show 3 More Players'} disabled={busy} onPress={showMore} />}
+            </Section>
+          )}
+        </>
+      )}
+      {focused && card && (
+        <LeaguePlayerCardModal key={card.id} initialEntry={card} workspace onClose={() => setCard(null)}
+          actionsDisabled={busy} renderPlayerCard={card.id === reference?.id ? props => <PlayerCard {...props} hideSimilar /> : undefined} />
+      )}
+      {focused && upgrade && <SimilarPlayersUpgradeModal required={upgrade} tr={tr} onClose={() => setUpgrade(null)}
+        reward={reward} currentLimit={limit} onDismissUnavailable={dismissUnavailable}
+        onWatch={canWatch && upgrade !== 'done' ? () => void watchForMore() : undefined} />}
+      <BannerAdFreePrompt visible={showBanner && bannerPrompt} tr={tr} onClose={() => setBannerPrompt(false)} />
+      {ads.fallback}
+    </ScrollView>
+  );
 }
 
-
-const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, BG, CARD, DANGER, FEATURE_COLORS, FRAME_HEADING, FRAME_STRIPE, FRAME_TITLE, LINE, MUTED, PANEL, TEXT, themeColor} = colors;
-
-  const s=StyleSheet.create({page:{padding:16,gap:16,paddingBottom:40},frame:{borderWidth:1,borderColor:ACCENT,borderRadius:20,padding:16,backgroundColor:PANEL},input:{minHeight:46,borderWidth:1,borderColor:LINE,borderRadius:12,padding:12,color:TEXT,backgroundColor:CARD},caption:{color:MUTED,fontSize:12,lineHeight:18,flexShrink:1},name:{color:TEXT,fontSize:14,fontWeight:'800',flexShrink:1},link:{color:ACCENT,fontSize:12,fontWeight:'800'},row:{flexDirection:'row',alignItems:'center',gap:9,borderWidth:1,borderColor:themeColor('rgba(36,245,166,.16)', 'border'),backgroundColor:themeColor('rgba(22,163,74,.055)', 'surface'),borderRadius:14,padding:10,minHeight:60},selected:{borderColor:ACCENT,backgroundColor:themeColor('rgba(22,163,74,.14)', 'surface')},pressed:{backgroundColor:themeColor('rgba(22,163,74,.12)', 'surface'),transform:[{scale:.992}]},filterPair:{flexDirection:'row',alignItems:'flex-start',gap:12},filterCell:{flex:1,minWidth:0,width:'100%',gap:7},range:{flexDirection:'row',gap:12},rank:{color:ACCENT,fontSize:13,fontWeight:'800'},score:{color:ACCENT,fontSize:20,fontWeight:'900'}});
-  return {ACCENT, BG, CARD, DANGER, FEATURE_COLORS, FRAME_HEADING, FRAME_STRIPE, FRAME_TITLE, LINE, MUTED, PANEL, TEXT, s, themeColor};
-});
+const getModuleTheme = createThemedStyles(({ BG, CARD, CONTROL_LINE, DANGER, JADE, LINE, MUTED, PANEL, SELECTED, TEXT }) => ({
+  JADE,
+  MUTED,
+  s: StyleSheet.create({
+    screen: { flex: 1, backgroundColor: BG },
+    page: { padding: 14, gap: 12, paddingBottom: 32 },
+    frame: { borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    heading: { minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 8, borderBottomWidth: 1, borderColor: LINE },
+    title: { flex: 1, color: TEXT, fontSize: 15, fontWeight: '600', paddingVertical: 8 },
+    body: { padding: 12, gap: 10 },
+    stack: { gap: 10 },
+    sources: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    button: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 6 },
+    primaryButton: { backgroundColor: SELECTED, borderWidth: 1, borderColor: LINE, alignItems: 'center' },
+    actionText: { color: JADE, fontSize: 13, fontWeight: '600' },
+    disabled: { opacity: 0.5 },
+    pressed: { opacity: 0.72 },
+    caption: { color: MUTED, fontSize: 12, lineHeight: 17 },
+    error: { color: DANGER, fontSize: 12, lineHeight: 17 },
+    name: { color: TEXT, fontSize: 14, fontWeight: '700' },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: LINE, backgroundColor: CARD, padding: 8, minHeight: 58 },
+    selected: { borderColor: JADE, backgroundColor: SELECTED },
+    identity: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+    identityText: { flex: 1, minWidth: 0, gap: 3 },
+    entity: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    entityText: { flexShrink: 1 },
+    portrait: { borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    filterPair: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+    filterCell: { flex: 1, minWidth: 0 },
+    field: { gap: 4 },
+    fieldLabel: { color: MUTED, fontSize: 12, fontWeight: '500' },
+    range: { flexDirection: 'row', gap: 8 },
+    input: { flex: 1, minHeight: 44, minWidth: 0, paddingHorizontal: 10, borderRadius: 4, borderWidth: 1, borderColor: CONTROL_LINE, color: TEXT, backgroundColor: CARD, fontSize: 14 },
+    resultsLoading: { paddingVertical: 16 },
+    resultList: { gap: 6 },
+    resultIdentity: { flex: 1, minWidth: 0, gap: 5 },
+    scoreTile: { minWidth: 72, padding: 6, gap: 2, alignItems: 'center', borderWidth: 1, borderColor: LINE },
+    scoreLeading: { backgroundColor: SELECTED, borderColor: JADE },
+    score: { color: JADE, fontSize: 19, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  }),
+}));

@@ -1,3 +1,4 @@
+import { tableCellValue } from '@/utils/tableCellValue';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 
 import { shortPlayer,shortSeason,shortTeam } from '@/utils/seasonTableLabels';
@@ -64,7 +65,7 @@ type Props = {
 };
 
 function shortNationality(value?: string) {
-  if (!value) return '-';
+  if (!value) return '';
 
   return (
     value
@@ -73,7 +74,7 @@ function shortNationality(value?: string) {
       .trim()
       .split(/\s+/)[0]
       ?.slice(0, 3)
-      .toUpperCase() || '-'
+      .toUpperCase() || ''
   );
 }
 
@@ -185,11 +186,11 @@ export default function MatchupCenter({
         ) : null}
         <View style={styles.vsep} />
         <Text numberOfLines={1} style={[styles.td, styles.cell, { flex: COL.team, textAlign: 'center' }]}>
-          {row.player.entityType === 'league' ? row.player.meta?.teamCount ?? '—' : shortTeam(row.player.meta?.team || '')}
+          {row.player.entityType === 'league' ? tableCellValue(row.player.meta?.teamCount) : shortTeam(row.player.meta?.team || '')}
         </Text>
         <View style={styles.vsep} />
         <Text style={[styles.td, styles.cell, { flex: COL.age, textAlign: 'center' }]}>
-          {row.player.meta?.age ?? '-'}
+          {tableCellValue(row.player.meta?.age)}
         </Text>
         <View style={styles.vsep} />
         <View style={[styles.cell, styles.rolePillGroup, { flex: COL.roles }]}>
@@ -212,9 +213,7 @@ export default function MatchupCenter({
                 {role}
               </Text>
             </View>
-          )) : (
-            <Text style={[styles.td, styles.roleDash]}>-</Text>
-          )}
+          )) : null}
         </View>
         <View style={styles.vsep} />
         <Pressable
@@ -257,7 +256,7 @@ export default function MatchupCenter({
         <View style={[styles.sectionHeaderRow, FRAME_HEADING]}>
           <GitCompareArrows size={20} color={theme?.accent ?? ACCENT} />
           <Text style={[styles.sectionTitle, theme && { color: theme.accent }]}>
-            {t('matchupCenterTitle', 'Matchup Center')}
+            {t('matchupCenterTitle', 'Matchups')}
           </Text>
           {!hideModeSwitch && <View style={[styles.modeSwitch, theme && { backgroundColor: theme.card, borderColor: theme.line }]}>
             {([2, 3, 4] as const).map((mode) => {
@@ -505,10 +504,6 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     fontSize: 10.5,
     fontWeight: '700',
     lineHeight: 13,
-  },
-  roleDash: {
-    color: MUTED,
-    textAlign: 'center',
   },
   indexCell: { textAlign: 'center' },
   slotLabel: {

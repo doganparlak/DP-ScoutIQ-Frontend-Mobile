@@ -4,17 +4,15 @@ import ProAIConsentCard from '@/components/ProAIConsentCard';
 import ChatAccessModal from '@/components/ChatAccessModal';
 import ChatInput from '@/components/ChatInput';
 import ChatVisualsBlock from '@/components/ChatVisualsBlock';
-import Header from '@/components/Header';
 import MessageBubble from '@/components/MessageBubble';
 import ProDirectPlayerSearch from '@/components/ProDirectPlayerSearch';
 import ProWorkspaceWelcome,{ type ProWorkspaceMode } from '@/components/ProWorkspaceWelcome';
 import { ProGuidedScrollView,TutorialHint,TutorialPageGuide,useProPageGuide,useTutorial } from '@/components/Tutorial';
 import { canUseChat,isChatCreditPlan } from '@/utils/chatAccess';
 import { useFocusEffect,useNavigation } from '@react-navigation/native';
-import { LayoutGrid,RotateCcw } from 'lucide-react-native';
+import { ArrowLeft } from 'lucide-react-native';
 import * as React from 'react';
 import {
-ActivityIndicator,
 Alert,
 AppState,
 AppStateStatus,
@@ -99,7 +97,7 @@ function hasPitchMapData(player: PlayerData) {
 
 export default function ChatScreen() {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, ACCENT, PANEL, TEXT, MUTED} = themed;
+  const {styles, JADE} = themed;
 
   const { t, i18n } = useTranslation();
   const newWorkspaceLabel = i18n.language.startsWith('tr') ? 'Yeni Çalışma' : 'New Workspace';
@@ -572,6 +570,8 @@ export default function ChatScreen() {
   }
 
   const empty = messages.length === 0;
+  const newWorkspaceDisabled = sending || directBusy || resetting || openingMode || !workspaceReady || isScoutWiseTutorial;
+  const homeDisabled = !workspaceReady || resetting || sending || directBusy || openingMode || savingConsent || (!tutorial.active && !profile?.consent);
 
   // Renders either a message bubble or a persisted visuals block
   const renderItem = React.useCallback(({ item }: { item: ChatMessageExt }) => {
@@ -603,20 +603,27 @@ export default function ChatScreen() {
       keyboardVerticalOffset={keyboardOffset}
     >
       <View style={{ flex: 1 }}>
-        <Header />
 
-        <View style={styles.toolbar}>
-          {!menuOpen&&<View style={styles.toolbarCell}><TouchableOpacity accessibilityRole="button" accessibilityLabel={i18n.language.startsWith('tr')?'Menüye Dön':'Back to Menu'} onPress={openMenu} style={styles.workspaceButton}><LayoutGrid size={17} color={ACCENT}/><Text style={styles.workspaceButtonText}>{i18n.language.startsWith('tr')?'Menü':'Menu'}</Text></TouchableOpacity></View>}
-          <View style={styles.toolbarCell}><TouchableOpacity onPress={()=>void startNewWorkspace()} disabled={sending||directBusy||resetting||openingMode||!workspaceReady||isScoutWiseTutorial} style={[styles.workspaceButton,(sending||directBusy||resetting||openingMode||!workspaceReady||isScoutWiseTutorial)&&styles.toolbarBtnDisabled]} accessibilityRole="button" accessibilityLabel={newWorkspaceLabel}><RotateCcw size={17} color={ACCENT}/><View style={styles.workspaceLabel}>{newWorkspaceLabel.split(" ").map(word => <Text key={word} style={styles.workspaceButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{word}</Text>)}</View></TouchableOpacity></View>
-          {!tutorial.active && profile && (
-            <View style={styles.toolbarCell}><View style={[styles.workspaceButton, styles.creditBadge]}>
-              <Text style={styles.creditText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.5}>
-                {i18n.language.startsWith('tr') ? 'Pro Kredin' : 'Pro Credits'}: {unlimitedProCredits ? '∞' : Math.max(0, profile.freeChatMessagesRemaining ?? 0)}
+        {!menuOpen && (
+          <View style={styles.directToolbar}>
+            <TouchableOpacity testID="pro-direct-home" accessibilityRole="button"
+              accessibilityLabel={i18n.language.startsWith('tr') ? 'Menüye Dön' : 'Back to Menu'}
+              onPress={openMenu} style={styles.directBack}>
+              <ArrowLeft size={16} color={JADE} />
+              <Text style={styles.directBackText}>ScoutWise Pro</Text>
+            </TouchableOpacity>
+            <TouchableOpacity testID="pro-direct-new" accessibilityRole="button" accessibilityLabel={newWorkspaceLabel}
+              accessibilityState={{ disabled: newWorkspaceDisabled }} disabled={newWorkspaceDisabled}
+              onPress={() => void startNewWorkspace()} style={[styles.directNew, newWorkspaceDisabled && styles.toolbarBtnDisabled]}>
+              <Text style={styles.directNewText}>{newWorkspaceLabel}</Text>
+            </TouchableOpacity>
+            {!tutorial.active && profile && (
+              <Text style={styles.directCredits}>
+                {i18n.language.startsWith('tr') ? 'Pro kredisi' : 'Pro credits'} · {unlimitedProCredits ? '∞' : Math.max(0, profile.freeChatMessagesRemaining ?? 0)}
               </Text>
-            </View></View>
-          )}
-        </View>
-
+            )}
+          </View>
+        )}
 
         <ChatAccessModal visible={accessModal !== null} tutorial={accessModal === 'tutorial'} onClose={() => setAccessModal(null)} onAction={() => {
           const preview = accessModal === 'tutorial';
@@ -625,14 +632,34 @@ export default function ChatScreen() {
           else { navigation.getParent()?.navigate('Profile', { screen: 'ManagePlan' }); }
         }} />
         {directOpened.current === sessionId && !!sessionId && <View style={{flex: !menuOpen && (activeMode === 'direct'||activeMode === 'discovery') ? 1 : 0, display: !menuOpen && (activeMode === 'direct'||activeMode === 'discovery') ? 'flex' : 'none'}}><ProDirectPlayerSearch onGuidePageChange={setProChildGuidePage} trial={!!profile&&isChatCreditPlan(profile.plan)} mode={activeMode==='discovery'?'discovery':'direct'} key={sessionId} sessionId={sessionId} strategy={strategy} onEditStrategy={() => navigation.navigate('LegacyStrategy')} onAccessRequired={() => setAccessModal('exhausted')} onBusyChange={busy => {directBusyRef.current = busy; setDirectBusy(busy);}} onCreditsChanged={() => {void getMe().then(setProfile).catch(() => {});}} /></View>}
-        {menuOpen?<ProGuidedScrollView style={{flex:1}} contentContainerStyle={{padding:16,paddingBottom:32}} keyboardShouldPersistTaps="handled"><ProWorkspaceWelcome consent={!tutorial.active && profile && !profile.consent ? <ProAIConsentCard saving={savingConsent} onAccept={() => void acceptAIConsent()}/> : undefined} trial={!!profile&&isChatCreditPlan(profile.plan)} disabled={!workspaceReady||resetting||sending||directBusy||openingMode||savingConsent||(!tutorial.active&&!profile?.consent)} onSelect={mode=>void selectMode(mode)} onResume={activeMode||messages.length||inputText?resumeWorkspace:undefined}/>{openingMode&&<View accessibilityLiveRegion="polite" style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,padding:12}}><ActivityIndicator size="small" color={ACCENT}/><Text style={{color:MUTED}}>{i18n.language.startsWith('tr')?'Açılıyor…':'Opening…'}</Text></View>}{!tutorial.active&&profile&&!canUseChat(profile)&&<TouchableOpacity accessibilityRole="button" onPress={()=>navigation.navigate('ProPlans')} style={{padding:16,alignItems:'center'}}><Text style={{color:ACCENT,fontWeight:'800'}}>{i18n.language.startsWith('tr')?'Pro Planlarını İncele':'Explore Pro Plans'}</Text></TouchableOpacity>}</ProGuidedScrollView>:(activeMode === 'direct'||activeMode === 'discovery') ? null : <>
+        {menuOpen ? (
+          <ProGuidedScrollView style={styles.homeScroll} contentContainerStyle={styles.homeContent} keyboardShouldPersistTaps="handled">
+            <ProWorkspaceWelcome
+              consent={!tutorial.active && profile && !profile.consent
+                ? <ProAIConsentCard workspace saving={savingConsent} onAccept={() => void acceptAIConsent()} />
+                : undefined}
+              credits={!tutorial.active && profile
+                ? unlimitedProCredits ? 'unlimited' : Math.max(0, profile.freeChatMessagesRemaining ?? 0)
+                : undefined}
+              disabled={homeDisabled}
+              newWorkspaceDisabled={newWorkspaceDisabled}
+              opening={openingMode}
+              strategy={strategy}
+              onSelect={mode => void selectMode(mode)}
+              onResume={activeMode || messages.length || inputText ? resumeWorkspace : undefined}
+              onNewWorkspace={() => void startNewWorkspace()}
+              onEditStrategy={() => navigation.navigate('LegacyStrategy')}
+              onPlans={!tutorial.active && profile && !canUseChat(profile) ? () => navigation.navigate('ProPlans') : undefined}
+            />
+          </ProGuidedScrollView>
+        ) :(activeMode === 'direct'||activeMode === 'discovery') ? null : <>
         <FlatList
           ref={flatRef}
           data={messages}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
           ListHeaderComponent={<View style={styles.tutorialGuide}><TutorialPageGuide page="proChat" frame={0} onShow={() => flatRef.current?.scrollToOffset({ offset: 0, animated: true })} /></View>}
-          ListEmptyComponent={<View style={{marginHorizontal:16,padding:18,borderWidth:1,borderColor:ACCENT,borderRadius:18,backgroundColor:PANEL,gap:10}}><Text style={{color:TEXT,fontSize:18,fontWeight:'800'}}>ScoutWise Pro</Text><Text style={{color:MUTED,fontSize:14,lineHeight:21}}>{t('chatPlaceholder','Type your message…')}</Text></View>}
+
           contentContainerStyle={
             empty
               ? { paddingTop: 12, paddingBottom: 24, gap: 8, flexGrow: 1 }
@@ -699,70 +726,23 @@ export default function ChatScreen() {
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, BG, PANEL, TEXT, MUTED, themeColor} = colors;
+  const {BG, CARD, JADE, LINE, TEXT, MUTED} = colors;
 
   const styles = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: BG },
-  toolbar: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: BG,
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    justifyContent: 'space-between',
-    gap:8,
-  },
-  toolbarCell: { flex: 1, flexBasis: 0, minWidth: 0, minHeight: 46 },
-  workspaceButton:{flex:1,minWidth:0,minHeight:46,borderWidth:1,borderColor:ACCENT,borderRadius:12,paddingHorizontal:6,paddingVertical:8,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6},
-  workspaceLabel:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:4,flexShrink:1,minWidth:0},
-  workspaceButtonText:{color:ACCENT,fontSize:12,lineHeight:17,fontWeight:'800',flexShrink:1,textAlign:'center'},
-  creditBadge: {
-    borderColor: themeColor('rgba(36,245,166,0.30)', 'border'),
-    backgroundColor: themeColor('rgba(36,245,166,0.08)', 'surface'),
-  },
-  creditText: {
-    color: ACCENT,
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: '800',
-    textAlign: 'center',
-    fontVariant: ['tabular-nums'],
-  },
+  homeScroll: { flex: 1 },
+  homeContent: { padding: 14, paddingBottom: 32 },
+  directToolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, paddingHorizontal: 14, borderBottomWidth: 1, borderColor: LINE },
+  directBack: { minHeight: 44, flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 },
+  directBackText: { color: JADE, fontSize: 13, fontWeight: '600', flexShrink: 1 },
+  directNew: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 6, backgroundColor: CARD },
+  directNewText: { color: TEXT, fontSize: 12, fontWeight: '600' },
+  directCredits: { color: MUTED, fontSize: 12, fontVariant: ['tabular-nums'], paddingVertical: 6 },
   visualCardWidth: {
     marginHorizontal: 12,
   },
   tutorialGuide: { marginHorizontal: 12, marginBottom: 8 },
-  newChatBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    backgroundColor: 'transparent',
-  },
-  newChatText: {
-    color: ACCENT,
-    fontWeight: '500',
-    fontSize: 14,
-  },
-  strategyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    backgroundColor: 'transparent',
-  },
   toolbarBtnDisabled: { opacity: 0.45 },
-  strategyBtnText: {
-    color: ACCENT,
-    fontWeight: '500',
-    fontSize: 14,
-  },
 });
-  return {ACCENT, BG, PANEL, TEXT, MUTED, styles, themeColor};
+  return {JADE, styles};
 });

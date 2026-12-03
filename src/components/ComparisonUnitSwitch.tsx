@@ -7,17 +7,19 @@ export default function UnitSwitch({
   onChange,
   allowTotal,
   tr,
+  workspace = false,
 }: {
   value: MetricUnit;
   onChange: (unit: MetricUnit) => void;
   allowTotal: boolean;
   tr: boolean;
+  workspace?: boolean;
 }) {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, ACCENT} = themed;
+  const {styles, ACCENT, JADE} = themed;
 
   return (
-    <View style={styles.switch}>
+    <View style={[styles.switch, workspace && styles.workspaceSwitch]}>
       {(
         (allowTotal
           ? ["perMatch", "per90", "total"]
@@ -31,10 +33,10 @@ export default function UnitSwitch({
             selected: value === unit,
           }}
           onPress={() => onChange(unit)}
-          style={[styles.option, value === unit && styles.active]}
+          style={[styles.option, workspace && styles.workspaceOption, value === unit && (workspace ? styles.workspaceActive : styles.active)]}
         >
           <Text
-            style={[styles.optionText, value === unit && { color: ACCENT }]}
+            style={[styles.optionText, value === unit && { color: workspace ? JADE : ACCENT }]}
           >
             {
               (tr
@@ -50,9 +52,12 @@ export default function UnitSwitch({
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, LINE, MUTED, PANEL, themeColor} = colors;
+  const {ACCENT, JADE, LINE, MUTED, PANEL, CARD, SELECTED, themeColor} = colors;
 
   const styles = StyleSheet.create({
+  workspaceSwitch: { borderRadius: 0, backgroundColor: CARD, padding: 3 },
+  workspaceOption: { borderRadius: 0, minHeight: 44 },
+  workspaceActive: { backgroundColor: SELECTED },
   switch: {
     flexDirection: "row",
     backgroundColor: PANEL,
@@ -72,5 +77,5 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   active: { backgroundColor: themeColor("rgba(22,163,74,.16)", 'surface') },
   optionText: { fontSize: 10.5, fontWeight: "900", color: MUTED },
 });
-  return {ACCENT, LINE, MUTED, PANEL, styles, themeColor};
+  return {ACCENT, JADE, LINE, MUTED, PANEL, styles, themeColor};
 });

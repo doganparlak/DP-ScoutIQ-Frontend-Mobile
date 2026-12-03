@@ -10,6 +10,12 @@ export type DailyFixtureSection = {
   key:string; title:string; imageUrl?:string|null; priority:number;
   prioritized:boolean; watchlist?:boolean; data:MatchFixture[];
 };
+export function localDay(date = new Date()): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 export const dailyFixtureKickoff=(fixture:MatchFixture)=>new Date(fixture.startingAt.replace(' ','T')+(/Z$|[+-]\d\d:\d\d$/.test(fixture.startingAt)?'':'Z'));
 
 export function orderDailyCompetitions(fixtures:MatchFixture[],portfolioTeamIds:ReadonlySet<number>,locale:string):DailyFixtureSection[]{

@@ -1,3 +1,4 @@
+import { formatMatchScore } from '@/services/matchPool';
 import React from 'react';
 import {Pressable, Text, View} from 'react-native';
 import type {KnockoutMatch, KnockoutRound} from '@/services/leaguePerformance';
@@ -19,19 +20,19 @@ export default function LeagueKnockoutRounds({rounds, tr, qualifying = false}: {
   const [expanded, setExpanded] = React.useState(!qualifying);
   if (!rounds.length) return <Status text={qualifying ? (tr ? 'Ön eleme eşleşmeleri henüz açıklanmadı.' : 'Qualifying fixtures have not been announced yet.') : (tr ? 'Eleme eşleşmeleri henüz açıklanmadı.' : 'Knockout fixtures have not been announced yet.')} />;
   return <View style={{gap: 16}}>
-    {qualifying && <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={() => setExpanded(value => !value)} style={{borderWidth: 1, borderColor: LINE, borderRadius: 12, padding: 12, backgroundColor: CARD, flexDirection: 'row', alignItems: 'center', gap: 8}}><Text style={[shared.text, {flex: 1, fontWeight: '700'}]}>{tr ? 'Ön Eleme Eşleşmeleri' : 'Qualifying Fixtures'} · {rounds.reduce((count, round) => count + round.matches.length, 0)} {tr ? 'maç' : 'matches'}</Text><Text style={{color: ACCENT, fontWeight: '700'}}>{expanded ? (tr ? 'Gizle' : 'Hide') : (tr ? 'Göster' : 'Show')}</Text></Pressable>}
+    {qualifying && <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={() => setExpanded(value => !value)} style={{borderWidth: 1, borderColor: LINE, padding: 12, backgroundColor: CARD, flexDirection: 'row', alignItems: 'center', gap: 8}}><Text style={[shared.text, {flex: 1, fontWeight: '700'}]}>{tr ? 'Ön Eleme Eşleşmeleri' : 'Qualifying Fixtures'} · {rounds.reduce((count, round) => count + round.matches.length, 0)} {tr ? 'maç' : 'matches'}</Text><Text style={{color: ACCENT, fontWeight: '700'}}>{expanded ? (tr ? 'Gizle' : 'Hide') : (tr ? 'Göster' : 'Show')}</Text></Pressable>}
     {expanded && rounds.map(round => <View key={round.id} style={{gap: 10}}>
     <Text style={[shared.text, {fontWeight: '800'}]}>{tr ? ROUND_NAMES[round.label.toLowerCase()] || round.label : round.label}</Text>
     {ties(round.matches).map(matches => {
       const first = matches[0];
       const complete = first.home.id != null && first.away.id != null && matches.length === 2 && matches.every(m => FINISHED.includes(m.stateId) && m.homeScore != null && m.awayScore != null && !m.placeholder);
       const scoreFor = (id: number | null) => matches.reduce((sum, m) => sum + (m.home.id === id ? m.homeScore || 0 : m.awayScore || 0), 0);
-      return <View key={first.id} style={{borderWidth: 1, borderColor: LINE, borderRadius: 12, padding: 12, backgroundColor: CARD, gap: 12}}>
+      return <View key={first.id} style={{borderWidth: 1, borderColor: LINE, padding: 12, backgroundColor: CARD, gap: 12}}>
         {matches.map(match => <View key={match.id} style={{gap: 6}}>
           <Text style={shared.hint}>{match.startingAt ? new Date(match.startingAt.replace(' ', 'T') + (/(?:Z|[+-]\d{2}:?\d{2})$/.test(match.startingAt) ? '' : 'Z')).toLocaleString(tr ? 'tr-TR' : 'en-GB') : (tr ? 'Tarih bekleniyor' : 'Date to be confirmed')}{match.leg && match.leg !== '1/1' ? ` · ${match.leg}` : ''}</Text>
           <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
             <View style={{flex: 1, alignItems: 'center', gap: 5}}><Badge url={match.home.imageUrl} size={24} /><Text style={[shared.text, {textAlign: 'center'}]}>{match.home.name || (tr ? 'Takım bekleniyor' : 'Team to be confirmed')}</Text></View>
-            <Text style={{color: TEXT, fontWeight: '800'}}>{match.homeScore ?? '—'} – {match.awayScore ?? '—'}</Text>
+            <Text style={{color: TEXT, fontWeight: '800'}}>{formatMatchScore(match.homeScore, match.awayScore)}</Text>
             <View style={{flex: 1, alignItems: 'center', gap: 5}}><Badge url={match.away.imageUrl} size={24} /><Text style={[shared.text, {textAlign: 'center'}]}>{match.away.name || (tr ? 'Takım bekleniyor' : 'Team to be confirmed')}</Text></View>
           </View>
           {match.homePenalties != null && match.awayPenalties != null && <Text style={shared.hint}>{tr ? 'Penaltılar' : 'Penalties'}: {match.homePenalties} – {match.awayPenalties}</Text>}
@@ -41,4 +42,4 @@ export default function LeagueKnockoutRounds({rounds, tr, qualifying = false}: {
     })}
   </View>)}</View>;
 }
-const theme = createThemedStyles((colors: ThemeColors) => ({shared: getThemed_styles(colors), LINE: colors.LINE, CARD: colors.CARD, TEXT: colors.TEXT, ACCENT: colors.ACCENT}));
+const theme = createThemedStyles((colors: ThemeColors) => ({shared: getThemed_styles(colors), LINE: colors.LINE, CARD: colors.CARD, TEXT: colors.TEXT, ACCENT: colors.JADE}));

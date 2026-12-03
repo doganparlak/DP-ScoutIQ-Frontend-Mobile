@@ -1,14 +1,17 @@
 import {createContext, useContext} from 'react';
 
 export type ThemeMode = 'dark' | 'light';
+// ScoutWise Enterprise workspace colors. ACCENT stays available for legacy filled actions.
 const dark = {
-  BG: '#111315', PANEL: '#1A1D1A', CARD: '#1F2220', TEXT: '#FFFFFF', MUTED: '#7A7A85',
-  LINE: '#1F2937', ACCENT: '#16A34A', ACCENT_DARK: '#15803D', DANGER: '#E5484D', DANGER_DARK: '#C43C42',
+  BG: '#121619', PANEL: '#1B2226', CARD: '#171D20', TEXT: '#E9EEEC', MUTED: '#A9B7B4',
+  LINE: '#303A3F', RAIL: '#151B1E', JADE: '#63C6A4', SELECTED: '#20342E', TABLE_HEADER: '#171D20',
+  CONTROL_LINE: '#303A3F', ACCENT: '#16A34A', ACCENT_DARK: '#15803D', DANGER: '#E5484D', DANGER_DARK: '#C43C42',
   FEATURE_COLORS: {pro: '#FBBF24', scorePrediction: '#60A5FA', discoveryLeague: '#B4A3D3'},
 };
 const light: typeof dark = {
-  BG: '#F3F6F4', PANEL: '#FFFFFF', CARD: '#EAF0EC', TEXT: '#17271E', MUTED: '#59685F',
-  LINE: '#CFDCD3', ACCENT: '#137A3A', ACCENT_DARK: '#166534', DANGER: '#C92A35', DANGER_DARK: '#A61F2A',
+  BG: '#EBF0EE', PANEL: '#FFFFFF', CARD: '#F6F8F7', TEXT: '#192922', MUTED: '#465A50',
+  LINE: '#BAC9C2', RAIL: '#F2F6F4', JADE: '#12634D', SELECTED: '#DEEEE6', TABLE_HEADER: '#E9EFEC',
+  CONTROL_LINE: '#788E84', ACCENT: '#137A3A', ACCENT_DARK: '#166534', DANGER: '#C92A35', DANGER_DARK: '#A61F2A',
   FEATURE_COLORS: {pro: '#855E00', scorePrediction: '#1D4ED8', discoveryLeague: '#71529C'},
 };
 

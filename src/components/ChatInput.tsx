@@ -1,5 +1,4 @@
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
-// src/components/ChatInput.tsx
 import { useRef } from 'react';
 import { Pressable,StyleSheet,Text,TextInput,View } from 'react-native';
 
@@ -90,10 +89,9 @@ export default function ChatInput({
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, BG, PANEL, MUTED, LINE, themeColor} = colors;
+  const {BG, CARD, CONTROL_LINE, JADE, MUTED, LINE, SELECTED, TEXT} = colors;
 
   const styles = StyleSheet.create({
-  // ⬇️ Add marginBottom to lift the bar up a bit, and slightly reduce padding
   outer: {
     backgroundColor: BG,
   },
@@ -114,9 +112,11 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   },
   input: {
     flex: 1,
-    color: themeColor('white', 'text'),
-    backgroundColor: PANEL,
-    borderRadius: 12,
+    color: TEXT,
+    backgroundColor: CARD,
+    borderWidth: 1,
+    borderColor: CONTROL_LINE,
+    borderRadius: 4,
     paddingHorizontal: 12,
     paddingVertical: 10,
     minHeight: 44,
@@ -125,15 +125,14 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   },
   btn: {
     borderWidth: 1,
-    borderColor: ACCENT,
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.12)', 'surface'),
+    borderColor: LINE,
+    backgroundColor: SELECTED,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    borderRadius: 12,
-    height: 44,
+    minHeight: 44,
     justifyContent: 'center',
   },
-  btnText: { color: ACCENT, fontWeight: '900' },
+  btnText: { color: JADE, fontWeight: '600' },
 });
-  return {ACCENT, BG, PANEL, MUTED, LINE, styles, themeColor};
+  return {MUTED, styles};
 });

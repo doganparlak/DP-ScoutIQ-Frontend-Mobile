@@ -1,5 +1,8 @@
 import InlineBannerSlot from '@/ads/InlineBannerSlot';
 import BannerAdFreePrompt from '@/components/BannerAdFreePrompt';
+import LeagueRankingDialog from '@/components/LeagueRankingDialog';
+import MatchCrest from '@/components/MatchCrest';
+import { sportmonksLeagueImage, sportmonksTeamImage } from '@/utils/sportmonksImages';
 import LeagueRulesModal from '@/components/LeagueRulesModal';
 import MatchReportActions from '@/components/MatchReportActions';
 import PredictionHonorsBadge from '@/components/PredictionHonorsBadge';
@@ -7,13 +10,13 @@ import { TutorialPageGuide, useTutorial } from '@/components/Tutorial';
 import { matchScore,matchStateLabel,type MatchFixture } from '@/services/matchPool';
 import { getAllTimePredictionRankings,getPredictionState,savePredictionEntry,savePredictionNickname,type AllTimePredictionRank,type PredictionFixture,type PredictionPicks,type PredictionState } from '@/services/scorePrediction';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
-import { predictionDateTime,predictionWeekLabel } from '@/utils/predictionPresentation';
+import { predictionDateTime,predictionPodiumSummary,predictionWeekLabel } from '@/utils/predictionPresentation';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect,useIsFocused,useNavigation } from '@react-navigation/native';
-import { BadgeInfo,CalendarDays,Check,ChevronRight,Clock3,Goal,Info,ListOrdered,Send,ShieldCheck,Trophy,UserRound,X } from 'lucide-react-native';
+import { Check,ChevronRight } from 'lucide-react-native';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator,AppState,Image,InputAccessoryView,Keyboard,KeyboardAvoidingView,Modal,Platform,Pressable,ScrollView,StyleSheet,Text,TextInput,View,useWindowDimensions } from 'react-native';
+import { ActivityIndicator,AppState,InputAccessoryView,Keyboard,KeyboardAvoidingView,Platform,Pressable,ScrollView,StyleSheet,Text,TextInput,View,useWindowDimensions } from 'react-native';
 
 
 type Draft = Record<string, { home: string; away: string }>;
@@ -25,22 +28,18 @@ const validScore = (value?: string) => typeof value === 'string' && /^\d{1,2}$/.
 const weekLabel = predictionWeekLabel;
 
 
-function Frame({ title, Icon, action, children }: { title: string; Icon: typeof Goal; action?: React.ReactNode; children: React.ReactNode }) {
-  const themed = useThemedStyles(getModuleTheme);
-  const {s, FRAME_STRIPE, FRAME_HEADING, ACCENT, FRAME_TITLE} = themed;
-
+function Frame({ title, children }: { title: string; children: React.ReactNode }) {
+  const { s } = useThemedStyles(getModuleTheme);
   return <View style={s.frame}>
-    <View style={FRAME_STRIPE} />
-    <View style={[FRAME_HEADING, { marginBottom: 16 }]}><Icon size={21} color={ACCENT} /><Text style={[FRAME_TITLE, { flex: 1, minWidth: 0 }]}>{title}</Text>{action}</View>
+    <Text accessibilityRole="header" style={s.title}>{title}</Text>
     {children}
   </View>;
 }
-function Team({ team }: { team: MatchFixture['homeTeam'] }) {
-  const themed = useThemedStyles(getModuleTheme);
-  const {s, ACCENT} = themed;
 
+function Team({ team }: { team: MatchFixture['homeTeam'] }) {
+  const { s } = useThemedStyles(getModuleTheme);
   return <View style={s.team}>
-    {team.imageUrl ? <Image source={{ uri: team.imageUrl }} resizeMode='contain' style={s.teamLogo} /> : <ShieldCheck size={54} color={ACCENT} />}
+    <MatchCrest imageUrl={team.imageUrl} fallback={sportmonksTeamImage(team.id)} size={36} />
     <Text style={s.teamName}>{team.name}</Text>
   </View>;
 }
@@ -52,10 +51,10 @@ function ScoutWiseBadge({ tr }: { tr: boolean }) {
 
 export default function ScorePredictionScreen() {
   const themed = useThemedStyles(getModuleTheme);
-  const {s, ACCENT, SCOUTWISE, MUTED, FRAME_STRIPE, FEATURE_COLORS, FRAME_HEADING, FRAME_TITLE, TEXT, tierLabelColor, tierColor, themeColor} = themed;
+  const {s, ACCENT, MUTED} = themed;
 
-  const { i18n, t } = useTranslation(), tr = i18n.language.startsWith('tr'), nav = useNavigation<any>();
-  const { height, width } = useWindowDimensions();
+  const { i18n } = useTranslation(), tr = i18n.language.startsWith('tr'), nav = useNavigation<any>();
+  const { width } = useWindowDimensions();
   const focused = useIsFocused();
   const tutorial = useTutorial();
   const [bannerPrompt, setBannerPrompt] = React.useState(false);
@@ -221,9 +220,9 @@ export default function ScorePredictionScreen() {
       if (alive.current) { setSavingPrediction(null); if (succeeded) void load(); }
     }
   }
-  function openPlans() { nav.navigate('ManagePlan'); }
+  function openPlans() { nav.navigate('Profile', { screen: 'ManagePlan' }); }
   function matchActions(fixture: PredictionFixture) {
-    return <MatchReportActions fixture={fixture} favorites={data?.favorites ?? []} tr={tr} onOpenPlans={openPlans} strictPhase scoutWisePredicted={fixture.scoutWisePredicted} topSpacing={width < 380 ? 8 : 10} />;
+    return <MatchReportActions fixture={fixture} favorites={data?.favorites ?? []} tr={tr} onOpenPlans={openPlans} portfolio strictPhase scoutWisePredicted={fixture.scoutWisePredicted} topSpacing={width < 380 ? 8 : 10} />;
   }
   function predictionForm(fixture: PredictionFixture) {
     const id = String(fixture.fixtureId), saved = entry?.picks[id];
@@ -236,17 +235,16 @@ export default function ScorePredictionScreen() {
     if (fixture.predictionStatus === 'excluded') return <View style={s.prediction}><Text style={s.caption}>{tr ? 'Bu maç haftanın puanlamasından çıkarıldı.' : 'This match is excluded from this week’s scoring.'}</Text></View>;
     return <View style={s.prediction}>
       <View style={s.row}>
-        <Goal size={18} color={ACCENT} />
         <Text style={[s.predictionLabel, { flex: 1 }]}>{saved ? (tr ? 'Güncel Tahminin' : 'Your Current Prediction') : (tr ? 'Skor Tahminin' : 'Your Score Prediction')}</Text>
       </View>
       {(saved || !locked) && <>
         <View style={s.scoreEditor}>
-          <View style={s.scoreSide}><TextInput accessibilityLabel={`${fixture.homeTeam.name} ${tr ? 'gol tahmini' : 'predicted goals'}`} keyboardType='number-pad' inputMode='numeric' returnKeyType='done' onSubmitEditing={Keyboard.dismiss} inputAccessoryViewID={Platform.OS === 'ios' ? 'prediction-score-keyboard' : undefined} maxLength={2} editable={!locked && !isSaving} placeholder='–' placeholderTextColor={MUTED} value={value.home} onChangeText={v => edit(id, 'home', v)} style={s.scoreInput} selectTextOnFocus /></View>
+          <View style={s.scoreSide}><TextInput accessibilityLabel={`${fixture.homeTeam.name} ${tr ? 'gol tahmini' : 'predicted goals'}`} keyboardType='number-pad' inputMode='numeric' returnKeyType='done' onSubmitEditing={Keyboard.dismiss} inputAccessoryViewID={Platform.OS === 'ios' ? 'prediction-score-keyboard' : undefined} maxLength={2} editable={!locked && !isSaving} placeholder='' placeholderTextColor={MUTED} value={value.home} onChangeText={v => edit(id, 'home', v)} style={s.scoreInput} selectTextOnFocus /></View>
           <Text style={s.editorDash}>–</Text>
-          <View style={s.scoreSide}><TextInput accessibilityLabel={`${fixture.awayTeam.name} ${tr ? 'gol tahmini' : 'predicted goals'}`} keyboardType='number-pad' inputMode='numeric' returnKeyType='done' onSubmitEditing={Keyboard.dismiss} inputAccessoryViewID={Platform.OS === 'ios' ? 'prediction-score-keyboard' : undefined} maxLength={2} editable={!locked && !isSaving} placeholder='–' placeholderTextColor={MUTED} value={value.away} onChangeText={v => edit(id, 'away', v)} style={s.scoreInput} selectTextOnFocus /></View>
+          <View style={s.scoreSide}><TextInput accessibilityLabel={`${fixture.awayTeam.name} ${tr ? 'gol tahmini' : 'predicted goals'}`} keyboardType='number-pad' inputMode='numeric' returnKeyType='done' onSubmitEditing={Keyboard.dismiss} inputAccessoryViewID={Platform.OS === 'ios' ? 'prediction-score-keyboard' : undefined} maxLength={2} editable={!locked && !isSaving} placeholder='' placeholderTextColor={MUTED} value={value.away} onChangeText={v => edit(id, 'away', v)} style={s.scoreInput} selectTextOnFocus /></View>
         </View>
-        {!locked && <Pressable accessibilityRole='button' disabled={disabled} onPress={() => void submitPrediction(fixture)} style={[s.primary, s.submitButton, disabled && s.disabled]}>
-          {isSaving ? <ActivityIndicator color={ACCENT} /> : sent[id] ? <Check size={17} color={ACCENT} /> : <Send size={17} color={ACCENT} />}
+        {!locked && <Pressable accessibilityRole='button' disabled={disabled} onPress={() => void submitPrediction(fixture)} style={[s.primary, disabled && s.disabled]}>
+          {isSaving ? <ActivityIndicator color={ACCENT} /> : sent[id] ? <Check size={17} color={ACCENT} /> : null}
           <Text accessibilityLiveRegion='polite' style={s.actionText}>{sent[id] ? (tr ? 'Gönderildi' : 'Submitted') : (tr ? 'Tahmin Gönder' : 'Submit Prediction')}</Text>
         </Pressable>}
         {!!predictionErrors[id] && <Text style={s.error}>{predictionErrors[id]}</Text>}
@@ -276,7 +274,7 @@ export default function ScorePredictionScreen() {
 
   return <>
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <ScrollView ref={scroll} style={s.page} contentContainerStyle={s.pageContent} keyboardShouldPersistTaps='handled' keyboardDismissMode='on-drag'
+    <ScrollView testID='prediction-workspace' ref={scroll} style={s.page} contentContainerStyle={s.pageContent} keyboardShouldPersistTaps='handled' keyboardDismissMode='on-drag'
       onLayout={event=>{
         viewport.current.height = event.nativeEvent.layout.height;
         if (showBanners) activateNearbyBanners();
@@ -289,53 +287,79 @@ export default function ScorePredictionScreen() {
       <View style={s.content}>
         <TutorialPageGuide page='scorePrediction' frame={0} onShow={y => scroll.current?.scrollTo({ y: Math.max(0, y - 12), animated: true })} />
         <View style={s.hero}>
-          <View style={FRAME_STRIPE} />
-          <View style={[s.row, { alignItems: 'flex-start' }]}>
-            <View style={s.heroIcon}><Goal size={25} color={FEATURE_COLORS.scorePrediction} strokeWidth={1.8} /></View>
-            <View style={{ flex: 1, minWidth: 0 }}><Text style={s.eyebrow}>{tr ? 'HAFTALIK SKOR YARIŞI' : 'WEEKLY SCORE CHALLENGE'}</Text><Text style={s.heroTitle}>{t('scorePredictionTitle')}</Text></View>
-            <Pressable accessibilityRole='button' accessibilityLabel={tr ? 'Kuralları aç' : 'Open rules'} onPress={() => setRules(true)} style={s.iconButton}><Info size={20} color={MUTED} /></Pressable>
+          <View style={s.heading}>
+            <View style={s.headingCopy}>
+              <Text accessibilityRole="header" style={s.title}>{tr ? 'Haftanın Yarışması' : 'Weekly Competition'}</Text>
+              {round && <Text style={s.caption}>{weekLabel(round.weekStart, tr)} {tr ? 'Haftası' : 'Week'}</Text>}
+            </View>
+            <Pressable testID="prediction-rules-open" accessibilityRole="button" onPress={() => setRules(true)} style={s.textButton}>
+              <Text style={s.secondaryText}>{tr ? 'Kurallar' : 'Rules'}</Text>
+            </Pressable>
           </View>
-          <Text style={s.heroDescription}>{tr ? 'Skoru sen yaz. Haftanın zirvesine oyna.' : 'Make your score count. Compete for the top spot.'}</Text>
-          <View style={s.identityRow}>
-            <View style={[s.row, { maxWidth: '100%', minWidth: 0 }]}><View style={[s.identityChip, { flexShrink: 1 }]}><UserRound size={15} color={ACCENT} /><Text style={s.identityText}>{data?.nickname || (tr ? 'Takma adını belirle' : 'Choose your nickname')}</Text></View><View style={[s.identityChip, { borderColor: tierLabelColor(viewerTier) }]}><Text style={[s.identityText, { color: tierLabelColor(viewerTier) }]}>{viewerTier==='free'?(tr?'ÜCRETSİZ':'FREE'):viewerTier.toUpperCase()}</Text></View></View>
-            {round && <View style={s.identityChip}><CalendarDays size={15} color={MUTED} /><Text style={s.caption}>{weekLabel(round.weekStart, tr)} {tr ? 'Haftası' : 'Week'}</Text></View>}
-          </View>
-          <PredictionHonorsBadge wins={data?.championships ?? 0} secondPlaces={data?.secondPlaces ?? 0} thirdPlaces={data?.thirdPlaces ?? 0} />
-          {round?.deadline && <View style={s.clockPanel}>
-            <View style={s.row}><Clock3 size={16} color={ACCENT} /><Text style={s.clockHeading}>{remaining > 0 ? (tr ? 'TAHMİN İÇİN KALAN SÜRE' : 'TIME LEFT TO PREDICT') : (tr ? 'TAHMİNLER KAPANDI' : 'PREDICTIONS CLOSED')}</Text></View>
-            {remaining > 0 && <View style={s.clockGrid}>{clockParts.map(part => <View key={part.label} style={s.clockCell}><Text style={[s.clockValue, { fontSize: width < 360 ? 23 : 28 }]} maxFontSizeMultiplier={1.4}>{String(part.value).padStart(2, '0')}</Text><Text style={s.clockLabel}>{part.label}</Text></View>)}</View>}
-            <View style={[s.row, { flexWrap: 'wrap' }]}><Text style={s.caption}>{tr ? 'Son Tarih · Yerel Saat' : 'Deadline · Local Time'}</Text><Text style={s.deadline}>{predictionDateTime(round.deadline, tr)}</Text></View>
+          {!!data?.nickname && <View style={s.identityRow}>
+            <Text style={s.identityText}>{data.nickname}</Text>
+            <Text style={s.caption}>{viewerTier === 'free' ? (tr ? 'Ücretsiz' : 'Free') : viewerTier === 'pro' ? 'Pro' : 'Plus'}</Text>
           </View>}
-          <View style={s.heroStats}>
-            <View style={s.heroStat}><Text style={s.statValue}>{savedCount}<Text style={s.statDenominator}>/{eligible.length}</Text></Text><Text style={s.caption}>{tr ? 'Tahminlerin' : 'Predictions'}</Text></View>
-            <View style={[s.heroStat, s.statDivider]}><Text style={[s.statValue, { color: tierColor(viewerTier) }]}>{number(entry?.totalPoints ?? startingPoints)}</Text><Text style={s.caption}>{tr ? 'Puanın' : 'Your Points'}</Text></View>
-            <View style={s.heroStat}><Text style={s.statValue}>{mine ? `#${mine.rank}` : '—'}</Text><Text style={s.caption}>{tr ? 'Sıralaman' : 'Your Rank'}</Text></View>
-          </View>
-          {!!eligible.length && <View style={s.progressTrack}><View style={[s.progressFill, { width: `${savedCount / eligible.length * 100}%` }]} /></View>}
-          <Pressable accessibilityRole='button' onPress={() => { setRankingTab('weekly'); setAllTimeSort('total'); setRanking(true); void load(); }} style={[s.rankingButton, { minHeight: 48 }]}><ListOrdered size={19} color={ACCENT} /><Text style={[s.actionText, s.heroActionText]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={.85} maxFontSizeMultiplier={1.3}>{tr ? 'Sıralamaları Gör' : 'View Rankings'}</Text><ChevronRight size={18} color={ACCENT} /></Pressable>
-          {!!data?.weeks.length && data.weeks.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: 14 }}>{data.weeks.map(value => <Pressable key={value} accessibilityRole='button' accessibilityState={{ selected: round?.weekStart === value }} disabled={savingPrediction !== null} onPress={() => { if (value === round?.weekStart) return; setLoading(true); setWeek(value); }} style={[s.weekChip, round?.weekStart === value && { borderColor: ACCENT }]}><Text style={[s.caption, round?.weekStart === value && { color: ACCENT }]}>{weekLabel(value, tr)}</Text></Pressable>)}</ScrollView>}
+          <PredictionHonorsBadge wins={data?.championships ?? 0} secondPlaces={data?.secondPlaces ?? 0} thirdPlaces={data?.thirdPlaces ?? 0} />
+          {!!round?.deadline && <View style={s.clockPanel}>
+            <View style={s.heading}>
+              <Text style={s.caption}>{remaining > 0 ? (tr ? 'Tahmin için kalan süre' : 'Time left to predict') : (tr ? 'Tahminler kapandı' : 'Predictions closed')}</Text>
+              {remaining > 0 && <Text style={s.clockValue} accessibilityLabel={clockParts.map(part => `${part.value} ${part.label}`).join(' ')}>
+                {clockParts[0].value > 0 && `${clockParts[0].value}${tr ? 'g' : 'd'} `}{clockParts.slice(1).map(part => String(part.value).padStart(2, '0')).join(':')}
+              </Text>}
+            </View>
+            <Text style={s.caption}>{tr ? 'Son tarih' : 'Deadline'} · {predictionDateTime(round.deadline, tr)}</Text>
+          </View>}
+          {!!round && !!eligible.length && <View style={s.heroStats}>
+            <View style={s.heroStat}><Text style={s.statValue}>{savedCount}/{eligible.length}</Text><Text style={s.caption}>{tr ? 'Tahmin' : 'Predictions'}</Text></View>
+            <View style={s.heroStat}><Text style={s.statValue}>{number(entry?.totalPoints ?? startingPoints)}</Text><Text style={s.caption}>{tr ? 'Puan' : 'Points'}</Text></View>
+            {mine && <View style={s.heroStat}><Text style={s.statValue}>{mine.rank}</Text><Text style={s.caption}>{tr ? 'Sıra' : 'Rank'}</Text></View>}
+          </View>}
+          <Pressable testID="prediction-rankings-open" accessibilityRole="button" onPress={() => { setRankingTab('weekly'); setAllTimeSort('total'); setRanking(true); void load(); }} style={s.rankingButton}>
+            <Text style={[s.actionText, { flex: 1, textAlign: 'left' }]}>{tr ? 'Sıralamaları Gör' : 'View Rankings'}</Text>
+            <ChevronRight size={17} color={ACCENT} />
+          </Pressable>
+          {!!data?.weeks.length && data.weeks.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.weeks}>
+            {data.weeks.map(value => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: round?.weekStart === value }}
+              disabled={savingPrediction !== null} onPress={() => { if (value === round?.weekStart) return; setLoading(true); setWeek(value); }}
+              style={[s.weekChip, round?.weekStart === value && s.ownRank]}>
+              <Text style={[s.caption, round?.weekStart === value && { color: ACCENT }]}>{weekLabel(value, tr)}</Text>
+            </Pressable>)}
+          </ScrollView>}
         </View>
         <TutorialPageGuide page='scorePrediction' frame={1} onShow={y => scroll.current?.scrollTo({ y: Math.max(0, y - 12), animated: true })} />
         {loading && !data && <ActivityIndicator color={ACCENT} style={{ padding: 24 }} />}
         {!!error && <View style={s.notice}><Text style={s.error}>{error}</Text><Pressable onPress={() => void load()} accessibilityRole='button'><Text style={s.actionText}>{tr ? 'Yeniden Dene' : 'Retry'}</Text></Pressable></View>}
-        {data && !data.nickname && <Frame title={tr ? 'Takma Adını Belirle' : 'Choose Your Nickname'} Icon={UserRound}>
-          <Text style={s.description}>{tr ? 'Sıralamada seni bu adla tanıyalım.' : 'Make your name on the leaderboard.'}</Text>
+        {data && !data.nickname && <Frame title={tr ? 'Takma Adını Belirle' : 'Choose Your Nickname'}>
           <Text style={s.caption}>{tr ? 'Bir kez seç; Günün Oyuncu Keşfi Sorusu ve Skor Tahmin Ligi’nde aynı adı kullan.' : 'Choose once. Use the same name in Daily Scout Challenge and Score Prediction League.'}</Text>
           <TextInput accessibilityLabel={tr ? 'Takma ad' : 'Nickname'} autoCapitalize='none' value={nickname} onChangeText={setNickname} maxLength={24} placeholder={tr ? 'Takma adın' : 'Your nickname'} placeholderTextColor={MUTED} style={s.nicknameInput} />
-          <Pressable accessibilityRole='button' disabled={registering || nickname.trim().length < 2} onPress={() => void register()} style={[s.primary, (registering || nickname.trim().length < 2) && s.disabled]}>{registering ? <ActivityIndicator color={ACCENT} /> : <Check size={18} color={ACCENT} />}<Text style={s.actionText}>{tr ? 'Takma Adı Kaydet' : 'Save Nickname'}</Text></Pressable>
+          <Pressable accessibilityRole='button' disabled={registering || nickname.trim().length < 2} onPress={() => void register()} style={[s.primary, (registering || nickname.trim().length < 2) && s.disabled]}>{registering ? <ActivityIndicator color={ACCENT} /> : null}<Text style={s.actionText}>{tr ? 'Takma Adı Kaydet' : 'Save Nickname'}</Text></Pressable>
         </Frame>}
         {showBanners && renderBanner('before-fixtures')}
-        <View style={[FRAME_HEADING, { marginTop: 4 }]}><CalendarDays size={21} color={ACCENT} /><Text style={[FRAME_TITLE, { flex: 1 }]}>{tr ? 'Haftanın Maçları' : 'This Week’s Matches'}</Text><Text style={s.matchCount}>{fixtures.length}</Text></View>
-        {!fixtures.length && <View style={s.emptyCard}><Goal size={30} color={ACCENT} /><Text style={s.emptyText}>{round?.status === 'unavailable' ? (tr ? 'Bu hafta yeterli maç bulunamadığı için yarışma açılmadı. Yeni çekim salı günü hazırlanır.' : 'This week’s competition did not open because there were not enough eligible matches. The next draw is prepared on Tuesday.') : (tr ? 'Cuma–pazartesi fikstürü hazırlanıyor. Uygun 10 maç bulunduğunda yarışma açılır.' : 'The Friday–Monday fixture pool is being prepared. The competition opens when 10 eligible matches are available.')}</Text></View>}
-        {fixtures.map((fixture, index) => <React.Fragment key={fixture.fixtureId}><Frame title={tr ? 'Maç Kartı' : 'Match Card'} Icon={BadgeInfo} action={<Text style={s.matchIndex}>{String(index + 1).padStart(2, '0')}</Text>}>
-          <View style={s.matchHeading}>
-            <View style={{ flex: 1, minWidth: 0, gap: 6 }}><Text style={s.league}>{fixture.country.name} · {fixture.league.name}</Text><Text style={s.caption}>{predictionDateTime(fixture.startingAt, tr)} · {matchStateLabel(fixture, tr)}</Text></View>
-            <View style={s.stateBadge}><Text style={s.stateText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8}>{matchStateLabel(fixture, tr)}</Text></View>
+        <Text accessibilityRole="header" style={s.sectionTitle}>{tr ? 'Haftanın Maçları' : 'This Week’s Matches'}</Text>
+        {!loading && !error && !fixtures.length && <View style={s.emptyCard}>
+          <Text style={s.emptyText}>{round?.status === 'unavailable'
+            ? (tr ? 'Bu hafta yeterli maç bulunamadığı için yarışma açılmadı. Yeni çekim salı günü hazırlanır.' : 'This week’s competition did not open because there were not enough eligible matches. The next draw is prepared on Tuesday.')
+            : (tr ? 'Cuma–pazartesi fikstürü hazırlanıyor. Uygun 10 maç bulunduğunda yarışma açılır.' : 'The Friday–Monday fixture pool is being prepared. The competition opens when 10 eligible matches are available.')}</Text>
+        </View>}
+        {fixtures.map((fixture, index) => <React.Fragment key={fixture.fixtureId}>
+          <View style={s.frame} testID={`prediction-fixture-${fixture.fixtureId}`}>
+            <View style={s.matchHeading}>
+              <MatchCrest imageUrl={fixture.league.imageUrl} fallback={sportmonksLeagueImage(fixture.league.id)} size={20} league />
+              <View style={s.headingCopy}>
+                <Text style={s.league}>{[fixture.country.name, fixture.league.name].filter(Boolean).join(' · ')}</Text>
+                <Text style={s.caption}>{predictionDateTime(fixture.startingAt, tr)}</Text>
+              </View>
+              <Text style={s.stateText}>{matchStateLabel(fixture, tr)}</Text>
+            </View>
+            <View style={s.teams}>
+              <Team team={fixture.homeTeam} />
+              {!!matchScore(fixture) && <Text style={s.matchScore}>{matchScore(fixture)}</Text>}
+              <Team team={fixture.awayTeam} />
+            </View>
+            {predictionForm(fixture)}
+            {matchActions(fixture)}
           </View>
-          <View style={s.teams}><Team team={fixture.homeTeam} /><View style={s.actualScore}><Text style={s.matchScore} numberOfLines={1} adjustsFontSizeToFit>{matchScore(fixture)}</Text><Text style={s.vs}>VS</Text></View><Team team={fixture.awayTeam} /></View>
-          {predictionForm(fixture)}
-          {matchActions(fixture)}
-        </Frame>
         {showBanners && (index + 1) % 2 === 0 && index < 8 && index + 1 < fixtures.length && renderBanner(`after-${index + 1}`)}
         </React.Fragment>)}
         {!!entry?.submittedAt && <View style={s.savedFooter}><Check size={16} color={ACCENT} /><View style={{ flex: 1, gap: 4 }}><Text style={s.footerTitle}>{tr ? 'Tahminlerin Güvende' : 'Your Predictions Are Saved'}</Text><Text style={s.caption}>{locked ? (tr ? 'Kayıtlı skorlarınla haftanın sonuçlarını takip et.' : 'Follow this week’s results with your saved scores.') : (tr ? 'Son tarihe kadar düzenleyip yeniden gönderebilirsin.' : 'Edit and resubmit until the deadline.')}</Text></View></View>}
@@ -344,83 +368,119 @@ export default function ScorePredictionScreen() {
     </KeyboardAvoidingView>
     <BannerAdFreePrompt visible={showBanners && bannerPrompt} tr={tr} onClose={()=>setBannerPrompt(false)} onOpenPlans={openPlans}/>
     {Platform.OS === 'ios' && <InputAccessoryView nativeID='prediction-score-keyboard'><View style={s.keyboardBar}><Pressable accessibilityRole='button' onPress={Keyboard.dismiss} style={s.keyboardDone}><Text style={s.actionText}>{tr ? 'Tamam' : 'Done'}</Text></Pressable></View></InputAccessoryView>}
-    <Modal visible={ranking} transparent animationType='fade' onRequestClose={() => setRanking(false)}>
-      <View style={s.backdrop}><View style={[s.modal, { height: Math.min(760, height * .86) }]} accessibilityViewIsModal>
-        <View style={s.modalHeader}><View style={s.modalIcon}><ListOrdered size={21} color={ACCENT} /></View><View style={{ flex: 1, minWidth: 0 }}><Text style={s.modalTitle}>{rankingTab === 'weekly' ? (tr ? 'Haftalık Sıralama' : 'Weekly Rankings') : (tr ? 'Tüm Zamanlar' : 'All Time')}</Text><Text style={s.caption}>{rankingTab === 'allTime' ? (tr ? 'Genel Başarı Sıralaması' : 'Overall Achievement Rankings') : round ? weekLabel(round.weekStart, tr) + (tr ? ' Haftası' : ' Week') : '—'}</Text></View><Pressable accessibilityRole='button' accessibilityLabel={tr ? 'Kapat' : 'Close'} hitSlop={10} style={s.iconButton} onPress={() => setRanking(false)}><X size={20} color={MUTED} /></Pressable></View>
-        <View style={s.rankingSwitch}>{(['weekly', 'allTime'] as const).map(tab => <Pressable key={tab} accessibilityRole='tab' accessibilityState={{ selected: rankingTab === tab }} onPress={() => setRankingTab(tab)} style={[s.rankingSwitchButton, rankingTab === tab && s.rankingSwitchSelected]}><Text style={[s.actionText, { color: rankingTab === tab ? ACCENT : MUTED }]}>{tab === 'weekly' ? (tr ? 'Haftalık' : 'Weekly') : (tr ? 'Tüm Zamanlar' : 'All Time')}</Text></Pressable>)}</View>
-        <Text style={[s.caption, { paddingHorizontal: 18, paddingTop: 14 }]}>{rankingTab === 'allTime' ? (tr ? 'Birincilik 3, ikincilik 2, üçüncülük 1 puan.' : 'First place 3, second place 2, third place 1 point.') : round?.status === 'settled' ? (tr ? 'Haftanın sıralaması kesinleşti.' : 'This week’s rankings are final.') : (tr ? 'Tamamlanan maçlarla puanlar güncellenir.' : 'Points update as matches finish.')}</Text>
-        {rankingTab === 'allTime' && <View style={[s.rankingSwitch, { marginTop: 12 }]}>{(['total', 'average'] as const).map(sort => <Pressable key={sort} accessibilityRole='tab' accessibilityState={{ selected: allTimeSort === sort }} onPress={() => setAllTimeSort(sort)} style={[s.rankingSwitchButton, allTimeSort === sort && s.rankingSwitchSelected]}><Text style={[s.actionText, { color: allTimeSort === sort ? ACCENT : MUTED }]}>{sort === 'total' ? (tr ? 'Toplam Puan' : 'Total Points') : (tr ? 'Haftalık Ortalama' : 'Weekly Average')}</Text></Pressable>)}</View>}
-        <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={s.rankContent}>
-          {rankingTab === 'allTime' ? (
-            allTimeLoading ? <ActivityIndicator color={ACCENT} style={{ padding: 24 }} /> : allTimeError ? <View style={s.emptyRank}><Text style={s.error}>{tr ? 'Sıralama yüklenemedi.' : 'Could not load rankings.'}</Text><Pressable accessibilityRole='button' style={s.primary} onPress={() => setAllTimeRetry(value => value + 1)}><Text style={s.actionText}>{tr ? 'Yeniden Dene' : 'Retry'}</Text></Pressable></View> : !allTimeLeaderboard.length ? <View style={s.emptyRank}><Trophy size={34} color={MUTED} /><Text style={s.emptyText}>{tr ? 'Kesinleşmiş derece henüz yok.' : 'No finalized podium finishes yet.'}</Text></View> : allTimeLeaderboard.map(row => <View key={row.rank} style={[s.rankRow, row.isYou && s.ownRank, row.isScoutWise && s.scoutWiseRank]}>
-              <View style={s.rankNumber}>{row.rank <= 3 && <Trophy size={18} color={row.rank === 1 ? themeColor('#CDB57A', 'text') : row.rank === 2 ? themeColor('#B5C0CD', 'text') : themeColor('#C09578', 'text')} />}<Text style={s.rank}>{row.rank}</Text></View>
-              <View style={{ flex: 1, minWidth: 0, gap: 8 }}><Text style={[s.rankName, row.isScoutWise && { color: SCOUTWISE, fontWeight: '900' }]}>{row.nickname}{row.isYou ? (tr ? ' · Sen' : ' · You') : ''}</Text>{row.isScoutWise && <ScoutWiseBadge tr={tr} />}<View style={[s.row, { flexWrap: 'wrap', gap: 6 }]}>{[
-                { count: row.championships, label: tr ? 'Birincilik' : 'First Place', color: themeColor('#CDB57A', 'text') },
-                { count: row.secondPlaces, label: tr ? 'İkincilik' : 'Second Place', color: themeColor('#B5C0CD', 'text') },
-                { count: row.thirdPlaces, label: tr ? 'Üçüncülük' : 'Third Place', color: themeColor('#C09578', 'text') },
-              ].map(award => <View key={award.label} style={s.placementCount} accessibilityLabel={`${award.label}: ${award.count}`}><Trophy size={12} color={award.color} /><Text style={[s.caption, { color: award.color }]}>{award.count}</Text></View>)}</View></View>
-              <View style={{ alignItems: 'flex-end', gap: 3, maxWidth: '45%', flexShrink: 1 }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'baseline', gap: 6 }}><Text style={s.caption}>{row.weeksParticipated} {tr ? 'Hafta' : 'Weeks'}</Text><Text style={[s.rankPoints, { color: row.isScoutWise ? SCOUTWISE : TEXT }]} numberOfLines={1}>{allTimeSort === 'average' ? averageNumber(row.averagePoints, tr) : number(row.totalPoints)}</Text></View><Text style={s.caption}>{allTimeSort === 'average' ? (tr ? 'puan/hafta' : 'pts/week') : (tr ? 'puan' : 'pts')}</Text></View>
-            </View>)
-          ) : !data?.leaderboard.length ? <View style={s.emptyRank}><Trophy size={34} color={MUTED} /><Text style={s.emptyText}>{tr ? 'Henüz gönderilmiş tahmin yok.' : 'No predictions have been submitted yet.'}</Text></View> : data.leaderboard.map(row => <View key={row.rank} style={[s.rankRow, row.isYou && s.ownRank, row.tier !== 'free' && { borderColor: tierColor(row.tier), backgroundColor: themeColor(row.tier === 'pro' ? 'rgba(22,163,74,.08)' : 'rgba(56,189,248,.08)', 'surface') }, row.isScoutWise && s.scoutWiseRank]}>
-            <View style={s.rankNumber}>{row.rank <= 3 ? <Trophy size={18} color={row.rank === 1 ? themeColor('#FBBF24', 'text') : row.rank === 2 ? themeColor('#CBD5E1', 'text') : themeColor('#D6A779', 'text')} /> : null}<Text style={s.rank}>{row.rank}</Text></View>
-            <View style={{ flex: 1, minWidth: 0, gap: 4 }}><Text style={[s.rankName, row.isScoutWise && { color: SCOUTWISE, fontWeight: '900' }]}>{row.nickname}{row.isYou ? (tr ? ' · Sen' : ' · You') : ''}</Text>{row.isScoutWise ? <ScoutWiseBadge tr={tr} /> : <Text style={[s.caption, { color: tierLabelColor(row.tier) }]}>{row.tier==='free'?(tr?'ÜCRETSİZ':'FREE'):row.tier.toUpperCase()}</Text>}</View>
-            <View style={{ alignItems: 'flex-end', gap: 3, maxWidth: '48%', flexShrink: 1 }}>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'baseline', columnGap: 6, rowGap: 2 }}>
-                {row.bonusPoints > 0 && <Text style={[s.caption, { color: tierColor(row.tier), fontSize: 11 }]}>{number(row.basePoints)} + {number(row.bonusPoints)}</Text>}
-                <Text style={[s.rankPoints, { color: row.isScoutWise ? SCOUTWISE : tierColor(row.tier) }]} numberOfLines={1}>{number(row.totalPoints)}</Text>
-              </View>
-              <Text style={s.caption}>{tr ? 'puan' : 'pts'}</Text>
-            </View>
+    <LeagueRankingDialog testID="prediction-rankings" visible={ranking} tr={tr}
+      week={round ? weekLabel(round.weekStart, tr) : undefined} period={rankingTab} sort={allTimeSort}
+      onPeriod={setRankingTab} onSort={setAllTimeSort} onClose={() => setRanking(false)}
+      note={rankingTab === 'allTime'
+        ? (tr ? 'Birincilik 3, ikincilik 2, üçüncülük 1 puan.' : 'First place 3, second place 2, third place 1 point.')
+        : round?.status === 'settled'
+          ? (tr ? 'Haftanın sıralaması kesinleşti.' : 'This week’s rankings are final.')
+          : (tr ? 'Tamamlanan maçlarla puanlar güncellenir.' : 'Points update as matches finish.')}
+      footer={rankingTab === 'weekly' && !!entry?.submittedAt && <View style={s.scoreSummary}>
+        {[{ label: tr ? 'Maç Puanı' : 'Match Points', value: entry.basePoints },
+          { label: tr ? 'Üyelik Puanı' : 'Membership Points', value: entry.bonusPoints },
+          { label: tr ? 'Toplam' : 'Total', value: entry.totalPoints }].map(item => <View key={item.label} style={s.summaryCell}>
+            <Text style={s.caption}>{item.label}</Text><Text style={s.summaryValue}>{number(item.value)}</Text>
           </View>)}
-        </ScrollView>
-        <View style={s.modalFooter}>{rankingTab === 'weekly' && !!entry?.submittedAt && <View style={s.scoreSummary}>{[{ label: tr ? 'Maç Puanı' : 'Match Points', value: entry.basePoints }, { label: tr ? 'Üyelik Puanı' : 'Membership Points', value: entry.bonusPoints }, { label: tr ? 'Toplam' : 'Total', value: entry.totalPoints }].map(item => <View key={item.label} style={s.summaryCell}><Text style={s.caption}>{item.label}</Text><Text style={[s.summaryValue, { color: ACCENT }]}>{number(item.value)}</Text></View>)}</View>}<Pressable accessibilityRole='button' style={s.primary} onPress={() => setRanking(false)}><Text style={s.actionText}>{tr ? 'Tamam' : 'OK'}</Text></Pressable></View>
-      </View></View>
-    </Modal>
+      </View>}>
+      {rankingTab === 'allTime' ? (
+        allTimeLoading ? <ActivityIndicator color={ACCENT} style={{ padding: 24 }} /> : allTimeError
+          ? <Pressable accessibilityRole="button" onPress={() => setAllTimeRetry(value => value + 1)} style={s.emptyCard}><Text style={s.error}>{tr ? 'Sıralama yüklenemedi. Yeniden dene.' : 'Could not load rankings. Retry.'}</Text></Pressable>
+          : !allTimeLeaderboard.length ? <Text style={s.emptyText}>{tr ? 'Kesinleşmiş derece henüz yok.' : 'No finalized podium finishes yet.'}</Text>
+          : allTimeLeaderboard.map(row => <View key={row.rank} style={[s.rankRow, row.isYou && s.ownRank]}>
+            <Text style={s.rank}>{row.rank}</Text>
+            <View style={s.rankCopy}>
+              <Text style={s.rankName}>{row.nickname}{row.isYou ? (tr ? ' · Sen' : ' · You') : ''}</Text>
+              {row.isScoutWise && <ScoutWiseBadge tr={tr} />}
+              <Text style={s.caption}>{tr ? `${row.weeksParticipated} hafta` : `${row.weeksParticipated} weeks`}</Text>
+              <Text style={s.caption}>{predictionPodiumSummary(row, tr)}</Text>
+            </View>
+            <View style={s.rankScore}><Text style={s.rankPoints}>{allTimeSort === 'average' ? averageNumber(row.averagePoints, tr) : number(row.totalPoints)}</Text>
+              <Text style={s.caption}>{allTimeSort === 'average' ? (tr ? 'puan/hafta' : 'pts/week') : (tr ? 'puan' : 'pts')}</Text>
+            </View>
+          </View>)
+      ) : !data?.leaderboard.length ? <Text style={s.emptyText}>{tr ? 'Henüz gönderilmiş tahmin yok.' : 'No predictions have been submitted yet.'}</Text>
+        : data.leaderboard.map(row => <View key={row.rank} style={[s.rankRow, row.isYou && s.ownRank]}>
+          <Text style={s.rank}>{row.rank}</Text>
+          <View style={s.rankCopy}>
+            <Text style={s.rankName}>{row.nickname}{row.isYou ? (tr ? ' · Sen' : ' · You') : ''}</Text>
+            {row.isScoutWise ? <ScoutWiseBadge tr={tr} /> : <Text style={s.caption}>{row.tier === 'free' ? (tr ? 'Ücretsiz' : 'Free') : row.tier === 'pro' ? 'Pro' : 'Plus'}</Text>}
+          </View>
+          <View style={s.rankScore}>
+            <Text style={[s.rankPoints, row.isYou && { color: ACCENT }]}>{number(row.totalPoints)} <Text style={s.caption}>{tr ? 'puan' : 'pts'}</Text></Text>
+            {row.bonusPoints > 0 && <Text style={s.caption}>{number(row.basePoints)} + {number(row.bonusPoints)}</Text>}
+          </View>
+        </View>)}
+    </LeagueRankingDialog>
     <LeagueRulesModal visible={rules} onClose={() => setRules(false)} lines={ruleLines}/>
   </>;
 }
 
 
-const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, BG, CARD, DANGER, FEATURE_COLORS, FRAME_HEADING, FRAME_STRIPE, FRAME_TITLE, LINE, MUTED, PANEL, TEXT, themeColor} = colors;
-
-  const SCOUTWISE = themeColor('#A78BFA', 'text');
-  const tierColor = (tier: string) => tier === 'pro' ? ACCENT : tier === 'plus' ? themeColor('#38BDF8') : TEXT;
-
-  const tierLabelColor = (tier: string) => tier === 'free' ? themeColor('#94A3B8') : tierColor(tier);
-
-  const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: BG }, pageContent: { padding: 16, paddingBottom: 40 }, content: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: 18 },
-  frame: { padding: 16, borderWidth: 1, borderColor: ACCENT, borderRadius: 22, backgroundColor: PANEL },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 }, caption: { color: MUTED, fontSize: 12, lineHeight: 18, flexShrink: 1 }, description: { color: TEXT, fontSize: 14, lineHeight: 22, marginBottom: 8 },
-  hero: { backgroundColor: PANEL, borderRadius: 24, borderWidth: 1, borderColor: ACCENT, padding: 18 }, heroIcon: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: CARD, borderWidth: 1, borderColor: themeColor('rgba(126,148,135,.18)', 'border') },
-  eyebrow: { color: themeColor('#95AA9C', 'text'), fontSize: 9, fontWeight: '800', letterSpacing: 1.3, marginBottom: 5 }, heroTitle: { color: TEXT, fontSize: 21, fontWeight: '900', lineHeight: 28, flexShrink: 1 }, heroDescription: { color: themeColor('#B6C4BB', 'text'), fontSize: 13, lineHeight: 21, marginTop: 14 },
-  iconButton: { width: 34, height: 34, borderRadius: 11, backgroundColor: themeColor('rgba(255,255,255,.04)', 'surface'), alignItems: 'center', justifyContent: 'center' },
-  identityRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 16 }, identityChip: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderColor: themeColor('rgba(126,148,135,.18)', 'border'), paddingHorizontal: 10, paddingVertical: 8, borderRadius: 11, maxWidth: '100%' }, identityText: { color: TEXT, fontSize: 12, fontWeight: '700', flexShrink: 1 },
-  clockPanel: { padding: 14, borderRadius: 17, backgroundColor: BG, borderWidth: 1, borderColor: themeColor('rgba(126,148,135,.14)', 'border'), gap: 14 }, clockHeading: { color: themeColor('#A4B8AA', 'text'), fontSize: 10, fontWeight: '800', letterSpacing: .7, flexShrink: 1 },
-  clockGrid: { flexDirection: 'row', gap: 6 }, clockCell: { flex: 1, minWidth: 0, borderRadius: 12, backgroundColor: CARD, paddingVertical: 12, alignItems: 'center', gap: 6 }, clockValue: { color: TEXT, fontWeight: '900', fontVariant: ['tabular-nums'] }, clockLabel: { color: themeColor('#8EA496', 'text'), fontSize: 10, fontWeight: '600' }, deadline: { color: themeColor('#C7D4CC', 'text'), fontSize: 12, fontWeight: '700', lineHeight: 18, flexShrink: 1 },
-  keyboardBar: { backgroundColor: PANEL, borderTopWidth: 1, borderTopColor: LINE, alignItems: 'flex-end', paddingHorizontal: 12 }, keyboardDone: { minHeight: 44, minWidth: 72, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  matchPointsRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 12, backgroundColor: CARD }, matchPoints: { color: ACCENT, fontSize: 24, fontWeight: '900' },
-  heroStats: { flexDirection: 'row', marginVertical: 18 }, heroStat: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6 }, statDivider: { borderLeftWidth: 1, borderRightWidth: 1, borderColor: themeColor('rgba(126,148,135,.18)', 'border') }, statValue: { color: TEXT, fontSize: 22, fontWeight: '900', fontVariant: ['tabular-nums'] }, statDenominator: { color: MUTED, fontSize: 13, fontWeight: '600' },
-  heroActionText: { flex: 1, minWidth: 0, textAlign: 'left', lineHeight: 18 },
-  progressTrack: { height: 4, borderRadius: 4, backgroundColor: themeColor('#303931', 'surface'), overflow: 'hidden', marginBottom: 18 }, progressFill: { height: '100%', backgroundColor: ACCENT }, rankingButton: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, borderRadius: 13, borderWidth: 1, borderColor: themeColor('rgba(22,163,74,.5)', 'border'), backgroundColor: themeColor('rgba(22,163,74,.07)', 'surface') },
-  notice: { padding: 14, borderWidth: 1, borderColor: LINE, borderRadius: 14, backgroundColor: CARD, gap: 8 }, error: { color: DANGER, fontSize: 13, lineHeight: 20 },
-  nicknameInput: { marginVertical: 14, minHeight: 48, borderWidth: 1, borderColor: LINE, borderRadius: 12, padding: 12, color: TEXT, backgroundColor: CARD }, weekChip: { borderRadius: 11, borderWidth: 1, borderColor: LINE, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: CARD },
-  primary: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, borderWidth: 1, borderColor: ACCENT, padding: 12 }, actionText: { color: ACCENT, fontSize: 13, fontWeight: '800', textAlign: 'center', flexShrink: 1 }, disabled: { opacity: .4 },
-  matchCount: { color: themeColor('#A4B8AA', 'text'), fontSize: 13, fontWeight: '800' }, matchIndex: { color: themeColor('#7E9487', 'text'), fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] }, matchHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 }, league: { color: ACCENT, fontSize: 13, lineHeight: 20, fontWeight: '800' }, stateBadge: { maxWidth: '42%', paddingVertical: 6, paddingHorizontal: 9, backgroundColor: themeColor('rgba(22,163,74,.1)', 'surface'), borderRadius: 9 }, stateText: { color: ACCENT, fontSize: 10, fontWeight: '800' },
-  teams: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 22 }, team: { flex: 1, minWidth: 0, alignItems: 'center', gap: 10 }, teamLogo: { width: 60, height: 60 }, teamName: { color: TEXT, fontSize: 14, lineHeight: 21, fontWeight: '800', textAlign: 'center', flexShrink: 1 }, actualScore: { width: 56, alignItems: 'center', gap: 5, flexShrink: 0 }, matchScore: { color: TEXT, fontSize: 23, fontWeight: '900', fontVariant: ['tabular-nums'] }, vs: { color: MUTED, fontSize: 11, fontWeight: '700' },
-  prediction: { marginTop: 20, borderTopWidth: 1, borderTopColor: themeColor('rgba(126,148,135,.18)', 'border'), paddingTop: 18, gap: 12 }, predictionLabel: { color: themeColor('#C5D2C9', 'text'), fontSize: 13, fontWeight: '800' },
-  scoreEditor: { flexDirection: 'row', alignItems: 'center', gap: 10 }, scoreSide: { flex: 1, minWidth: 0, gap: 8, alignItems: 'center' }, scoreInput: { width: '100%', maxWidth: 112, minHeight: 58, paddingVertical: 10, paddingHorizontal: 4, borderWidth: 1, borderColor: themeColor('rgba(22,163,74,.55)', 'border'), borderRadius: 13, color: TEXT, fontSize: 26, fontWeight: '800', textAlign: 'center', backgroundColor: BG }, editorDash: { width: 56, textAlign: 'center', color: MUTED, fontSize: 22 }, submitButton: { backgroundColor: themeColor('rgba(22,163,74,.12)', 'surface') },
-  emptyCard: { padding: 28, alignItems: 'center', gap: 14, borderWidth: 1, borderColor: LINE, borderRadius: 20, backgroundColor: PANEL }, emptyText: { color: MUTED, fontSize: 13, lineHeight: 20, textAlign: 'center' }, savedFooter: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderRadius: 15, padding: 16, backgroundColor: PANEL }, footerTitle: { color: themeColor('#C7D4CC', 'text'), fontSize: 12, fontWeight: '800' },
-  backdrop: { flex: 1, backgroundColor: themeColor('rgba(0,0,0,.78)', 'surface'), padding: 18, justifyContent: 'center' }, modal: { width: '100%', maxWidth: 560, maxHeight: '90%', alignSelf: 'center', borderRadius: 24, borderWidth: 1, borderColor: themeColor('rgba(22,163,74,.6)', 'border'), backgroundColor: PANEL, overflow: 'hidden' }, modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18, borderBottomWidth: 1, borderBottomColor: themeColor('rgba(126,148,135,.15)', 'border') }, modalIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: themeColor('rgba(22,163,74,.12)', 'surface'), alignItems: 'center', justifyContent: 'center' }, modalTitle: { color: TEXT, fontSize: 18, fontWeight: '800', lineHeight: 25 }, modalFooter: { padding: 16, borderTopWidth: 1, borderTopColor: themeColor('rgba(126,148,135,.15)', 'border'), gap: 16 },
-  rankingSwitch: { flexDirection: 'row', gap: 4, padding: 4, marginHorizontal: 18, marginTop: 16, borderRadius: 13, backgroundColor: BG, borderWidth: 1, borderColor: LINE },
-  rankingSwitchButton: { flex: 1, minWidth: 0, minHeight: 42, justifyContent: 'center', alignItems: 'center', padding: 8, borderRadius: 10, borderWidth: 1, borderColor: 'transparent' },
-  rankingSwitchSelected: { borderColor: ACCENT, backgroundColor: themeColor('rgba(22,163,74,.1)', 'surface') },
-  placementCount: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 3, paddingHorizontal: 6, borderRadius: 7, backgroundColor: themeColor('rgba(255,255,255,.03)', 'surface') },
-  scoutWiseRank: { borderColor: SCOUTWISE, borderLeftWidth: 3, backgroundColor: themeColor('rgba(167,139,250,.10)', 'surface') },
-  scoutWiseBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 3, backgroundColor: themeColor('rgba(167,139,250,.14)', 'surface') },
-  scoutWiseBadgeText: { color: SCOUTWISE, fontSize: 10, fontWeight: '800', letterSpacing: .5 },
-  rankContent: { padding: 14, gap: 8 }, rankRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: LINE, borderRadius: 14, padding: 12, backgroundColor: CARD }, ownRank: { borderColor: ACCENT, backgroundColor: themeColor('rgba(22,163,74,.1)', 'surface') }, rankNumber: { minWidth: 28, alignItems: 'center', gap: 4 }, rank: { color: MUTED, fontSize: 12, fontWeight: '800' }, rankName: { color: TEXT, fontSize: 13, fontWeight: '700' }, rankPoints: { color: ACCENT, fontSize: 21, fontWeight: '900', fontVariant: ['tabular-nums'] }, emptyRank: { alignItems: 'center', paddingVertical: 30, gap: 16 }, scoreSummary: { flexDirection: 'row', gap: 8 }, summaryCell: { flex: 1, minWidth: 0, gap: 5, alignItems: 'center' }, summaryValue: { color: TEXT, fontSize: 18, fontWeight: '900' },
-});
-  return {ACCENT, SCOUTWISE, BG, CARD, DANGER, FEATURE_COLORS, FRAME_HEADING, FRAME_STRIPE, FRAME_TITLE, LINE, MUTED, PANEL, TEXT, tierColor, tierLabelColor, s, themeColor};
-});
+const getModuleTheme = createThemedStyles(({ BG, CARD, CONTROL_LINE, DANGER, JADE: ACCENT, LINE, MUTED, PANEL, RAIL, SELECTED, TEXT }: ThemeColors) => ({
+  ACCENT, MUTED,
+  s: StyleSheet.create({
+    page: { flex: 1, backgroundColor: BG },
+    pageContent: { padding: 14, paddingBottom: 36 },
+    content: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: 12 },
+    frame: { padding: 12, borderWidth: 1, borderColor: LINE, backgroundColor: PANEL, gap: 10 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    caption: { color: MUTED, fontSize: 12, lineHeight: 18, flexShrink: 1 },
+    hero: { borderWidth: 1, borderColor: LINE, backgroundColor: PANEL, padding: 12, gap: 10 },
+    heading: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'space-between' },
+    headingCopy: { flex: 1, minWidth: 0, gap: 3 },
+    title: { color: TEXT, fontSize: 16, fontWeight: '600', flexShrink: 1 },
+    sectionTitle: { color: TEXT, fontSize: 16, fontWeight: '600', paddingHorizontal: 2, marginTop: 2 },
+    textButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+    secondaryText: { color: MUTED, fontSize: 13, fontWeight: '600' },
+    identityRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 8 },
+    identityText: { color: TEXT, fontSize: 13, fontWeight: '600', flexShrink: 1 },
+    clockPanel: { backgroundColor: CARD, borderWidth: 1, borderColor: LINE, padding: 10, gap: 4 },
+    clockValue: { color: ACCENT, fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    keyboardBar: { backgroundColor: PANEL, borderTopWidth: 1, borderTopColor: LINE, alignItems: 'flex-end', paddingHorizontal: 12 },
+    keyboardDone: { minHeight: 44, minWidth: 72, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+    matchPointsRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, backgroundColor: CARD },
+    matchPoints: { color: ACCENT, fontSize: 19, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    heroStats: { flexDirection: 'row', gap: 6 },
+    heroStat: { flex: 1, minWidth: 0, backgroundColor: CARD, padding: 8, borderWidth: 1, borderColor: LINE, gap: 2 },
+    statValue: { color: TEXT, fontSize: 17, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    rankingButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, borderWidth: 1, borderColor: LINE, backgroundColor: SELECTED },
+    notice: { padding: 12, borderWidth: 1, borderColor: LINE, backgroundColor: CARD, gap: 8 },
+    error: { color: DANGER, fontSize: 13, lineHeight: 20 },
+    nicknameInput: { minHeight: 44, borderWidth: 1, borderColor: CONTROL_LINE, borderRadius: 4, paddingHorizontal: 10, color: TEXT, backgroundColor: CARD },
+    weeks: { gap: 6 },
+    weekChip: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: LINE, paddingHorizontal: 10, backgroundColor: CARD },
+    primary: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: LINE, backgroundColor: SELECTED, padding: 8 },
+    actionText: { color: ACCENT, fontSize: 13, fontWeight: '600', textAlign: 'center', flexShrink: 1 },
+    disabled: { opacity: .48 },
+    matchHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderColor: LINE, paddingBottom: 9 },
+    league: { color: TEXT, fontSize: 13, lineHeight: 18, fontWeight: '600' },
+    stateText: { flexShrink: 1, maxWidth: '35%', color: ACCENT, fontSize: 12, fontWeight: '600' },
+    teams: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 },
+    team: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6 },
+    teamName: { color: TEXT, fontSize: 13, lineHeight: 18, fontWeight: '600', textAlign: 'center' },
+    matchScore: { color: TEXT, fontSize: 19, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    prediction: { borderTopWidth: 1, borderColor: LINE, paddingTop: 10, gap: 8 },
+    predictionLabel: { color: TEXT, fontSize: 13, fontWeight: '600' },
+    scoreEditor: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    scoreSide: { flex: 1, minWidth: 0, alignItems: 'center' },
+    scoreInput: { width: '100%', maxWidth: 108, minHeight: 46, padding: 4, borderWidth: 1, borderColor: CONTROL_LINE, borderRadius: 4, color: TEXT, fontSize: 19, fontWeight: '600', textAlign: 'center', backgroundColor: CARD },
+    editorDash: { minWidth: 18, textAlign: 'center', color: MUTED },
+    emptyCard: { padding: 12, borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    emptyText: { color: MUTED, fontSize: 13, lineHeight: 20, paddingVertical: 8 },
+    savedFooter: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderWidth: 1, borderColor: LINE, padding: 10, backgroundColor: PANEL },
+    footerTitle: { color: TEXT, fontSize: 13, fontWeight: '600' },
+    scoutWiseBadge: { alignSelf: 'flex-start', backgroundColor: RAIL, borderWidth: 1, borderColor: LINE, paddingHorizontal: 5, paddingVertical: 2 },
+    scoutWiseBadgeText: { color: ACCENT, fontSize: 10, fontWeight: '600' },
+    rankRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: LINE, padding: 9, backgroundColor: CARD },
+    rankCopy: { flex: 1, minWidth: 0, gap: 3 },
+    rankScore: { alignItems: 'flex-end', maxWidth: '36%', flexShrink: 1, gap: 2 },
+    ownRank: { backgroundColor: SELECTED },
+    rank: { minWidth: 24, textAlign: 'center', color: MUTED, fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    rankName: { color: TEXT, fontSize: 13, fontWeight: '600' },
+    rankPoints: { color: TEXT, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    scoreSummary: { flexDirection: 'row', gap: 6 },
+    summaryCell: { flex: 1, minWidth: 0, gap: 3 },
+    summaryValue: { color: ACCENT, fontSize: 15, fontWeight: '700' },
+  }),
+}));

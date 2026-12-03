@@ -6,7 +6,7 @@ import type { SearchResultRow } from '@/components/CandidatePlayers';
 import { getMe } from '@/services/api';
 import { readLeaguePerformance, writeLeaguePerformance, type CachedLeaguePerformance } from '@/services/leaguePerformanceCache';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
-import { Table2,Trophy } from 'lucide-react-native';
+import { Trophy } from 'lucide-react-native';
 import React from 'react';
 import { useFocusEffect,useIsFocused,useNavigation,useRoute,type RouteProp } from '@react-navigation/native';
 import type { MainTabsParamList } from '@/types';
@@ -19,9 +19,12 @@ import WorkspaceSourceActions from '@/components/WorkspaceSourceActions';
 import { TutorialPageGuide, useTutorial } from '@/components/Tutorial';
 import { getLeagueStandings,searchLeaguePerformance,type LeagueResult,type LeagueStandings,type LeagueScope } from '@/services/leaguePerformance';
 
-function Section({title,children,action,Icon=Table2}: {title:string;children:React.ReactNode;action?:React.ReactNode;Icon?:typeof Table2}) {
-  const {styles,FRAME_STRIPE,FRAME_HEADING,ACCENT,FRAME_TITLE}=useThemedStyles(getModuleTheme);
-  return <View style={styles.panel}><View style={FRAME_STRIPE}/><View style={[FRAME_HEADING,{marginBottom:14}]}><Icon size={20} color={ACCENT}/><Text style={[FRAME_TITLE,{flex:1}]}>{title}</Text>{action}</View>{children}</View>;
+function Section({ title, children }: React.PropsWithChildren<{ title: string }>) {
+  const { styles } = useThemedStyles(getModuleTheme);
+  return <View style={styles.panel}>
+    <View style={styles.sectionHeader}><Text style={styles.title}>{title}</Text></View>
+    <View style={styles.sectionBody}>{children}</View>
+  </View>;
 }
 export default function LeaguePerformanceScreen() {
   const {BG,styles,shared,ACCENT,MUTED}=useThemedStyles(getModuleTheme);
@@ -136,13 +139,13 @@ export default function LeaguePerformanceScreen() {
   const showBanner = isFocused && isFree && !tutorial.active && !!leagueCard;
   return <ScrollView ref={pageScroll} style={{flex:1,backgroundColor:BG}} contentContainerStyle={[styles.page,{paddingHorizontal:pagePadding}]}>
     <TutorialPageGuide page="leaguePerformance" frame={0} summaryLines={0} onShow={showGuide}/>
-    <LeagueCard row={leagueCard} tr={tr} added={false} full={false} hideActions onAdd={()=>{}} onAnalyze={()=>{}} headerAction={<WorkspaceSourceActions header sources={[{label:tr?'Lig Havuzu':'League Pool',Icon:Trophy,onPress:()=>nav.navigate('LeaguePool')}]}/>} emptyContent={!leagueCard?<View style={{gap:10}}><Status busy={!cardError&&!restoreError} error={cardError||restoreError} text={cardError||restoreError?(tr?'Lig kartı yüklenemedi.':'Could not load league card.'):(tr?'Lig kartı yükleniyor…':'Loading league card…')}/>{(cardError||restoreError)&&<Action label={tr?'Tekrar Dene':'Retry'} onPress={()=>{setCardRetry(v=>v+1);if(restoreError)setRestoreRetry(v=>v+1);}}/>}</View>:undefined}/>
+    <LeagueCard row={leagueCard} tr={tr} added={false} full={false} hideActions onAdd={()=>{}} onAnalyze={()=>{}} emptyContent={!leagueCard?<View style={{gap:10}}><Status busy={!cardError&&!restoreError} error={cardError||restoreError} text={cardError||restoreError?(tr?'Lig kartı yüklenemedi.':'Could not load league card.'):(tr?'Lig kartı yükleniyor…':'Loading league card…')}/>{(cardError||restoreError)&&<Action label={tr?'Tekrar Dene':'Retry'} onPress={()=>{setCardRetry(v=>v+1);if(restoreError)setRestoreRetry(v=>v+1);}}/>}</View>:undefined}/>
     {showBanner && <InlineBannerSlot canLoad tr={tr} onClose={() => setBannerPrompt(true)} />}
     <BannerAdFreePrompt visible={showBanner && bannerPrompt} tr={tr} onClose={() => setBannerPrompt(false)} />
     <TutorialPageGuide page="leaguePerformance" frame={1} summaryLines={0} onShow={showGuide}/>
     <Section title={tr ? 'Lig Analiz Merkezi' : 'League Analysis Center'}>
         {currentStandings?.stageScoped && <View style={{marginBottom: 14}}><SelectField label={tr ? 'Aşama' : 'Stage'} value={scopeOptions.find(option => option.key === scope)!.label} onPress={() => setScopeSelector(true)} /></View>}
-        {(!currentStandings?.stageScoped || scope === 'league') && (currentStandings?.tables.length || 0) > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false}><View style={[shared.row, {gap: 8}]}>{currentStandings!.tables.map(item => <Pressable key={item.key} accessibilityRole="button" accessibilityState={{selected: item.key === tableKey}} onPress={() => setTableKey(item.key)} style={[styles.tableTab, item.key === tableKey && {borderColor: ACCENT}]}><Text style={{color: item.key === tableKey ? ACCENT : MUTED, fontSize: 12, fontWeight: '700'}}>{item.label}</Text></Pressable>)}</View></ScrollView>}
+        {(!currentStandings?.stageScoped || scope === 'league') && (currentStandings?.tables.length || 0) > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false}><View style={[shared.row, {gap: 8}]}>{currentStandings!.tables.map(item => <Pressable key={item.key} accessibilityRole="button" accessibilityState={{selected: item.key === tableKey}} onPress={() => setTableKey(item.key)} style={[styles.tableTab, item.key === tableKey && styles.tableTabActive]}><Text style={{color: item.key === tableKey ? ACCENT : MUTED, fontSize: 12, fontWeight: '700'}}>{item.label}</Text></Pressable>)}</View></ScrollView>}
       {restoring ? <Status busy text={tr?'Lig yükleniyor…':'Loading league…'}/> : restoreError ? <View style={{gap:10}}><Status error text={tr?'Lig yüklenemedi.':'Could not load league.'}/><Action label={tr?'Tekrar Dene':'Retry'} onPress={()=>setRestoreRetry(value=>value+1)}/></View> : standingsLoading || (selectedId && !currentStandings && !standingsError) ? <Status busy text={tr ? 'Lig sıralaması yükleniyor…' : 'Loading standings…'} /> : standingsError ? <View style={{gap: 10}}><Status error text={tr ? 'Lig sıralaması yüklenemedi.' : 'League standings could not be loaded.'} /><Action label={tr ? 'Tekrar dene' : 'Retry'} onPress={() => setStandingsRetry(value => value + 1)} /></View> : currentStandings && (table?.rows.length || currentStandings.stageScoped) ? <View style={{gap: 14}}>
 
         {currentStandings.stageScoped && scope === 'qualifying' && <LeagueKnockoutRounds rounds={currentStandings.qualifyingRounds || []} tr={tr} qualifying />}
@@ -150,7 +153,7 @@ export default function LeaguePerformanceScreen() {
         <LeaguePerformanceStandings key={`${selectedId}:${currentStandings.seasonId}:${currentStandings.stageScoped ? scope : 'overall'}`} leagueId={selectedId!} seasonId={currentStandings.seasonId} rows={table?.rows || []} tr={tr} scope={currentStandings.stageScoped ? scope : undefined} official={!currentStandings.stageScoped || scope === 'league'} />
       </View> : selected ? <Status text={tr?'Bu lig için sıralama bulunamadı.':'No standings found for this league.'}/> : <View style={{gap:16}}>
         <Text style={{color:MUTED,fontSize:14,lineHeight:21}}>{tr?'Lig Havuzu’ndan bir lig seç ve kartındaki Analiz ile sıralamasını ve öne çıkan oyuncularını incele.':'Choose a league in League Pool and use Analyze on its card to explore standings and standout players.'}</Text>
-        <WorkspaceSourceActions compact sources={[{label:tr?'Lig Havuzu':'League Pool',Icon:Trophy,onPress:()=>nav.navigate('LeaguePool')}]}/>
+        <WorkspaceSourceActions plain sources={[{label:tr?'Lig Havuzu':'League Pool',Icon:Trophy,onPress:()=>nav.navigate('LeaguePool')}]}/>
       </View>}
     </Section>
     {scopeSelector && <Selector title={tr ? 'Aşama Seç' : 'Select Stage'} tr={tr} showSearch={false} options={scopeOptions} selected={scope} onClose={() => setScopeSelector(false)} onSelect={key => {const option = scopeOptions.find(item => item.key === key); if (option) setScope(option.key); setScopeSelector(false);}} />}
@@ -158,17 +161,20 @@ export default function LeaguePerformanceScreen() {
 }
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, DANGER, BG, CARD, FRAME_HEADING, FRAME_STRIPE, FRAME_TITLE, LINE, MUTED, PANEL, TEXT, themeColor} = colors;
+  const {JADE: ACCENT, BG, CARD, LINE, MUTED, PANEL, SELECTED, TEXT} = colors;
   const shared = __getThemed_shared(colors);
   const styles = StyleSheet.create({
-  page: {padding: 14, paddingBottom: 32, gap: 16}, panel: {backgroundColor: PANEL, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: ACCENT},
-  title: {fontSize: 21, fontWeight: '900', color: TEXT},
+  page: {padding: 14, paddingBottom: 32, gap: 16}, panel: {backgroundColor: PANEL, borderWidth: 1, borderColor: LINE},
+  sectionHeader: { padding: 14, borderBottomWidth: 1, borderBottomColor: LINE, backgroundColor: colors.RAIL },
+  sectionBody: { padding: 12, gap: 12 },
+  title: {fontSize: 17, fontWeight: '600', color: TEXT},
   resultRow: {flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: LINE, minHeight: 54, paddingVertical: 10},
   country: {flex: .8, minWidth: 0, color: MUTED, paddingHorizontal: 6, fontSize: 11, fontWeight: '700'},
   league: {flex: 1.6, minWidth: 0, paddingHorizontal: 6}, count: {width: 46, flexShrink: 0, textAlign: 'center', color: ACCENT, fontSize: 12, fontWeight: '800'},
   headerText: {color: MUTED, fontSize: 10, fontWeight: '800'},
   leagueBadge: {width: 64, height: 64, backgroundColor: colors.mode === 'light' ? CARD : 'rgba(255,255,255,.9)', borderRadius: 14, alignItems: 'center', justifyContent: 'center'},
-  tableTab: {padding: 12, borderWidth: 1, borderColor: LINE, borderRadius: 12, backgroundColor: CARD},
+  tableTabActive: { borderColor: ACCENT, backgroundColor: SELECTED },
+  tableTab: {padding: 12, borderWidth: 1, borderColor: LINE, borderRadius: 4, backgroundColor: CARD},
 });
-  return {ACCENT, DANGER, BG, CARD, FRAME_HEADING, FRAME_STRIPE, FRAME_TITLE, LINE, MUTED, PANEL, TEXT, shared, styles, themeColor};
+  return { ACCENT, BG, MUTED, shared, styles };
 });

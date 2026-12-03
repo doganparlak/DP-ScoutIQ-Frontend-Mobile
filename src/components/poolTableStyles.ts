@@ -36,3 +36,15 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   return {ACCENT, CARD, LINE, TEXT, poolTableStyles, themeColor};
 });
 export const getThemed_poolTableStyles = (colors: ThemeColors) => getModuleTheme(colors).poolTableStyles;
+
+const getWorkspaceTableStyles = createThemedStyles((colors: ThemeColors) => {
+  const base = getThemed_poolTableStyles(colors);
+  return StyleSheet.create({
+    ...base,
+    table: { ...base.table, borderRadius: 0, backgroundColor: colors.PANEL },
+    header: { backgroundColor: colors.TABLE_HEADER },
+    headerText: { ...base.headerText, color: colors.MUTED, fontWeight: '600' },
+    selected: { backgroundColor: colors.SELECTED },
+  });
+});
+export { getWorkspaceTableStyles };

@@ -1,8 +1,7 @@
-import ScoutWiseBrandMark from '@/components/ScoutWiseBrandMark';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import type { NavigationProp } from '@react-navigation/native';
 import { useNavigation } from '@react-navigation/native';
-import { BadgeCheck,Check,Minus,X } from 'lucide-react-native';
+import { Check,X } from 'lucide-react-native';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal,Pressable,ScrollView,StyleSheet,Text,View } from 'react-native';
@@ -28,7 +27,7 @@ type ComparisonRow = {
 
 export function PlusProUpsellScreen({ visible, onClose, onViewPlans, presentationOwner, subtitle }: PlusProUpsellProps) {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, TEXT, ACCENT, themeColor} = themed;
+  const {styles, JADE, MUTED} = themed;
 
   const { t } = useTranslation();
   const navigation = useNavigation<NavigationProp<MainTabsParamList>>();
@@ -56,11 +55,10 @@ export function PlusProUpsellScreen({ visible, onClose, onViewPlans, presentatio
 
   const available = (label?: string) => (
     <View style={styles.valueWrap}>
-      <Check size={16} color={themeColor("#4ADE80", 'text')} strokeWidth={3} />
+      <Check size={16} color={JADE} strokeWidth={2} />
       {label ? <Text style={styles.valueText}>{label}</Text> : null}
     </View>
   );
-  const unavailable = <Minus size={17} color={themeColor("#667069", 'text')} strokeWidth={2.5} />;
   const comparisonRows: ComparisonRow[] = [
     {
       label: t('planFeatures_NoAdsMonthly', 'Ad-free'),
@@ -111,25 +109,25 @@ export function PlusProUpsellScreen({ visible, onClose, onViewPlans, presentatio
       onRequestClose={onClose}
       statusBarTranslucent={false}
     >
-      <View style={styles.safe}>
+      <View testID="plan-upsell-screen" style={styles.safe}>
         <View
           style={[
             styles.topBar,
             {
-              height: Math.max(insets.top, 12) + 50,
+              minHeight: Math.max(insets.top, 12) + 50,
               paddingTop: Math.max(insets.top, 12),
             },
           ]}
         >
-          <View style={styles.topBarSpacer} />
+          <Text accessibilityRole="header" style={styles.topBarTitle}>{t('plusProComparisonTitle', 'Compare Plus and Pro')}</Text>
           <Pressable
-            onPress={onClose}
+            testID="plan-upsell-close" onPress={onClose}
             accessibilityRole="button"
             accessibilityLabel={t('close', 'Close')}
             hitSlop={10}
             style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
           >
-            <X size={23} color={TEXT} strokeWidth={2.4} />
+            <X size={20} color={MUTED} />
           </Pressable>
         </View>
 
@@ -141,32 +139,8 @@ export function PlusProUpsellScreen({ visible, onClose, onViewPlans, presentatio
           ]}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.hero}>
-            <ScoutWiseBrandMark style={styles.logo} accessibilityIgnoresInvertColors/>
-            <Text style={styles.wordmark}>
-              <Text style={styles.wordmarkScout}>SCOUT</Text>
-              <Text style={styles.wordmarkWise}>WISE</Text>
-            </Text>
-            <Text style={styles.upgradeNow}>
-              {t('plusProUpgradeNow', 'Upgrade to Plus or Pro now')}
-            </Text>
-          </View>
-
           <View style={styles.comparisonCard}>
-            <View style={styles.comparisonHeading}>
-              <View style={styles.headingIcon}>
-                <BadgeCheck size={19} color={ACCENT} strokeWidth={2.4} />
-              </View>
-              <View style={styles.headingCopy}>
-                <Text style={styles.comparisonTitle}>
-                  {t('plusProComparisonTitle', 'Compare Plus and Pro')}
-                </Text>
-                <Text style={styles.comparisonSubtitle}>
-                  {subtitle ?? t('plusProComparisonSubtitle', 'Choose the plan that fits your ScoutWise workflow.')}
-                </Text>
-              </View>
-            </View>
-
+            {subtitle && <Text style={styles.comparisonSubtitle}>{subtitle}</Text>}
             <View style={styles.table}>
               <View style={[styles.tableRow, styles.tableHeader]}>
                 <View style={styles.featureCell} />
@@ -191,7 +165,7 @@ export function PlusProUpsellScreen({ visible, onClose, onViewPlans, presentatio
           </View>
 
           <Pressable
-            onPress={openPlans}
+            testID="plan-upsell-open-plans" onPress={openPlans}
             accessibilityRole="button"
             accessibilityLabel={t('buyNow', 'View Plans')}
             style={({ pressed }) => [styles.plansButton, pressed && styles.plansButtonPressed]}
@@ -205,118 +179,38 @@ export function PlusProUpsellScreen({ visible, onClose, onViewPlans, presentatio
 }
 
 
-const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, BG, CARD, LINE, MUTED, PANEL, TEXT, themeColor} = colors;
-
-  const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: BG },
-  topBar: {
-    height: 50,
-    paddingHorizontal: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  topBarSpacer: { width: 42, height: 42 },
-  closeButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: LINE,
-    backgroundColor: PANEL,
-  },
-  pressed: { opacity: 0.76, transform: [{ scale: 0.96 }] },
-  scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: 18, paddingTop: 2, paddingBottom: 30 },
-  hero: { alignItems: 'center', paddingBottom: 18 },
-  logo: { width: 64, height: 64 },
-  wordmark: { marginTop: 8, fontSize: 27, fontWeight: '900', letterSpacing: 0.8 },
-  wordmarkScout: { color: TEXT },
-  wordmarkWise: { color: ACCENT },
-  upgradeNow: {
-    marginTop: 12,
-    color: TEXT,
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-  comparisonCard: {
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: themeColor('rgba(22,163,74,0.58)', 'border'),
-    backgroundColor: PANEL,
-    padding: 14,
-    shadowColor: ACCENT,
-    shadowOpacity: 0.1,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 3,
-  },
-  comparisonHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 2 },
-  headingIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: themeColor('rgba(22,163,74,0.13)', 'surface'),
-    borderWidth: 1,
-    borderColor: themeColor('rgba(22,163,74,0.4)', 'border'),
-  },
-  headingCopy: { flex: 1 },
-  comparisonTitle: { color: TEXT, fontSize: 17, fontWeight: '900' },
-  comparisonSubtitle: { color: MUTED, fontSize: 11.5, lineHeight: 16, marginTop: 3 },
-  table: {
-    marginTop: 14,
-    overflow: 'hidden',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: LINE,
-    backgroundColor: CARD,
-  },
-  tableRow: { minHeight: 54, flexDirection: 'row', alignItems: 'stretch' },
-  tableHeader: { minHeight: 48, backgroundColor: themeColor('#111714', 'surface') },
-  tableRowBorder: { borderTopWidth: 1, borderTopColor: LINE },
-  featureCell: { flex: 1.35, minWidth: 0, justifyContent: 'center', paddingHorizontal: 10 },
-  planCell: {
-    flex: 0.82,
-    minWidth: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 5,
-    borderLeftWidth: 1,
-    borderLeftColor: LINE,
-  },
-  plusHeaderCell: { backgroundColor: themeColor('rgba(56,189,248,0.08)', 'surface') },
-  proHeaderCell: { backgroundColor: themeColor('rgba(22,163,74,0.12)', 'surface') },
-  plusValueCell: { backgroundColor: themeColor('rgba(56,189,248,0.025)', 'surface') },
-  proValueCell: { backgroundColor: themeColor('rgba(22,163,74,0.04)', 'surface') },
-  plusHeaderText: { color: themeColor('#38BDF8', 'text'), fontSize: 13, fontWeight: '900', letterSpacing: 0.7 },
-  proHeaderText: { color: themeColor('#4ADE80', 'text'), fontSize: 13, fontWeight: '900', letterSpacing: 0.7 },
-  featureText: { color: themeColor('#D9E2DD', 'text'), fontSize: 11.5, lineHeight: 16, fontWeight: '700' },
-  valueWrap: { maxWidth: '100%', alignItems: 'center', justifyContent: 'center', gap: 3 },
-  valueText: { color: TEXT, fontSize: 9.5, lineHeight: 12, fontWeight: '800', textAlign: 'center' },
-  plansButton: {
-    minHeight: 54,
-    marginTop: 16,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: ACCENT,
-    borderWidth: 1,
-    borderColor: themeColor('#35C66C', 'border'),
-    shadowColor: ACCENT,
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 4,
-  },
-  plansButtonPressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
-  plansButtonText: { color: themeColor('#06150B', 'text'), fontSize: 16, fontWeight: '900' },
-});
-  return {ACCENT, BG, CARD, LINE, MUTED, PANEL, TEXT, styles, themeColor};
-});
+const getModuleTheme = createThemedStyles(({ BG, CARD, JADE, LINE, MUTED, PANEL, RAIL, SELECTED, TABLE_HEADER, TEXT }: ThemeColors) => ({
+  JADE, MUTED,
+  styles: StyleSheet.create({
+    safe: { flex: 1, backgroundColor: BG },
+    topBar: { paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      gap: 8, backgroundColor: RAIL, borderBottomWidth: 1, borderColor: LINE },
+    topBarTitle: { flexShrink: 1, color: TEXT, fontSize: 17, fontWeight: '600' },
+    closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    pressed: { opacity: 0.75 },
+    scroll: { flex: 1 },
+    scrollContent: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 14, paddingTop: 16 },
+    comparisonCard: { borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    comparisonSubtitle: { color: MUTED, fontSize: 13, lineHeight: 19, padding: 12, borderBottomWidth: 1, borderColor: LINE },
+    table: { backgroundColor: CARD },
+    tableRow: { minHeight: 52, flexDirection: 'row', alignItems: 'stretch' },
+    tableHeader: { minHeight: 42, backgroundColor: TABLE_HEADER },
+    tableRowBorder: { borderTopWidth: 1, borderTopColor: LINE },
+    featureCell: { flex: 1.35, minWidth: 0, justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 8 },
+    planCell: { flex: 0.82, minWidth: 0, alignItems: 'center', justifyContent: 'center', padding: 6,
+      borderLeftWidth: 1, borderLeftColor: LINE },
+    plusHeaderCell: { backgroundColor: TABLE_HEADER },
+    proHeaderCell: { backgroundColor: SELECTED },
+    plusValueCell: { backgroundColor: CARD },
+    proValueCell: { backgroundColor: PANEL },
+    plusHeaderText: { color: TEXT, fontSize: 13, fontWeight: '600' },
+    proHeaderText: { color: JADE, fontSize: 13, fontWeight: '600' },
+    featureText: { color: TEXT, fontSize: 13, lineHeight: 18, fontWeight: '600' },
+    valueWrap: { maxWidth: '100%', alignItems: 'center', justifyContent: 'center', gap: 4 },
+    valueText: { color: MUTED, fontSize: 11, lineHeight: 15, textAlign: 'center' },
+    plansButton: { minHeight: 48, marginTop: 12, alignItems: 'center', justifyContent: 'center',
+      backgroundColor: SELECTED, borderWidth: 1, borderColor: JADE, paddingHorizontal: 12 },
+    plansButtonPressed: { opacity: 0.8 },
+    plansButtonText: { color: JADE, fontSize: 14, fontWeight: '600', textAlign: 'center' },
+  }),
+}));

@@ -33,21 +33,20 @@ export default function MatchPortfolioTable({
   onDelete: (f: MatchFixture) => void;
 }) {
   const themed = useThemedStyles(getModuleTheme);
-  const {s, LINE, MUTED, ACCENT, DANGER} = themed;
+  const {s, LINE, ACCENT, DANGER} = themed;
 
   const { height } = useWindowDimensions();
   const flex = [1.5, 0.55, 0.6, 0.9, 0.65];
   const cells = (values: string[], header = false) => (
-    <>
-      {values.map((v, i) => (
-        <React.Fragment key={i}>
-          <Text style={[s.cell, { flex: flex[i] }, header && s.headerText]}>
-            {v}
-          </Text>
-          <View style={s.separator} />
-        </React.Fragment>
-      ))}
-    </>
+    values.map((value, index) => (
+      <Text
+        key={index}
+        numberOfLines={2}
+        style={[s.cell, { flex: flex[index] }, index === 0 && s.name, header && s.headerText]}
+      >
+        {value}
+      </Text>
+    ))
   );
   return (
     <View
@@ -65,17 +64,14 @@ export default function MatchPortfolioTable({
             : ["Match Name", "Ctry", "Leag.", "Date", "Score"],
           true,
         )}
-        <View style={s.deleteCell}>
-          <BookmarkX size={14} color={MUTED} />
-        </View>
+        <View style={s.deleteCell} />
       </View>
       <ScrollView
         nestedScrollEnabled
         style={{
           maxHeight: portfolioViewportHeight(height),
-          marginTop: 8,
         }}
-        contentContainerStyle={{ paddingRight: 5, paddingVertical: 4, gap: 8 }}
+        contentContainerStyle={{ paddingRight: 5 }}
       >
         {loading ? (
           <ActivityIndicator color={ACCENT} style={{ margin: 30 }} />
@@ -91,7 +87,7 @@ export default function MatchPortfolioTable({
               style={[s.row, selectedId === f.fixtureId && s.selected]}
             >
               {cells([
-                `${shortTeam(f.homeTeam.name)} – ${shortTeam(f.awayTeam.name)}`,
+                [shortTeam(f.homeTeam.name), shortTeam(f.awayTeam.name)].filter(Boolean).join(" – "),
                 shortCountry(f.country.name),
                 comparisonSourceShortLabel({
                   competition: f.league.name,
@@ -118,7 +114,7 @@ export default function MatchPortfolioTable({
                   {deletingId === f.fixtureId ? (
                     <ActivityIndicator size="small" color={DANGER} />
                   ) : (
-                    <BookmarkX size={18} color={DANGER} />
+                    <BookmarkX size={16} color={s.headerText.color} />
                   )}
                 </Pressable>
               </View>
@@ -138,25 +134,21 @@ export default function MatchPortfolioTable({
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, DANGER, LINE, MUTED, TEXT, themeColor} = colors;
+  const {ACCENT, DANGER, JADE, LINE, MUTED, PANEL, SELECTED, TABLE_HEADER, TEXT} = colors;
 
   const s = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
     minHeight: 52,
-    borderWidth: 1,
-    borderColor: themeColor("rgba(36,245,166,.16)", 'border'),
-    backgroundColor: themeColor("rgba(22,163,74,.055)", 'surface'),
-    borderRadius: 14,
+    borderBottomWidth: 1,
+    borderColor: LINE,
+    backgroundColor: PANEL,
     paddingHorizontal: 4,
     overflow: "hidden",
   },
-  header: {
-    borderColor: themeColor("rgba(36,245,166,.22)", 'border'),
-    backgroundColor: themeColor("rgba(22,163,74,.09)", 'surface'),
-  },
-  selected: { borderColor: ACCENT, backgroundColor: themeColor("rgba(22,163,74,.14)", 'surface') },
+  header: { backgroundColor: TABLE_HEADER },
+  selected: { borderColor: JADE, backgroundColor: SELECTED },
   cell: {
     minWidth: 0,
     paddingVertical: 10,
@@ -165,10 +157,10 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     color: TEXT,
     fontSize: 11.5,
   },
-  headerText: { fontSize: 11, lineHeight: 14, fontWeight: "800" },
-  separator: { width: 1, alignSelf: "stretch", backgroundColor: LINE },
+  name: { textAlign: "left", paddingLeft: 8, paddingRight: 4, fontSize: 13, fontWeight: "600" },
+  headerText: { color: MUTED, fontSize: 11, lineHeight: 14, fontWeight: "600" },
   deleteCell: { width: 26, alignItems: "center", justifyContent: "center" },
   empty: { textAlign: "center", padding: 16, color: MUTED },
 });
-  return {ACCENT, DANGER, LINE, MUTED, TEXT, s, themeColor};
+  return {ACCENT, DANGER, LINE, MUTED, TEXT, s};
 });

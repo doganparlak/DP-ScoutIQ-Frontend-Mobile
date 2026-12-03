@@ -1,6 +1,8 @@
+import { tableCellValue } from '@/utils/tableCellValue';
+import type { SeasonPlayerCandidate } from '@/services/seasonData';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 
-import { ChevronDown,Shirt,X } from 'lucide-react-native';
+import { Check,ChevronDown,Shirt,X } from 'lucide-react-native';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -34,10 +36,8 @@ export const ROW_HEIGHT = 48;
 export const CANDIDATE_TABLE_VISIBLE_ROWS = 5;
 
 const COL = {
-  index: 0.45,
-  name: 0.95,
-  nat: 0.75,
-  team: 0.95,
+  name: 1.5,
+  team: 1.35,
   age: 0.65,
   roles: 1.25,
 } as const;
@@ -78,6 +78,9 @@ function rolePreviewLabels(player: PlayerData) {
 
 type Props = {
   results: SearchResultRow[];
+  seasonCandidates?: SeasonPlayerCandidate[];
+  seasonSearching?: boolean;
+  onSelectSeason?: (candidate: SeasonPlayerCandidate) => void;
   sortedResults: SearchResultRow[];
   selectedPlayerId: string | null;
   searching: boolean;
@@ -101,6 +104,9 @@ type Props = {
 export default function CandidatePlayers({
   results,
   sortedResults,
+  seasonCandidates = [],
+  seasonSearching = false,
+  onSelectSeason,
   selectedPlayerId,
   searching,
   error,
@@ -120,7 +126,7 @@ export default function CandidatePlayers({
   worldCupMode = false,
 }: Props) {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, ACCENT, FRAME_HEADING, MUTED, DANGER_DARK, DANGER, themeColor} = themed;
+  const {styles, ACCENT, FRAME_HEADING, MUTED, themeColor} = themed;
 
   const { t } = useTranslation();
   const { width: windowWidth, fontScale } = useWindowDimensions();
@@ -150,52 +156,24 @@ export default function CandidatePlayers({
       );
     }
 
-    return rows.map((row, index) => {
-      const nationalityShort = row.player.meta?.nationality
-        ? row.player.meta.nationality
-            .normalize('NFKD')
-            .replace(/[^\p{Letter}\s]/gu, '')
-            .trim()
-            .split(/\s+/)[0]
-            ?.slice(0, 3)
-            .toUpperCase() || '—'
-        : '—';
+    return rows.map(row => {
       const roles = rolePreviewLabels(row.player);
       const isActive = activeId === row.id;
       const activeAccent = activeTheme?.accent ?? ACCENT;
       const rowContent = (
         <>
-          <Text maxFontSizeMultiplier={androidTextScale} style={[
-            styles.td,
-            styles.cell,
-            styles.indexCell,
-            clickableCards && styles.clickableIndexText,
-            activeTheme && clickableCards && { color: activeTheme.accent },
-            isActive && { color: activeAccent },
-            androidCompact && styles.tdCompact,
-            { flex: COL.index },
-          ]}>
-            {index + 1}
+          <Text maxFontSizeMultiplier={androidTextScale} numberOfLines={2}
+            style={[styles.td, styles.cell, styles.nameCell, { flex: COL.name }]}>
+            {worldCupMode ? nameFormatter?.(row.player.name) ?? compactDisplayName(row.player.name) : row.player.name}
           </Text>
           <View style={verticalSeparatorStyle} />
-          <Text maxFontSizeMultiplier={androidTextScale} numberOfLines={1} style={[styles.td, styles.cell, isActive && styles.activeCellText, androidCompact && styles.tdCompact, { flex: COL.name, textAlign: 'center' }]}>
-            {nameFormatter ? nameFormatter(row.player.name) : compactDisplayName(row.player.name)}
-          </Text>
-          {!worldCupMode ? (
-            <>
-              <View style={verticalSeparatorStyle} />
-              <Text maxFontSizeMultiplier={androidTextScale} numberOfLines={1} style={[styles.td, styles.cell, isActive && styles.activeCellText, androidCompact && styles.tdCompact, { flex: COL.nat, textAlign: 'center' }]}>
-                {nationalityShort}
-              </Text>
-            </>
-          ) : null}
-          <View style={verticalSeparatorStyle} />
-          <Text maxFontSizeMultiplier={androidTextScale} numberOfLines={1} style={[styles.td, styles.cell, isActive && styles.activeCellText, androidCompact && styles.tdCompact, { flex: COL.team, textAlign: 'center' }]}>
-            {row.player.meta?.team || '—'}
-          </Text>
+          <View style={[styles.cell, styles.detailCell, { flex: COL.team }]}>
+            <Text numberOfLines={1} style={styles.clubName}>{tableCellValue(row.player.meta?.team)}</Text>
+            {!worldCupMode && !!row.player.meta?.league && <Text numberOfLines={1} style={styles.resultMeta}>{row.player.meta.league}</Text>}
+          </View>
           <View style={verticalSeparatorStyle} />
           <Text maxFontSizeMultiplier={androidTextScale} style={[styles.td, styles.cell, isActive && styles.activeCellText, androidCompact && styles.tdCompact, { flex: COL.age, textAlign: 'center' }]}>
-            {row.player.meta?.age ?? '—'}
+            {tableCellValue(row.player.meta?.age)}
           </Text>
           <View style={verticalSeparatorStyle} />
           <View style={[styles.cell, styles.rolePillGroup, { flex: COL.roles }]}>
@@ -219,9 +197,7 @@ export default function CandidatePlayers({
                   {role}
                 </Text>
               </View>
-            )) : (
-              <Text maxFontSizeMultiplier={androidTextScale} style={[styles.td, styles.roleDash, androidCompact && styles.tdCompact]}>—</Text>
-            )}
+            )) : null}
           </View>
         </>
       );
@@ -269,9 +245,9 @@ export default function CandidatePlayers({
 
   return (
     <View style={[styles.panel, androidCompact && styles.panelCompact, theme && { backgroundColor: theme.panel, borderColor: theme.line }]}>
-      <View style={[styles.worldCupTopStripe, { backgroundColor: theme?.accent ?? ACCENT }]} />
+      {worldCupMode && <View style={[styles.worldCupTopStripe, { backgroundColor: theme?.accent ?? ACCENT }]} />}
       <View style={[styles.sectionHeaderRow, androidCompact && styles.sectionHeaderRowCompact, FRAME_HEADING]}>
-        <Shirt size={20} color={theme?.accent ?? ACCENT} />
+        {worldCupMode && <Shirt size={20} color={theme?.accent ?? ACCENT} />}
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit={androidCompact}
@@ -283,6 +259,9 @@ export default function CandidatePlayers({
         </Text>
         <View>
           <Pressable
+            testID="players-sort-open"
+            accessibilityRole="button"
+            accessibilityState={{ expanded: sortOpen }}
             onPress={() => setSortOpen(true)}
             style={({ pressed }) => [
               styles.sortByButton,
@@ -312,29 +291,17 @@ export default function CandidatePlayers({
           <ActivityIndicator color={theme?.accent ?? ACCENT} />
         </View>
       ) : (
-        <View style={styles.table}>
+        <View testID="explore-player-results" style={styles.table}>
           <View style={[styles.tableTopBorder, theme && { backgroundColor: theme.line }]} />
 
           <View style={styles.tableHeaderWrap}>
             <View style={[styles.row, styles.clickableHeaderRow, theme && { borderColor: theme.line, backgroundColor: themeColor('rgba(22, 163, 74, 0.09)', 'surface') }]}>
-              <View style={[styles.cell, { flex: COL.index }]}>
-                <Text {...headerTextProps} style={[styles.thText, androidCompact && styles.thTextCompact, styles.indexCell]}>#</Text>
+              <View style={[styles.cell, styles.detailCell, { flex: COL.name }]}>
+                <Text {...headerTextProps} style={styles.thText}>{t('tblName', 'Name')}</Text>
               </View>
               <View style={[styles.vsep, theme && { backgroundColor: theme.line }]} />
-              <View style={[styles.cell, { flex: COL.name }]}>
-                <Text {...headerTextProps} style={[styles.thText, androidCompact && styles.thTextCompact, { textAlign: 'center' }]}>{t('tblName', 'Name')}</Text>
-              </View>
-              {!worldCupMode ? (
-                <>
-                  <View style={[styles.vsep, theme && { backgroundColor: theme.line }]} />
-                  <View style={[styles.cell, { flex: COL.nat }]}>
-                    <Text {...headerTextProps} style={[styles.thText, androidCompact && styles.thTextCompact, { textAlign: 'center' }]}>{t('tblNat', 'Nat.')}</Text>
-                  </View>
-                </>
-              ) : null}
-              <View style={[styles.vsep, theme && { backgroundColor: theme.line }]} />
-              <View style={[styles.cell, { flex: COL.team }]}>
-                <Text {...headerTextProps} style={[styles.thText, androidCompact && styles.thTextCompact, { textAlign: 'center' }]}>{t('tblTeam', 'Team')}</Text>
+              <View style={[styles.cell, styles.detailCell, { flex: COL.team }]}>
+                <Text {...headerTextProps} style={styles.thText}>{t('tblTeam', 'Team')}</Text>
               </View>
               <View style={[styles.vsep, theme && { backgroundColor: theme.line }]} />
               <View style={[styles.cell, { flex: COL.age }]}>
@@ -358,7 +325,7 @@ export default function CandidatePlayers({
               scrollEnabled={!scrollLocked}
               showsVerticalScrollIndicator
             >
-              {renderRows(
+              {(sortedResults.length > 0 || (!seasonCandidates.length && !seasonSearching)) && renderRows(
                 sortedResults,
                 onSelectRow,
                 selectedPlayerId,
@@ -367,6 +334,27 @@ export default function CandidatePlayers({
                 undefined,
                 true,
               )}
+              {seasonCandidates.map(player => (
+                <Pressable key={`history-${player.playerId}`} testID={`explore-history-only-${player.playerId}`}
+                  accessibilityRole="button" accessibilityLabel={`${player.displayName}, ${t('careerHistory', 'Career History')}`}
+                  onPress={() => onSelectSeason?.(player)}
+                  style={({ pressed }) => [styles.row, styles.clickableRow, pressed && styles.clickableRowPressed]}>
+                  <View style={[styles.cell, styles.detailCell, { flex: COL.name }]}>
+                    <Text numberOfLines={2} style={styles.clubName}>{player.displayName}</Text>
+                    <Text numberOfLines={1} style={styles.historyLink}>{t('careerHistory', 'Career History')}</Text>
+                  </View>
+                  <View style={styles.vsep} />
+                  <View style={[styles.cell, styles.detailCell, { flex: COL.team }]}>
+                    <Text numberOfLines={1} style={styles.clubName}>{tableCellValue(player.latestTeam)}</Text>
+                    {!!player.latestSeason && <Text numberOfLines={1} style={styles.resultMeta}>{player.latestSeason}</Text>}
+                  </View>
+                  <View style={styles.vsep} />
+                  <Text style={[styles.td, styles.cell, { flex: COL.age, textAlign: 'center' }]} />
+                  <View style={styles.vsep} />
+                  <Text numberOfLines={1} style={[styles.rolePillText, styles.cell, { flex: COL.roles, textAlign: 'center' }]}>{tableCellValue(rolePickerCode(player.latestPosition) || player.latestPosition)}</Text>
+                </Pressable>
+              ))}
+              {seasonSearching && <ActivityIndicator color={ACCENT} style={styles.historyLoading} />}
             </ScrollView>
           </View>
 
@@ -394,7 +382,7 @@ export default function CandidatePlayers({
           'tutorialViniciusReadyBody',
           'Search results appear here. You can sort the matching players however you prefer and select the player who interests you. We selected Vinicius Junior as the second example.',
         )}
-        actionLabel={t('tutorialShowMatchupCenter', 'Show Matchup Center')}
+        actionLabel={t('tutorialShowMatchupCenter', 'Show Matchups')}
         onAction={onTutorialContinue}
         onSkipAll={onTutorialSkipAll}
         arrow="none"
@@ -407,39 +395,34 @@ export default function CandidatePlayers({
         onRequestClose={() => setSortOpen(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, theme && { backgroundColor: theme.panel, borderColor: theme.line }]}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{t('sortBy', 'Sort by')}</Text>
-              <Pressable onPress={() => setSortOpen(false)}>
-                {({ pressed }) => (
-                  <X size={18} color={pressed ? DANGER_DARK : DANGER} strokeWidth={2.2} />
-                )}
+          <View testID="players-sort-dialog" style={[styles.modalCard, theme && { backgroundColor: theme.panel, borderColor: theme.line }]} accessibilityViewIsModal>
+            <View style={[styles.modalHeader, theme && { backgroundColor: theme.card, borderColor: theme.line }]}>
+              <Text accessibilityRole="header" style={styles.modalTitle}>{t('sortBy', 'Sort by')}</Text>
+              <Pressable testID="players-sort-close" accessibilityRole="button" accessibilityLabel={t('close', 'Close')}
+                onPress={() => setSortOpen(false)} style={({ pressed }) => [styles.modalClose, pressed && styles.pressed]}>
+                <X size={20} color={theme?.muted ?? MUTED} />
               </Pressable>
             </View>
-
             <ScrollView showsVerticalScrollIndicator={false}>
-              {([
-                ['name', t('tblName', 'Name')],
-                ...(worldCupMode ? [] : [
-                  ['nationality', t('tblNat', 'Nat.')],
-                ] as Array<[CandidateSortKey, string]>),
-                ['team', t('tblTeam', 'Team')],
-                ['age', t('tblAge', 'Age')],
-                ['role', t('tblRoles', 'Role')],
-              ] as Array<[CandidateSortKey, string]>).map(([key, label]) => (
-                <Pressable
-                  key={key}
-                  onPress={() => {
-                    cycleSort(key);
-                    setSortOpen(false);
-                  }}
-                  style={({ pressed }) => [styles.optionRow, pressed && styles.pressed]}
-                >
-                  <Text style={[styles.optionText, sortKey === key && styles.optionTextActive]}>
-                    {label}
-                  </Text>
-                </Pressable>
-              ))}
+              <View accessibilityRole="radiogroup">
+                {([
+                  ['name', t('tblName', 'Name')],
+                  ['team', t('tblTeam', 'Team')],
+                  ['age', t('tblAge', 'Age')],
+                  ['role', t('tblRoles', 'Role')],
+                ] as Array<[CandidateSortKey, string]>).map(([key, label]) => {
+                  const selected = sortKey === key;
+                  return (
+                    <Pressable key={key} testID={`players-sort-${key}`} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+                      onPress={() => { cycleSort(key); setSortOpen(false); }}
+                      style={({ pressed }) => [styles.optionRow, selected && styles.optionRowActive,
+                        theme && { backgroundColor: selected ? theme.accentSoft : theme.panel, borderColor: theme.line }, pressed && styles.pressed]}>
+                      <Text style={[styles.optionText, selected && { color: theme?.accent ?? ACCENT }]}>{label}</Text>
+                      {selected && <Check size={17} color={theme?.accent ?? ACCENT} />}
+                    </Pressable>
+                  );
+                })}
+              </View>
             </ScrollView>
           </View>
         </View>
@@ -451,20 +434,20 @@ export default function CandidatePlayers({
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {FRAME_TITLE, FRAME_STRIPE, FRAME_HEADING, TEXT, MUTED, LINE, ACCENT, CARD, DANGER, DANGER_DARK, PANEL, themeColor} = colors;
+  const {FRAME_TITLE, FRAME_STRIPE, FRAME_HEADING, TEXT, MUTED, LINE, JADE: ACCENT, CARD, DANGER, PANEL, RAIL, SELECTED, TABLE_HEADER, themeColor} = colors;
 
   const styles = StyleSheet.create({
   panel: {
-    borderRadius: 20,
+    borderRadius: 0,
     borderWidth: 1,
-    borderColor: ACCENT,
+    borderColor: LINE,
     backgroundColor: PANEL,
     padding: 16,
   },
   panelCompact: {
     paddingHorizontal: 12,
   },
-  sectionTitle: { ...FRAME_TITLE, flex: 1, minWidth: 0, marginBottom: 0 },
+  sectionTitle: { ...FRAME_TITLE, color: TEXT, fontWeight: '700', flex: 1, minWidth: 0, marginBottom: 0 },
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -490,7 +473,8 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     borderWidth: 1,
     borderColor: LINE,
     backgroundColor: CARD,
-    borderRadius: 999,
+    borderRadius: 4,
+    minHeight: 44,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
@@ -533,19 +517,19 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   row: { width: '100%', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2 },
   clickableRow: {
     minHeight: ROW_HEIGHT + 4,
-    borderRadius: 14,
+    borderRadius: 0,
     borderWidth: 1,
-    borderColor: themeColor('rgba(36, 245, 166, 0.16)', 'border'),
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.055)', 'surface'),
+    borderColor: LINE,
+    backgroundColor: PANEL,
     paddingHorizontal: 4,
     overflow: 'hidden',
   },
   clickableHeaderRow: {
     minHeight: ROW_HEIGHT + 4,
-    borderRadius: 14,
+    borderRadius: 0,
     borderWidth: 1,
-    borderColor: themeColor('rgba(36, 245, 166, 0.22)', 'border'),
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.09)', 'surface'),
+    borderColor: LINE,
+    backgroundColor: TABLE_HEADER,
     paddingHorizontal: 4,
     overflow: 'hidden',
   },
@@ -555,13 +539,8 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     borderColor: themeColor('rgba(36, 245, 166, 0.42)', 'border'),
   },
   selectedClickableRow: {
-    backgroundColor: themeColor('rgba(36, 245, 166, 0.16)', 'surface'),
-    borderColor: themeColor('rgba(36, 245, 166, 0.72)', 'border'),
-    shadowColor: ACCENT,
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 2,
+    backgroundColor: SELECTED,
+    borderColor: LINE,
   },
   selectedClickableRowAndroid: {
     shadowOpacity: 0,
@@ -570,7 +549,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   selectedStaticRow: {
     backgroundColor: themeColor('rgba(36, 245, 166, 0.13)', 'surface'),
   },
-  clickableRowGap: { height: 8 },
+  clickableRowGap: { height: 4 },
   clickableIndexText: {
     color: ACCENT,
     fontWeight: '900',
@@ -578,7 +557,13 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   rowLocked: { opacity: 0.62 },
   hsepThick: { height: 2, backgroundColor: LINE },
   cell: { minWidth: 0, paddingVertical: 10, justifyContent: 'center' },
-  thText: { color: TEXT, fontSize: 12, lineHeight: 15, fontWeight: '800' },
+  nameCell: { paddingHorizontal: 8, textAlign: 'left', fontWeight: '600' },
+  detailCell: { paddingHorizontal: 8, gap: 2 },
+  clubName: { color: TEXT, fontSize: 12, fontWeight: '600' },
+  resultMeta: { color: MUTED, fontSize: 10 },
+  historyLink: { color: ACCENT, fontSize: 10, fontWeight: '600' },
+  historyLoading: { marginVertical: 12 },
+  thText: { color: MUTED, fontSize: 12, lineHeight: 15, fontWeight: '600' },
   thTextCompact: { fontSize: 12, lineHeight: 15 },
   td: { minWidth: 0, color: TEXT, flex: 1, fontSize: 12.5 },
   activeCellText: {
@@ -604,10 +589,8 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     maxWidth: 46,
     flexShrink: 1,
     height: 22,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: themeColor('rgba(36, 245, 166, 0.22)', 'border'),
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.13)', 'surface'),
+    borderRadius: 4,
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 7,
@@ -623,16 +606,12 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     fontWeight: '700',
     lineHeight: 13,
   },
-  roleDash: {
-    color: MUTED,
-    textAlign: 'center',
-  },
   tdCompact: { fontSize: 11.2, lineHeight: 15 },
   indexCell: { textAlign: 'center' },
   vsep: { width: 1, alignSelf: 'stretch', backgroundColor: LINE, opacity: 0.9 },
   dataRowActive: {
-    backgroundColor: themeColor('rgba(36, 245, 166, 0.16)', 'surface'),
-    borderColor: themeColor('rgba(36, 245, 166, 0.72)', 'border'),
+    backgroundColor: SELECTED,
+    borderColor: LINE,
   },
   emptyRow: {
     minHeight: ROW_HEIGHT * 2,
@@ -652,42 +631,16 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     justifyContent: 'center',
     padding: 18,
   },
-  modalCard: {
-    backgroundColor: PANEL,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: LINE,
-    padding: 16,
-    maxHeight: '70%',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  modalTitle: {
-    color: TEXT,
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  optionRow: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: LINE,
-    backgroundColor: CARD,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    marginBottom: 8,
-  },
-  optionText: {
-    color: MUTED,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  optionTextActive: {
-    color: ACCENT,
-  },
+  modalCard: { width: '100%', maxWidth: 460, maxHeight: '80%', alignSelf: 'center', flexShrink: 1,
+    backgroundColor: PANEL, borderWidth: 1, borderColor: LINE },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52,
+    paddingLeft: 14, backgroundColor: RAIL, borderBottomWidth: 1, borderColor: LINE },
+  modalTitle: { color: TEXT, fontSize: 16, fontWeight: '600', flex: 1 },
+  modalClose: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  optionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+    minHeight: 48, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: LINE, paddingHorizontal: 14, paddingVertical: 10 },
+  optionRowActive: { backgroundColor: SELECTED },
+  optionText: { color: TEXT, fontSize: 14, fontWeight: '600', flex: 1 },
 });
-  return {FRAME_TITLE, FRAME_STRIPE, FRAME_HEADING, TEXT, MUTED, LINE, ACCENT, CARD, DANGER, DANGER_DARK, PANEL, styles, themeColor};
+  return {FRAME_TITLE, FRAME_STRIPE, FRAME_HEADING, TEXT, MUTED, LINE, ACCENT, CARD, PANEL, styles, themeColor};
 });

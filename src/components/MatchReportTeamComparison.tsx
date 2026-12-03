@@ -1,3 +1,4 @@
+import { tableCellValue } from '@/utils/tableCellValue';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import { Check,ChevronDown,Shield } from 'lucide-react-native';
 import { useState } from 'react';
@@ -36,16 +37,16 @@ function comparisonNames(left: MatchReportMetric[], right: MatchReportMetric[], 
 }
 function format(value: unknown) {
   const number = numeric(value);
-  return value == null || value === '' ? '—' : number == null ? String(value) : Number.isInteger(number) ? String(number) : number.toFixed(2);
+  return number == null ? tableCellValue(value == null ? undefined : String(value)) : Number.isInteger(number) ? String(number) : number.toFixed(2);
 }
-function TeamHeading({ team, away }: { team?: MatchReportTeam; away?: boolean }) {
+function TeamHeading({ team, away, workspace }: { team?: MatchReportTeam; away?: boolean; workspace?: boolean }) {
   const themed = useThemedStyles(getModuleTheme);
-  const {s, AWAY, ACCENT} = themed;
+  const {s, AWAY, ACCENT, JADE, TEXT} = themed;
 
   const [failed, setFailed] = useState(false);
   return <View style={s.teamHeading}>
-    {team?.image_url && !failed ? <Image source={{ uri: team.image_url }} resizeMode="contain" style={s.logo} onError={() => setFailed(true)} /> : <Shield size={25} color={away ? AWAY : ACCENT} />}
-    <Text style={[s.teamName, { color: away ? AWAY : ACCENT }]}>{team?.name || '—'}</Text>
+    {team?.image_url && !failed ? <Image source={{ uri: team.image_url }} resizeMode="contain" style={s.logo} onError={() => setFailed(true)} /> : <Shield size={25} color={workspace ? JADE : away ? AWAY : ACCENT} />}
+    <Text style={[s.teamName, { color: workspace ? TEXT : away ? AWAY : ACCENT }]}>{team?.name || '—'}</Text>
   </View>;
 }
 function CompetitionRank({rank,tr,color}:{rank:CompetitionMetricRank;tr:boolean;color:string}) {
@@ -54,9 +55,11 @@ function CompetitionRank({rank,tr,color}:{rank:CompetitionMetricRank;tr:boolean;
   return <Text accessibilityLabel={label} style={[s.rankPosition,{color}]}>{tr?`${rank.position}. sıra`:`Rank ${rank.position}`}</Text>;
 
 }
-export default function MatchReportTeamComparison({ data, tr, preMatch = false, opponentAccess }: { data: PostMatchCardData; tr: boolean; preMatch?: boolean; opponentAccess?: OpponentAccess }) {
+export default function MatchReportTeamComparison({ data, tr, preMatch = false, workspace = preMatch, opponentAccess }: { workspace?: boolean; data: PostMatchCardData; tr: boolean; preMatch?: boolean; opponentAccess?: OpponentAccess }) {
   const themed = useThemedStyles(getModuleTheme);
-  const {s, ACCENT, AWAY} = themed;
+  const {s, JADE, LINE, SELECTED} = themed;
+  const ACCENT = workspace ? JADE : themed.ACCENT;
+  const AWAY = workspace ? JADE : themed.AWAY;
 
   const [period, setPeriod] = useState<Period>('overall');
   const [section, setSection] = useState('contribution_impact');
@@ -78,16 +81,16 @@ export default function MatchReportTeamComparison({ data, tr, preMatch = false, 
   const names = comparisonNames(left, right, isOpponent).sort((a, b) => rank(a) - rank(b));
   const periods: [Period, string][] = [['overall', tr ? 'Genel' : 'Overall'], ['first_half', tr ? '1. Yarı' : '1st Half'], ['second_half', tr ? '2. Yarı' : '2nd Half']];
   return <View style={s.page}>
-    <View style={s.controls}>
-      <View style={s.rule} />
-      {!preMatch && <View style={s.switch}>{periods.map(([value, label]) => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: period === value }} onPress={() => { setPeriod(value); setPickerOpen(false); }} style={[s.option, period === value && s.selected]}><Text style={[s.optionText, period === value && { color: ACCENT }]}>{label}</Text></Pressable>)}</View>}
+    <View style={[s.controls, workspace && s.workspacePanel]}>
+      {!workspace && <View style={s.rule} />}
+      {!preMatch && <View style={[s.switch, workspace && s.workspaceOptions]}>{periods.map(([value, label]) => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: period === value }} onPress={() => { setPeriod(value); setPickerOpen(false); }} style={[s.option, workspace && s.workspaceOption, period === value && (workspace ? s.workspaceSelected : s.selected)]}><Text style={[s.optionText, period === value && { color: ACCENT }]}>{label}</Text></Pressable>)}</View>}
       <Text style={s.controlLabel}>{tr ? 'Analiz Bölümü' : 'Analysis Section'}</Text>
-      <Pressable disabled={!sections.length} accessibilityRole="button" accessibilityLabel={tr ? 'Analiz bölümünü seç' : 'Select analysis section'} accessibilityState={{ expanded: pickerOpen, disabled: !sections.length }} onPress={() => setPickerOpen(!pickerOpen)} style={s.selector}><Text style={s.selectorText}>{active ? active[tr ? 1 : 2] : tr ? 'Veri bulunmuyor' : 'No data available'}</Text><ChevronDown size={18} color={ACCENT} style={pickerOpen ? { transform: [{ rotate: '180deg' }] } : undefined} /></Pressable>
-      {pickerOpen && <View style={s.options}>{sections.map(([value, turkish, english]) => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: key === value }} onPress={() => { setSection(value); setPickerOpen(false); if (value.startsWith('opponent_')) opponentAccess?.onSelect(); }} style={[s.choice, key === value && { backgroundColor: `${ACCENT}15` }]}><Text style={[s.choiceText, key === value && { color: ACCENT }]}>{tr ? turkish : english}</Text>{value.startsWith('opponent_') && <PlanUnlockBadges plan="plus" rewardedUnlock tr={tr}/>}
+      <Pressable disabled={!sections.length} accessibilityRole="button" accessibilityLabel={tr ? 'Analiz bölümünü seç' : 'Select analysis section'} accessibilityState={{ expanded: pickerOpen, disabled: !sections.length }} onPress={() => setPickerOpen(!pickerOpen)} style={[s.selector, workspace && s.workspaceSelector]}><Text style={s.selectorText}>{active ? active[tr ? 1 : 2] : tr ? 'Veri bulunmuyor' : 'No data available'}</Text><ChevronDown size={18} color={ACCENT} style={pickerOpen ? { transform: [{ rotate: '180deg' }] } : undefined} /></Pressable>
+      {pickerOpen && <View style={[s.options, workspace && s.workspaceOptions]}>{sections.map(([value, turkish, english]) => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: key === value }} onPress={() => { setSection(value); setPickerOpen(false); if (value.startsWith('opponent_')) opponentAccess?.onSelect(); }} style={[s.choice, key === value && { backgroundColor: `${ACCENT}15` }]}><Text style={[s.choiceText, key === value && { color: ACCENT }]}>{tr ? turkish : english}</Text>{value.startsWith('opponent_') && <PlanUnlockBadges plan="plus" rewardedUnlock tr={tr}/>}
         {key === value && <Check size={16} color={ACCENT} />}</Pressable>)}</View>}
     </View>
-    {isOpponent && opponentAccess?.placeholder ? opponentAccess.placeholder : <View style={s.table}>
-      <View style={s.tableHeader}><TeamHeading team={home} /><Text style={s.metricHeading}>{tr ? 'Metrik' : 'Metric'}</Text><TeamHeading team={away} away /></View>
+    {isOpponent && opponentAccess?.placeholder ? opponentAccess.placeholder : <View style={[s.table, workspace && s.workspaceTable]}>
+      <View style={s.tableHeader}><TeamHeading team={home} workspace={workspace} /><Text style={s.metricHeading}>{tr ? 'Metrik' : 'Metric'}</Text><TeamHeading team={away} away workspace={workspace} /></View>
       {names.map(name => {
         const lm = left.find(metric => metric.name === name), rm = right.find(metric => metric.name === name);
         const lv = lm?.value, rv = rm?.value;
@@ -96,9 +99,9 @@ export default function MatchReportTeamComparison({ data, tr, preMatch = false, 
         const leftWins = comparable && ((key === 'errors_discipline' || key === 'opponent_threat') ? ln! < rn! : ln! > rn!);
         const rightWins = comparable && !leftWins;
         return <View key={name} style={s.row}>
-          <View style={[s.value, leftWins && { backgroundColor: `${ACCENT}22`, borderColor: `${ACCENT}70` }]}><Text style={[s.valueText, leftWins && { color: ACCENT }]}>{format(lv)}</Text>{preMatch && lm?.competition_rank && <><Text style={s.rankPosition}>·</Text><CompetitionRank rank={lm.competition_rank} tr={tr} color={ACCENT}/></>}</View>
+          <View style={[s.value, workspace && s.workspaceValue, leftWins && (workspace ? { backgroundColor: SELECTED, borderColor: LINE } : { backgroundColor: `${ACCENT}22`, borderColor: `${ACCENT}70` })]}><Text style={[s.valueText, leftWins && { color: ACCENT }]}>{format(lv)}</Text>{preMatch && lm?.competition_rank && <><CompetitionRank rank={lm.competition_rank} tr={tr} color={themed.MUTED}/></>}</View>
           <Text style={s.metric}>{matchMetricLabel(name, tr ? 'tr' : 'en')}</Text>
-          <View style={[s.value, rightWins && { backgroundColor: `${AWAY}22`, borderColor: `${AWAY}70` }]}><Text style={[s.valueText, rightWins && { color: AWAY }]}>{format(rv)}</Text>{preMatch && rm?.competition_rank && <><Text style={s.rankPosition}>·</Text><CompetitionRank rank={rm.competition_rank} tr={tr} color={AWAY}/></>}</View>
+          <View style={[s.value, workspace && s.workspaceValue, rightWins && (workspace ? { backgroundColor: SELECTED, borderColor: LINE } : { backgroundColor: `${AWAY}22`, borderColor: `${AWAY}70` })]}><Text style={[s.valueText, rightWins && { color: AWAY }]}>{format(rv)}</Text>{preMatch && rm?.competition_rank && <><CompetitionRank rank={rm.competition_rank} tr={tr} color={themed.MUTED}/></>}</View>
         </View>;
       })}
       {!names.length && <Text style={s.empty}>{tr ? period === 'overall' ? 'Bu bölüm için takım istatistiği bulunmuyor.' : 'Bu yarı için takım istatistiği bulunmuyor.' : 'No team statistics are available for this period.'}</Text>}
@@ -108,11 +111,19 @@ export default function MatchReportTeamComparison({ data, tr, preMatch = false, 
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, LINE, MUTED, TEXT, themeColor} = colors;
+  const {ACCENT, JADE, LINE, MUTED, PANEL, RAIL, SELECTED, TEXT, themeColor} = colors;
 
   const AWAY = themeColor('#38BDF8');
 
   const s = StyleSheet.create({
+  workspacePanel: { borderRadius: 0, borderColor: LINE, backgroundColor: PANEL },
+  workspaceSelector: { minHeight: 44, borderRadius: 0, borderColor: LINE, backgroundColor: RAIL },
+  workspaceOptions: { borderRadius: 0, backgroundColor: PANEL },
+  workspaceOption: { borderRadius: 0, minHeight: 44, justifyContent: 'center' },
+  workspaceSelected: { borderColor: JADE, backgroundColor: SELECTED },
+  workspaceTable: { borderRadius: 0, borderColor: LINE, backgroundColor: PANEL },
+  workspaceValue: { borderRadius: 0, flexDirection: 'column', gap: 4 },
+
   page: { gap: 14 }, controls: { borderWidth: 1, borderColor: `${ACCENT}70`, borderRadius: 18, padding: 13, gap: 12 }, rule: { height: 3, backgroundColor: ACCENT, borderRadius: 3 },
   switch: { flexDirection: 'row', borderWidth: 1, borderColor: LINE, borderRadius: 14, padding: 4, gap: 3, backgroundColor: themeColor('rgba(0,0,0,.16)', 'surface') }, option: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 10, borderWidth: 1, borderColor: 'transparent' }, selected: { borderColor: `${ACCENT}60`, backgroundColor: `${ACCENT}20` }, optionText: { color: MUTED, fontSize: 12, fontWeight: '800' },
   controlLabel: { color: MUTED, fontSize: 11, fontWeight: '700' }, selector: { borderWidth: 1, borderColor: ACCENT, borderRadius: 13, padding: 13, flexDirection: 'row', alignItems: 'center', gap: 8 }, selectorText: { flex: 1, color: TEXT, fontSize: 14, fontWeight: '700' }, options: { borderWidth: 1, borderColor: LINE, borderRadius: 12, overflow: 'hidden' }, choice: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 13 }, choiceText: { flex: 1, fontSize: 13, color: TEXT, fontWeight: '600' },
@@ -120,5 +131,5 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   rankPosition: {color:MUTED,fontSize:10,fontWeight:'700',textAlign:'center',marginLeft:5},
   row: { flexDirection: 'row', alignItems: 'center', gap: 4, borderBottomWidth: 1, borderBottomColor: LINE, paddingVertical: 10 }, value: { flex: 1, flexDirection:'row',alignItems:'center',justifyContent:'center',paddingVertical: 10, paddingHorizontal: 2, borderRadius: 10, borderWidth: 1, borderColor: 'transparent' }, valueText: { color: TEXT, fontSize: 13, fontWeight: '800', textAlign: 'center' }, metric: { flex: 1.7, color: TEXT, fontSize: 11, lineHeight: 17, fontWeight: '700', textAlign: 'center', paddingHorizontal: 3 }, empty: { color: MUTED, fontSize: 13, lineHeight: 20, textAlign: 'center', paddingVertical: 32 },
 });
-  return {ACCENT, LINE, MUTED, TEXT, AWAY, s, themeColor};
+  return {ACCENT, JADE, LINE, SELECTED, MUTED, TEXT, AWAY, s, themeColor};
 });

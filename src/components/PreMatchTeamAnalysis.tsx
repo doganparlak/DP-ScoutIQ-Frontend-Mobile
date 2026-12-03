@@ -2,7 +2,6 @@ import type { PostMatchCardData } from '@/services/matchPool';
 import { createThemedStyles, useThemedStyles, type ThemeColors } from '@/theme';
 import { compactSavedExplanation } from '@/utils/compactSavedExplanation';
 import { formatNarrativeNumbers } from '@/utils/narrativeNumbers';
-import { ShieldAlert, ShieldCheck, Target } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import ActionSpinner from './ActionSpinner';
@@ -18,29 +17,25 @@ type Props = {
 };
 
 export default function PreMatchTeamAnalysis({data, tr, free, onOpenPlans}: Props) {
-  const {ACCENT, s, themeColor} = useThemedStyles(getModuleTheme);
+  const {ACCENT, s} = useThemedStyles(getModuleTheme);
   const {result, error, loading, onRetry} = usePreMatchSection('team_analysis');
   const [teamId, setTeamId] = useState<number>();
   const [width, setWidth] = useState(0);
   const teams = [...data.teams].sort((a, b) => Number(a.location !== 'home') - Number(b.location !== 'home'));
   const team = teams.find(candidate => candidate.id === teamId) ?? teams[0];
-  const awayAccent = themeColor('#38BDF8', 'text');
-  const accent = team?.location === 'away' ? awayAccent : ACCENT;
   const analysis = result?.teams[String(team?.id)];
   const strategy = analysis?.strategy && !result?.compact_strategy
     ? compactSavedExplanation(analysis.strategy)
     : analysis?.strategy;
-  const riskColor = themeColor('#F87171', 'text');
-  const planColor = themeColor('#FCD34D', 'text');
   const sections = [
-    {key: 'strength' as const, title: tr ? 'Güçlü Yönler' : 'Strengths', color: ACCENT, Icon: ShieldCheck},
-    {key: 'weakness' as const, title: tr ? 'Zayıf Yönler & Riskler' : 'Weaknesses & Risks', color: riskColor, Icon: ShieldAlert},
+    {key: 'strength' as const, title: tr ? 'Güçlü Yönler' : 'Strengths'},
+    {key: 'weakness' as const, title: tr ? 'Zayıf Yönler & Riskler' : 'Weaknesses & Risks'},
   ];
   const wide = width >= 580;
 
   return <View style={s.page} onLayout={event => setWidth(Math.round(event.nativeEvent.layout.width))}>
-    <View style={[s.selectorPanel, {borderColor: accent + '80'}]}>
-      <MatchReportSelector
+    <View style={s.selectorPanel}>
+      <MatchReportSelector workspace
         label={tr ? 'Takım Seçimi' : 'Select Team'}
         value={team?.name || '—'}
         imageUrl={team?.image_url}
@@ -48,35 +43,32 @@ export default function PreMatchTeamAnalysis({data, tr, free, onOpenPlans}: Prop
           id: option.id,
           name: option.name,
           detail: option.location === 'away' ? (tr ? 'Deplasman' : 'Away') : (tr ? 'Ev Sahibi' : 'Home'),
-          color: option.location === 'away' ? awayAccent : ACCENT,
         }))}
-        onSelect={setTeamId} accent={accent} tr={tr}
+        onSelect={setTeamId} accent={ACCENT} tr={tr}
       />
     </View>
 
     {loading ? <View style={s.feedback}>
-      <ActionSpinner size={25} color={accent}/>
+      <ActionSpinner size={25} color={ACCENT}/>
       <Text style={s.body}>{tr ? 'Takım analizi hazırlanıyor…' : 'Preparing team analysis…'}</Text>
     </View> : error ? <View style={s.feedback}>
       <Text style={s.body}>{tr ? 'Takım analizi yüklenemedi.' : 'Unable to load team analysis.'}</Text>
       <Pressable accessibilityRole="button" onPress={onRetry} style={s.retry}>
-        <Text style={{color: accent}}>{tr ? 'Tekrar Dene' : 'Try Again'}</Text>
+        <Text style={{color: ACCENT}}>{tr ? 'Tekrar Dene' : 'Try Again'}</Text>
       </Pressable>
     </View> : <>
       <View style={[s.findingsLayout, wide && s.columns]}>
-        {sections.map(({key, title, color, Icon}) => {
+        {sections.map(({key, title}) => {
           const findings = analysis?.findings?.[key]?.slice(0, 2) ?? [];
           return <View key={key} style={wide && s.column}>
             {key === 'weakness' && free
-              ? <TeamReportLockedDetail tr={tr} accent={color} kind="teamRisks" onOpenPlans={onOpenPlans}/>
-              : <View style={[s.section, {borderColor: color + '80', backgroundColor: color + '08'}]}>
-                <View style={[s.sectionHeader, {backgroundColor: color + '0B'}]}>
-                  <Icon size={19} color={color}/>
-                  <Text accessibilityRole="header" style={[s.sectionTitle, {color}]}>{title}</Text>
+              ? <TeamReportLockedDetail tr={tr} kind="teamRisks" onOpenPlans={onOpenPlans}/>
+              : <View style={s.section}>
+                <View style={s.sectionHeader}>
+                  <Text accessibilityRole="header" style={s.sectionTitle}>{title}</Text>
                 </View>
                 <View style={s.findingList}>
-                  {findings.length ? findings.map(finding => <View key={finding.id} style={[s.finding, {borderColor: color + '45'}]}>
-                    <View style={[s.dot, {backgroundColor: color}]}/>
+                  {findings.length ? findings.map(finding => <View key={finding.id} style={s.finding}>
                     <View style={s.findingText}>
                       <Text style={s.findingTitle}>{finding.title}</Text>
                       <Text style={s.body}>{finding.description}</Text>
@@ -89,16 +81,14 @@ export default function PreMatchTeamAnalysis({data, tr, free, onOpenPlans}: Prop
           </View>;
         })}
       </View>
-      <View style={[s.section, {borderColor: planColor + '80', backgroundColor: planColor + '08'}]}>
-        <View style={[s.sectionHeader, {backgroundColor: planColor + '0B'}]}>
-          <Target size={19} color={planColor}/>
-          <Text accessibilityRole="header" style={[s.sectionTitle, {color: planColor}]}>
+      <View style={s.section}>
+        <View style={s.sectionHeader}>
+          <Text accessibilityRole="header" style={s.sectionTitle}>
             {tr ? 'Rakibe Karşı Plan' : 'Plan Against the Opponent'}
           </Text>
         </View>
         <View style={s.findingList}>
-          <View style={[s.finding, {borderColor: planColor + '45'}]}>
-            <View style={[s.dot, {backgroundColor: planColor}]}/>
+          <View style={s.finding}>
             <Text style={[s.findingText, s.body]}>
               {formatNarrativeNumbers(strategy || '—', tr ? 'tr' : 'en')}
             </Text>
@@ -109,24 +99,23 @@ export default function PreMatchTeamAnalysis({data, tr, free, onOpenPlans}: Prop
   </View>;
 }
 
-const getModuleTheme = createThemedStyles(({ACCENT, LINE, MUTED, TEXT, themeColor}: ThemeColors) => {
+const getModuleTheme = createThemedStyles(({JADE: ACCENT, LINE, PANEL, RAIL, TEXT}: ThemeColors) => {
   const s = StyleSheet.create({
     page: {gap: 14},
-    selectorPanel: {padding: 14, borderWidth: 1, borderRadius: 18},
+    selectorPanel: {padding: 14, borderWidth: 1, borderColor: LINE, backgroundColor: PANEL},
     findingsLayout: {gap: 12},
     columns: {flexDirection: 'row'},
     column: {flex: 1, minWidth: 0},
-    section: {flex: 1, borderRadius: 18, borderWidth: 1, overflow: 'hidden'},
-    sectionHeader: {flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 12, paddingHorizontal: 14},
-    sectionTitle: {flex: 1, fontSize: 15, fontWeight: '800'},
+    section: {flex: 1, borderColor: LINE, backgroundColor: PANEL, borderWidth: 1, overflow: 'hidden'},
+    sectionHeader: {backgroundColor: RAIL, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: LINE, flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 12, paddingHorizontal: 14},
+    sectionTitle: {flex: 1, color: TEXT, fontSize: 15, fontWeight: '600'},
     findingList: {padding: 10, gap: 8},
-    finding: {flexDirection: 'row', gap: 10, padding: 11, borderRadius: 12, borderWidth: 1},
-    dot: {width: 6, height: 6, borderRadius: 3, marginTop: 7},
+    finding: {flexDirection: 'row', gap: 10, padding: 11, backgroundColor: RAIL, borderColor: LINE, borderWidth: 1},
     findingText: {flex: 1, minWidth: 0, gap: 4},
     findingTitle: {color: TEXT, fontSize: 14, fontWeight: '800'},
-    body: {color: MUTED, fontSize: 13, lineHeight: 19},
+    body: {color: TEXT, fontSize: 14, lineHeight: 21},
     feedback: {paddingVertical: 40, alignItems: 'center', gap: 14},
-    retry: {borderWidth: 1, borderColor: LINE, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9},
+    retry: {borderWidth: 1, borderColor: LINE, minHeight: 44, justifyContent: 'center', paddingHorizontal: 14},
   });
-  return {ACCENT, s, themeColor};
+  return {ACCENT, s};
 });

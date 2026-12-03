@@ -3,7 +3,7 @@ import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import { useFocusEffect,useIsFocused,useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React,{ useCallback,useState } from 'react';
-import { ScrollView,StyleSheet,View } from 'react-native';
+import { ScrollView,StyleSheet } from 'react-native';
 import { SafeAreaView,useSafeAreaInsets } from 'react-native-safe-area-context';
 
 
@@ -39,6 +39,7 @@ export default function MyProfileScreen() {
   const showBanner = focused && profile?.plan === 'Free' && !tutorial.active;
 
   const loadMe = useCallback(async () => {
+    setProfileLoading(true);
     try {
       const me = await getMe();
       setProfile(me);
@@ -81,9 +82,10 @@ export default function MyProfileScreen() {
     >
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={{ flexGrow: 1, paddingTop: 0, paddingBottom: Math.max(12, insets.bottom) }}
+        contentContainerStyle={[styles.content, { paddingBottom: Math.max(20, insets.bottom) }]}
         accessibilityLabel={t('profileScrollAL', 'Profile content')}
       >
+        <TutorialPageGuide page="panel" onShow={y => scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true })} />
         <Account
           plan={plan}
           profile={profile}
@@ -93,15 +95,11 @@ export default function MyProfileScreen() {
           onOpenPlans={() => rootNav.getParent()?.navigate("ManagePlan")}
           onOpenHelp={() => rootNav.getParent()?.navigate("HelpCenter")}
           navigationLocked={isProfileTutorial}
-        />
-        <View style={styles.tutorialGuide}>
-          <TutorialPageGuide page="panel" onShow={y => scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true })} />
-        </View>
-        <ProfileSummary />
-        {showBanner && <View style={styles.banner}>
-          <InlineBannerSlot canLoad tr={tr} onClose={()=>setBannerPrompt(true)}/>
-        </View>}
-        <AdPrivacyOptions />
+        >
+          <AdPrivacyOptions />
+        </Account>
+        <ProfileSummary key={profile?.id ?? 'loading'} userId={profile?.id} />
+        {showBanner && <InlineBannerSlot canLoad tr={tr} onClose={() => setBannerPrompt(true)} />}
       </ScrollView>
 
       <BannerAdFreePrompt visible={showBanner && bannerPrompt} tr={tr} onClose={()=>setBannerPrompt(false)}
@@ -124,8 +122,7 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
 
   const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: BG },
-  tutorialGuide: { marginHorizontal: 16 },
-  banner: { marginHorizontal: 16 },
+  content: { paddingHorizontal: 16, paddingTop: 16, gap: 20 },
 });
   return {BG, styles, themeColor};
 });

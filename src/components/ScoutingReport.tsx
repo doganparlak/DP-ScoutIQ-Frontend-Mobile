@@ -8,7 +8,7 @@ import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import { toSpiderPoints as comparisonPoints,type EnterpriseMetricUnit } from '@/utils/comparisonRanges';
 import { useNavigation } from '@react-navigation/native';
 import type { TFunction } from 'i18next';
-import { BrickWall,ChevronLeft,ChevronRight,Clock3,CreditCard,DraftingCompass,ListOrdered,LockKeyhole,LogIn,Map as MapIcon,Play,Radar,ShieldAlert,ShieldCheck,Star,Timer,X } from 'lucide-react-native';
+import { BrickWall,ChevronLeft,ChevronRight,DraftingCompass,LockKeyhole,LogIn,Play,ShieldAlert,ShieldCheck,Star,X } from 'lucide-react-native';
 import React,{ useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -18,7 +18,6 @@ LayoutChangeEvent,
 Modal,
 NativeScrollEvent,
 NativeSyntheticEvent,
-Platform,
 Pressable,
 ScrollView,
 StyleSheet,
@@ -26,7 +25,7 @@ Text,
 View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg,{ Defs,Line,LinearGradient,Polygon,Rect,Stop,Text as SvgText } from 'react-native-svg';
+import { ChatPitchMap } from './ChatVisualsBlock';
 import {
 CONTRIBUTION_IMPACT_METRICS,
 DEFENDING_METRICS,
@@ -71,35 +70,10 @@ type ParsedReport = {
 };
 
 type ReportIcon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
-type PageItem = { key: string; title: string; node: React.ReactNode; Icon?: ReportIcon };
+type PageItem = { key: string; title: string; node: React.ReactNode };
 
 type NarrativeSection = 'strengths' | 'weaknesses' | 'conclusion';
 type NarrativeBullet = { title: string; body: string };
-
-type PitchRoleZoneCode = 'GK' | 'LB' | 'RB' | 'CB' | 'LM' | 'RM' | 'CDM' | 'CM' | 'CAM' | 'LW' | 'RW' | 'CF';
-
-type PitchZone = {
-  code: PitchRoleZoneCode;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-};
-
-const PITCH_ROLE_ZONES: PitchZone[] = [
-  { code: 'GK', x: 2, y: 82, w: 52, h: 16 },
-  { code: 'LB', x: 2, y: 60.667, w: 13, h: 21.333 },
-  { code: 'LM', x: 2, y: 39.333, w: 13, h: 21.334 },
-  { code: 'LW', x: 2, y: 18, w: 13, h: 21.333 },
-  { code: 'CB', x: 15, y: 66, w: 26, h: 16 },
-  { code: 'CDM', x: 15, y: 50, w: 26, h: 16 },
-  { code: 'CM', x: 15, y: 34, w: 26, h: 16 },
-  { code: 'CAM', x: 15, y: 18, w: 26, h: 16 },
-  { code: 'RB', x: 41, y: 60.667, w: 13, h: 21.333 },
-  { code: 'RM', x: 41, y: 39.333, w: 13, h: 21.334 },
-  { code: 'RW', x: 41, y: 18, w: 13, h: 21.333 },
-  { code: 'CF', x: 2, y: 2, w: 52, h: 16 },
-];
 
 function roleShortLabel(value?: string) {
   return rolePickerCode(value);
@@ -118,33 +92,6 @@ function normalizePositionCounts(value: unknown): Record<string, number> {
 function normalizePositionNames(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return Array.from(new Set(value.map((item) => roleShortLabel(String(item)).toUpperCase()).filter(Boolean)));
-}
-
-function toPitchZone(value: string): PitchRoleZoneCode | '' {
-  const code = roleShortLabel(value).toUpperCase();
-  if (['GK', 'LB', 'RB', 'CB', 'LM', 'RM', 'CDM', 'CM', 'CAM', 'LW', 'RW', 'CF'].includes(code)) {
-    return code as PitchRoleZoneCode;
-  }
-  return '';
-}
-
-function normalizePitchZoneCounts(counts: Record<string, number>) {
-  return Object.entries(counts).reduce<Partial<Record<PitchRoleZoneCode, number>>>((acc, [role, count]) => {
-    const zone = toPitchZone(role);
-    if (zone) acc[zone] = (acc[zone] || 0) + count;
-    return acc;
-  }, {});
-}
-
-function buildPitchZoneColorValues(zoneCounts: Partial<Record<PitchRoleZoneCode, number>>) {
-  const leftWide = (zoneCounts.LM || 0) + (zoneCounts.LW || 0);
-  const rightWide = (zoneCounts.RM || 0) + (zoneCounts.RW || 0);
-  return PITCH_ROLE_ZONES.reduce<Partial<Record<PitchRoleZoneCode, number>>>((acc, zone) => {
-    if (zone.code === 'LM' || zone.code === 'LW') acc[zone.code] = leftWide;
-    else if (zone.code === 'RM' || zone.code === 'RW') acc[zone.code] = rightWide;
-    else acc[zone.code] = zoneCounts[zone.code] || 0;
-    return acc;
-  }, {});
 }
 
 function firstDefined<T>(...values: T[]): T | undefined {
@@ -205,117 +152,6 @@ function getReportPositionSource(player: PlayerData, report: ScoutingReportRespo
   return { counts, namesSeen, total };
 }
 
-function RoleDistributionPitchMap({ player, report }: { player: PlayerData; report: ScoutingReportResponse }) {
-  const themed = useThemedStyles(getModuleTheme);
-  const {styles, themeColor, PITCH_COLORS} = themed;
-
-  const [pitchSpace, setPitchSpace] = useState({ width: 0, height: 0 });
-  const pitchWidth = Math.max(0, Math.min(pitchSpace.width - 32, pitchSpace.height * 0.56));
-  const { counts, namesSeen, total } = getReportPositionSource(player, report);
-  const zoneCounts = normalizePitchZoneCounts(counts);
-  const activeZones = new Set<string>([
-    ...Object.keys(zoneCounts),
-    ...(Object.keys(zoneCounts).length ? [] : namesSeen.map(toPitchZone).filter(Boolean)),
-  ]);
-
-  if (!activeZones.size) return null;
-
-  const colorValues = buildPitchZoneColorValues(zoneCounts);
-  const max = Math.max(...Object.values(colorValues), ...Object.values(zoneCounts), 0);
-  const roleEntries = Object.entries(counts)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([role, count]) => ({
-      role,
-      pct: total ? Math.round((count / total) * 100) : null,
-    }));
-
-  return (
-    <View style={styles.pitchMapStage}>
-      <View style={styles.pitchRoleList}>
-        {roleEntries.map((entry) => (
-          <View key={entry.role} style={styles.pitchRolePill}>
-            <Text style={styles.pitchRoleCode}>{entry.role}</Text>
-            {entry.pct !== null ? <Text style={styles.pitchRolePct}>{entry.pct}%</Text> : null}
-          </View>
-        ))}
-      </View>
-      <View style={styles.pitchCanvas} onLayout={({nativeEvent: {layout}}) => setPitchSpace({width: layout.width, height: layout.height})}>
-      <View style={styles.pitchFieldRow}>
-      <View style={[styles.pitchMapWrap, {width: pitchWidth, height: pitchWidth / 0.56}]}>
-        <Svg viewBox="0 0 56 100" width="100%" height="100%" preserveAspectRatio="none">
-        <Defs>
-          <LinearGradient id="mobileReportPitchShade" x1="0" x2="0" y1="0" y2="1">
-            <Stop offset="0%" stopColor={PITCH_COLORS.edge} />
-            <Stop offset="50%" stopColor={PITCH_COLORS.center} />
-            <Stop offset="100%" stopColor={PITCH_COLORS.edge} />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="56" height="100" fill="url(#mobileReportPitchShade)" />
-        {PITCH_ROLE_ZONES.map((zone) => {
-          const count = zoneCounts[zone.code] || 0;
-          const colorValue = colorValues[zone.code] || 0;
-          const active = activeZones.has(zone.code) || Boolean(colorValue);
-          const intensity = colorValue && max ? colorValue / max : 0;
-          const percent = count && total ? Math.round((count / total) * 100) : 0;
-          const fill = active ? PITCH_COLORS.active(intensity) : PITCH_COLORS.inactive;
-          const labelX = zone.x + zone.w / 2;
-          const labelY = zone.y + zone.h / 2;
-          const roleY = labelY - (percent ? 3.2 : 0);
-          const percentY = labelY + 4.6;
-          return (
-            <React.Fragment key={zone.code}>
-              <Rect
-                x={zone.x}
-                y={zone.y}
-                width={zone.w}
-                height={zone.h}
-                fill={fill}
-                stroke={PITCH_COLORS.line}
-                strokeWidth={0.42}
-              />
-              <SvgText
-                x={labelX}
-                y={roleY}
-                textAnchor="middle"
-                alignmentBaseline="middle"
-                fill={PITCH_COLORS.label}
-                fontSize="3.45"
-                fontWeight="900"
-              >
-                {zone.code}
-              </SvgText>
-              {percent ? (
-                <SvgText
-                  x={labelX}
-                  y={percentY}
-                  textAnchor="middle"
-                  alignmentBaseline="middle"
-                  fill={PITCH_COLORS.percent}
-                  fontSize="2.75"
-                  fontWeight="900"
-                >
-                  {`${percent}%`}
-                </SvgText>
-              ) : null}
-            </React.Fragment>
-          );
-        })}
-        </Svg>
-      </View>
-      <View style={styles.pitchDirectionSlot}>
-        <View style={[styles.pitchDirectionRail, {height: Math.min(178, pitchWidth / 0.56)}]}>
-          <Svg viewBox="0 0 10 48" width="100%" height="100%" preserveAspectRatio="none">
-            <Line x1="5" y1="43" x2="5" y2="7" stroke={themeColor("rgba(148, 163, 184, 0.74)")} strokeWidth="0.7" strokeLinecap="round" />
-            <Polygon points="5,4.4 3.45,8.6 6.55,8.6" fill={themeColor("rgba(148, 163, 184, 0.74)")} />
-          </Svg>
-        </View>
-      </View>
-      </View>
-      </View>
-    </View>
-  );
-}
-
 const NARRATIVE_FALLBACK_KEYS: Record<NarrativeSection, string[]> = {
   strengths: [
     'narrative_strength_primary_edge',
@@ -370,13 +206,11 @@ function NarrativeBulletRow({
   item,
   index,
   section,
-  color,
   translate,
 }: {
   item: string;
   index: number;
   section: NarrativeSection;
-  color: string;
   translate: TFunction;
 }) {
   const themed = useThemedStyles(getModuleTheme);
@@ -388,14 +222,18 @@ function NarrativeBulletRow({
   const sentences = (body.match(/[\s\S]+?(?:[.!?]+(?=\s|$)|$)/g) ?? [])
     .map(sentence => sentence.trim()).filter(Boolean);
   return (
-    <View style={[styles.narrativeRow, {borderColor: `${color}55`, backgroundColor: `${color}08` }]}>
-      {bullet.title ? <View style={styles.narrativeHeading}><View style={[styles.narrativeMarker, {backgroundColor:color}]} /><Text style={[styles.narrativeTitle, {color}]}>{bullet.title}</Text></View> : null}
-      {sentences.map((sentence, sentenceIndex) => (
-        <View key={sentenceIndex} style={styles.narrativeSentence}>
-          <Text style={[styles.narrativeText, {color}]} accessible={false}>•</Text>
-          <Text style={[styles.narrativeText, styles.narrativeSentenceText]}>{sentence}</Text>
-        </View>
-      ))}
+    <View style={styles.narrativeRow} testID={`player-report-narrative-${section}-${index}`}>
+      {bullet.title && <View style={styles.narrativeHeader}>
+        <Text accessibilityRole="header" style={styles.narrativeTitle}>{bullet.title}</Text>
+      </View>}
+      <View style={[styles.narrativeBody, section !== 'conclusion' && styles.assessmentBody]}>
+        {sentences.length === 1 ? <Text style={styles.narrativeText}>{sentences[0]}</Text> : sentences.map((sentence, sentenceIndex) => (
+          <View key={sentenceIndex} style={styles.narrativeSentence}>
+            <Text style={styles.narrativeBullet} accessible={false}>•</Text>
+            <Text style={[styles.narrativeText, styles.narrativeSentenceText]}>{sentence}</Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -433,6 +271,10 @@ function parseReportText(text: string): ParsedReport {
     weaknesses: weaknessesBlock ? splitBullets(weaknessesBlock) : [],
     conclusion: conclusionBlock ? splitBullets(conclusionBlock) : [],
   };
+}
+
+function hasReportMetric(point: SpiderPoint) {
+  return Number.isFinite(point.value) && Number(point.value) !== 0;
 }
 
 function buildSpiderGroupsFromReport(report: ScoutingReportResponse): Array<{
@@ -474,72 +316,81 @@ function buildSpiderGroupsFromReport(report: ScoutingReportResponse): Array<{
   const groups: Array<{ titleKey: string; fallbackTitle: string; points: SpiderPoint[]; Icon: ReportIcon }> = [];
 
   if (isGK) {
-    const pts = toSpiderPoints(stats, GK_METRICS);
+    const pts = toSpiderPoints(stats, GK_METRICS).filter(hasReportMetric);
     if (pts.length) groups.push({ titleKey: 'goalkeeping', fallbackTitle: 'Goalkeeping', points: pts, Icon: ShieldCheck });
   }
-  const contrib = toSpiderPoints(stats, CONTRIBUTION_IMPACT_METRICS);
+  const contrib = toSpiderPoints(stats, CONTRIBUTION_IMPACT_METRICS).filter(hasReportMetric);
   if (contrib.length) groups.push({ titleKey: 'contribution_impact', fallbackTitle: 'Contribution & Impact', points: contrib, Icon: Star });
 
-  const shooting = toSpiderPoints(stats, SHOOTING_METRICS);
+  const shooting = toSpiderPoints(stats, SHOOTING_METRICS).filter(hasReportMetric);
   if (shooting.length) groups.push({ titleKey: 'shooting', fallbackTitle: 'Shooting & Finishing', points: shooting, Icon: LogIn });
 
-  const passing = toSpiderPoints(stats, PASSING_METRICS);
+  const passing = toSpiderPoints(stats, PASSING_METRICS).filter(hasReportMetric);
   if (passing.length) groups.push({ titleKey: 'passing', fallbackTitle: 'Passing & Delivery', points: passing, Icon: DraftingCompass });
 
-  const defending = toSpiderPoints(stats, DEFENDING_METRICS);
+  const defending = toSpiderPoints(stats, DEFENDING_METRICS).filter(hasReportMetric);
   if (defending.length) groups.push({ titleKey: 'defending', fallbackTitle: 'Defending', points: defending, Icon: BrickWall });
 
-  const errors = toSpiderPoints(stats, ERRORS_DISCIPLINE_METRICS);
+  const errors = toSpiderPoints(stats, ERRORS_DISCIPLINE_METRICS).filter(hasReportMetric);
   if (errors.length) groups.push({ titleKey: 'errors_discipline', fallbackTitle: 'Errors & Discipline', points: errors, Icon: ShieldAlert });
 
   return groups;
 }
 
-function ReportPageHeading({name, imageUrl, title, Icon, accent}: {name: string; imageUrl?: string; title: string; Icon: ReportIcon; accent?: string}) {
-  const themed = useThemedStyles(getModuleTheme);
-  const {ACCENT, styles, DANGER} = themed;
-  accent ??= ACCENT;
-
+function ReportIdentity({ name, imageUrl }: { name: string; imageUrl?: string }) {
+  const { styles } = useThemedStyles(getModuleTheme);
+  const { t } = useTranslation();
   const [imageFailed, setImageFailed] = useState(false);
   useEffect(() => setImageFailed(false), [imageUrl]);
   const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
-  return <View style={[styles.reportHeading, {borderColor:`${accent}40`,backgroundColor:`${accent}0F`} ]}>
+  return (
     <View style={styles.reportPlayer}>
-      <View style={[styles.reportPortraitFrame, {borderColor:accent}]}>
+      <View style={styles.reportPortraitFrame}>
         {imageUrl && !imageFailed
-          ? <Image source={{uri:imageUrl}} resizeMode="contain" onError={()=>setImageFailed(true)} style={styles.reportPortrait}/>
-          : <Text style={[styles.reportPortraitInitials,{color:accent}]}>{initials}</Text>}
+          ? <Image source={{ uri: imageUrl }} resizeMode="contain" onError={() => setImageFailed(true)} style={styles.reportPortrait} />
+          : <Text style={styles.reportPortraitInitials}>{initials}</Text>}
       </View>
-      <View style={styles.reportIdentity}><Text numberOfLines={1} style={styles.reportEyebrow}>SCOUTWISE</Text><Text style={[styles.reportName, accent === DANGER && {color:accent}]}>{name}</Text></View>
+      <View style={styles.reportIdentity}>
+        <Text style={styles.reportLabel}>{t('scoutingReport', 'Scouting Report')}</Text>
+        <Text accessibilityRole="header" style={styles.reportName}>{name}</Text>
+      </View>
     </View>
-    <View style={[styles.reportCategory,{backgroundColor:`${accent}20`}]}><Icon size={17} color={accent}/><Text style={[styles.reportCategoryText,{color:accent}]}>{title}</Text></View>
-  </View>;
+  );
 }
-function ReportToggle({options, value, onChange, accent}: {accent?: string;options: {value:string; label:string; Icon:ReportIcon}[]; value:string; onChange:(value:any)=>void}) {
-  const themed = useThemedStyles(getModuleTheme);
-  const {ACCENT, styles, MUTED, TEXT} = themed;
-  accent ??= ACCENT;
 
- return <View style={styles.metricSwitch}>{options.map(({value:v,label,Icon})=><Pressable key={v} accessibilityRole="button" accessibilityState={{selected:value===v}} onPress={()=>onChange(v)} style={({pressed})=>[styles.metricOption,value===v&&[styles.metricActive,{backgroundColor:`${accent}20`,borderColor:`${accent}70`}],pressed&&{opacity:.8}]}><Icon size={16} color={value===v?accent:MUTED}/><Text style={{color:value===v?TEXT:MUTED,fontSize:13,fontWeight:'700'}}>{label}</Text></Pressable>)}</View>;
+function ReportToggle<Value extends string>({ options, value, onChange, testIDPrefix }: {
+  options: { value: Value; label: string }[];
+  testIDPrefix: string;
+  value: Value;
+  onChange: (value: Value) => void;
+}) {
+  const { styles } = useThemedStyles(getModuleTheme);
+  return (
+    <View style={styles.metricSwitch} accessibilityRole="radiogroup">
+      {options.map(option => (
+        <Pressable key={option.value} testID={`${testIDPrefix}-${option.value}`} accessibilityRole="radio"
+          accessibilityState={{ checked: value === option.value }} onPress={() => onChange(option.value)}
+          style={({ pressed }) => [styles.metricOption, value === option.value && styles.metricActive, pressed && styles.pressed]}>
+          <Text style={[styles.metricOptionLabel, value === option.value && styles.selectedLabel]}>{option.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
 }
 
 type SectionRewardButton = { label: string; loading: boolean; disabled: boolean; onPress: () => void; prepare: () => void };
 
-function LockedInsightCard({ title, message, buttonLabel, onOpenPlans, accent, reward }: {
-  title: string; message: string; buttonLabel: string; onOpenPlans: () => void; accent?: string;
+function LockedInsightCard({ title, message, buttonLabel, onOpenPlans, reward }: {
+  title: string; message: string; buttonLabel: string; onOpenPlans: () => void;
   reward?: SectionRewardButton;
 }) {
   const themed = useThemedStyles(getModuleTheme);
   const {ACCENT, styles} = themed;
-  accent ??= ACCENT;
   useEffect(() => { reward?.prepare(); }, [reward]);
 
-  return <View style={[styles.lockedInsight, {borderColor:`${accent}55`, backgroundColor:`${accent}0A`}]}>
+  return <View style={styles.lockedInsight}>
     <View style={styles.lockedInsightHeading}>
-      <View style={[styles.lockedInsightIcon, {borderColor:`${accent}66`, backgroundColor:`${accent}18`}]}>
-        <LockKeyhole size={17} color={accent} strokeWidth={2.3}/>
-      </View>
-      <Text style={[styles.lockedInsightTitle,{color:accent}]}>{title}</Text>
+      <LockKeyhole size={15} color={ACCENT} /><Text style={styles.lockedInsightTitle}>{title}</Text>
     </View>
     <Text style={styles.lockedInsightText}>{message.split(/\b(PLUS|PRO)\b/gi).map((part, index) =>
       part.toUpperCase() === 'PLUS' ? <Text key={index} style={styles.lockedPlanPlus}>PLUS</Text>
@@ -548,12 +399,11 @@ function LockedInsightCard({ title, message, buttonLabel, onOpenPlans, accent, r
     {reward && <Pressable accessibilityRole="button" accessibilityState={{busy: reward.loading, disabled: reward.disabled}}
       disabled={reward.disabled} onPress={reward.onPress}
       style={({pressed}) => [styles.lockedInsightButton, styles.rewardButton, (pressed || reward.disabled) && {opacity:.82}]}>
-      {reward.loading ? <ActionSpinner size={15} color="#FFF"/> : <Play size={16} color="#FFF" strokeWidth={2.4}/>}
+      {reward.loading ? <ActionSpinner size={15} color={ACCENT}/> : <Play size={16} color={ACCENT} strokeWidth={2.4}/>}
       <Text style={[styles.lockedInsightButtonText, styles.rewardButtonText]}>{reward.label}</Text>
     </Pressable>}
     <Pressable accessibilityRole="button" onPress={onOpenPlans}
       style={({pressed}) => [styles.lockedInsightButton, reward && styles.secondaryPlanButton, pressed && {opacity:.82}]}>
-      {reward && <CreditCard size={16} color="#FFF" strokeWidth={2.2}/>}
       <Text style={[styles.lockedInsightButtonText, reward && styles.secondaryPlanButtonText]}>{buttonLabel}</Text>
     </Pressable>
   </View>;
@@ -567,14 +417,14 @@ function ReportAnalysisState({failed,onRetry}:{failed:boolean;onRetry:()=>void})
  return <View style={styles.analysisState}>{failed?<><Text style={styles.analysisStateText}>{t('reportFailedBody','Could not generate the report. Please try again later.')}</Text><Pressable accessibilityRole="button" onPress={onRetry} style={styles.analysisRetry}><Text style={styles.analysisRetryText}>{t('tryAgain','Try Again')}</Text></Pressable></>:<><ActionSpinner size={27} color={ACCENT}/><Text style={styles.analysisStateText}>{t('generatingReport','Generating report…')}</Text></>}</View>;
 }
 
-function ReportMetricPage({ group, name, imageUrl, report, scope, onScopeChange, role, onRoleChange, unit, onUnitChange, plan, onOpenPlans, reward, percentilesUnlocked }: {
-  group: ReturnType<typeof buildSpiderGroupsFromReport>[number]; name: string; imageUrl?: string; report: ScoutingReportResponse;
+function ReportMetricPage({ group, report, scope, onScopeChange, role, onRoleChange, unit, onUnitChange, plan, onOpenPlans, reward, percentilesUnlocked }: {
+  group: ReturnType<typeof buildSpiderGroupsFromReport>[number]; report: ScoutingReportResponse;
   scope: string; onScopeChange: (scope: string) => void; role: string; onRoleChange: (role: string) => void;
   unit: EnterpriseMetricUnit; onUnitChange: (unit: EnterpriseMetricUnit) => void;
   plan: Plan; onOpenPlans: () => void; reward?: SectionRewardButton; percentilesUnlocked: boolean;
 }) {
   const themed = useThemedStyles(getModuleTheme);
-  const {DANGER, ACCENT, styles, TEXT} = themed;
+  const {styles} = themed;
   const { t, i18n } = useTranslation();
   const tr = i18n.language.startsWith('tr');
   const [view, setView] = useState<'radar' | 'tiles'>('radar');
@@ -585,21 +435,19 @@ function ReportMetricPage({ group, name, imageUrl, report, scope, onScopeChange,
   const competition = scope === 'annual' ? undefined : competitions.find(item => String(item.leagueId) === scope);
   const meta = report.content_json?.metrics_docs?.[0]?.metadata ?? {};
   const stats = Object.entries(meta).flatMap(([metric, value]) => typeof value === 'number' || typeof value === 'string' ? [{metric, value}] : []);
-  const points = comparisonPoints(stats, group.points.map(p=>p.label), {unit});
+  const points = comparisonPoints(stats, group.points.map(point => point.label), {unit}).filter(hasReportMetric);
   const isErrors = group.titleKey === 'errors_discipline';
-  const accent = isErrors && !competition ? DANGER : ACCENT;
-  return <View style={{gap:14, width:'100%'}} onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
-    <ReportPageHeading name={name} imageUrl={imageUrl} title={t(group.titleKey,group.fallbackTitle)} Icon={group.Icon} accent={accent}/>
+  return <View style={styles.metricPage} onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
     <View style={styles.reportControls}>
-      <ReportToggle accent={accent} value={unit} onChange={onUnitChange} options={[
-        {value:'perMatch',label:tr?'Maç Başı':'Per Match',Icon:Clock3},
-        {value:'per90',label:tr?'90 Dakika':'Per 90',Icon:Timer},
-        {value:'total',label:tr?'Toplam':'Total',Icon:ListOrdered},
+      <ReportToggle<EnterpriseMetricUnit> testIDPrefix={`player-report-unit-${group.titleKey}`} value={unit} onChange={onUnitChange} options={[
+        {value:'perMatch',label:tr?'Maç Başı':'Per Match'},
+        {value:'per90',label:tr?'90 Dakika':'Per 90'},
+        {value:'total',label:tr?'Toplam':'Total'},
       ]}/>
-      {!isErrors && !competition && <ReportToggle value={view} onChange={setView} options={[{value:'radar',label:'Radar',Icon:Radar},{value:'tiles',label:tr?'Sayılar':'Numbers',Icon:ListOrdered}]}/>}
+      {!isErrors && !competition && <ReportToggle<'radar' | 'tiles'> testIDPrefix={`player-report-view-${group.titleKey}`} value={view} onChange={setView} options={[{value:'radar',label:'Radar'},{value:'tiles',label:tr?'Sayılar':'Numbers'}]}/>}
     </View>
-    {supportsPercentiles && <ReportPercentileScopeSwitch competitions={competitions} scope={scope} onChange={onScopeChange}/>}
-    {competition ? <ReportPercentileTiles competition={competition} groupKey={group.titleKey} role={role} onRoleChange={onRoleChange}
+    {supportsPercentiles && <ReportPercentileScopeSwitch workspace testIDPrefix={`player-report-scope-${group.titleKey}`} competitions={competitions} scope={scope} onChange={onScopeChange}/>}
+    {competition ? <ReportPercentileTiles workspace competition={competition} groupKey={group.titleKey} role={role} onRoleChange={onRoleChange}
       unit={unit} minimumMinutes={percentiles?.minimumMinutes} metricLimit={percentilesUnlocked ? Infinity : reportPercentileLimit(plan)}
       lockedContent={<LockedInsightCard
         reward={reward}
@@ -608,19 +456,27 @@ function ReportMetricPage({ group, name, imageUrl, report, scope, onScopeChange,
           ? (tr ? 'Pro ile her kategoride sınırsız metrik persentiline erişin.' : 'Get unlimited metric percentiles in every category with Pro.')
           : (tr ? 'Plus ile her kategoride 3 metrik persentili, Pro ile sınırsız erişim.' : 'Get 3 metric percentiles per category with Plus, or unlimited access with Pro.')}
         buttonLabel={t('managePlan', 'Manage Plan')} onOpenPlans={onOpenPlans}
-      />}/> : isErrors ? <ErrorsDisciplineTiles points={points} hideTitle expandable={false} accent={DANGER} framed /> : view==='radar' ? <View style={styles.radarFrame}>
-      <View style={styles.radarAreaHeader}><View style={{flexDirection:'row',alignItems:'center',gap:7}}><Radar size={16} color={ACCENT}/><Text style={styles.radarAreaTitle}>{tr?'Performans Profili':'Performance Profile'}</Text></View><Text style={styles.radarUnit}>{unit==='per90'?'90′':unit==='total'?(tr?'Toplam':'Total'):tr?'Maç Başı':'Per Match'}</Text></View>
-      <SpiderChart hideTitle title={t(group.titleKey,group.fallbackTitle)} points={points} Icon={group.Icon} chartSize={Math.max(0,width-26)} /></View> : points.map(p=><View key={p.label} style={styles.metricTile}><Text style={{color:TEXT,flex:1,fontWeight:'600'}}>{String(t(`metric.${p.label}`,{defaultValue:p.label}))}</Text><Text style={{color:ACCENT,fontWeight:'800',fontSize:17}}>{Number(p.value).toLocaleString(i18n.language,{maximumFractionDigits:2})}{p.label.includes('%')?'%':''}</Text></View>)}
+      />}/> : isErrors ? <ErrorsDisciplineTiles workspace points={points} hideTitle expandable={false} /> : view==='radar' ? <View style={styles.radarFrame}>
+      <View style={styles.radarAreaHeader}>
+        <Text style={styles.radarAreaTitle}>{tr ? 'Performans Profili' : 'Performance Profile'}</Text>
+      </View>
+      <SpiderChart workspace orderByStrength hideTitle title={t(group.titleKey,group.fallbackTitle)} points={points} Icon={group.Icon} chartSize={Math.max(0,width-26)} />
+    </View> : <View style={styles.metricTable}>
+      {points.map(point => <View key={point.label} style={styles.metricTile}>
+        <Text style={styles.metricLabel}>{String(t(`metric.${point.label}`, {defaultValue: point.label}))}</Text>
+        <Text style={styles.metricValue}>{Number(point.value).toLocaleString(i18n.language, {maximumFractionDigits: 2})}{point.label.includes('%') ? '%' : ''}</Text>
+      </View>)}
+    </View>}
   </View>;
 }
 
 export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, hidePlayerActions = false, player, report: initialReport, plan = 'Free', reloadReport, loadReportSection, onReportUpdate }: Props) {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, MUTED, ACCENT, DANGER, TEXT, themeColor} = themed;
+  const {styles, MUTED} = themed;
 
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
-  const [page, setPage] = useState(0);
+  const [activePageKey, setActivePageKey] = useState('player');
   const { t, i18n } = useTranslation();
   const [report,setReport]=useState(initialReport);
   const [rewardToken, setRewardToken] = useState<string | null>(null);
@@ -717,6 +573,10 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
 
   const [pagerWidth, setPagerWidth] = useState<number>(0);
   const listRef = useRef<FlatList<PageItem> | null>(null);
+  const tabsRef = useRef<ScrollView | null>(null);
+  const tabOffsets = useRef<Record<string, { x: number; width: number }>>({});
+  const [tabRailWidth, setTabRailWidth] = useState(0);
+  const visiblePageIndex = useRef(0);
 
   const parsed = useMemo(() => parseReportText(report?.content || ''), [report?.content]);
   const reportDisplayPlayer = useMemo(() => buildReportDisplayPlayer(player, report), [player, report]);
@@ -728,8 +588,12 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
   }, [navigation, onClose]);
 
   useEffect(() => {
-    if (visible) setPage(0);
-  }, [visible, spiderGroups.length]);
+    if (!visible) return;
+    setActivePageKey('player');
+    visiblePageIndex.current = 0;
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    tabsRef.current?.scrollTo({ x: 0, animated: false });
+  }, [visible, initialReport.favorite_player_id, initialReport.language]);
 
   const pages = useMemo<PageItem[]>(() => {
     const playerPage: PageItem = {
@@ -737,7 +601,7 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
       title: t('player', 'Player'),
       node: (
         <View style={styles.playerPage}>
-          <PlayerCard hideActions={hidePlayerActions} player={reportDisplayPlayer} titleAlign="center" beforeFindSimilar={async()=>{onClose();await onBeforeFindSimilar?.();await new Promise<void>(resolve=>setTimeout(resolve,350));}} />
+          <PlayerCard portfolio reportOverview hideActions={hidePlayerActions} player={reportDisplayPlayer} beforeFindSimilar={async()=>{onClose();await onBeforeFindSimilar?.();await new Promise<void>(resolve=>setTimeout(resolve,350));}} />
 
           <Text style={styles.createdByTitle}>
             {!!t('createdByPrefix', { defaultValue: '' }) && (
@@ -755,10 +619,6 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
               </Text>
             )}
           </Text>
-
-          <Text style={styles.reportHint}>
-            {t('tapArrowsToNavigate', 'Tap arrows to navigate the report.')}
-          </Text>
         </View>
       ),
     };
@@ -768,7 +628,6 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
       title: t('strengths', 'Strengths'),
       node: (
         <View style={{ gap: 10 }}>
-          <ReportPageHeading name={reportDisplayPlayer.name} imageUrl={reportDisplayPlayer.meta?.imageUrl} title={t('strengths', 'Strengths')} Icon={ShieldCheck}/>
           {!narrativeReady('strengths') ? <ReportAnalysisState failed={narrativeFailed('strengths')} onRetry={()=>retrySection('strengths')}/> : parsed.strengths.length === 0 ? (
             <Text style={{ color: MUTED }}>
               {t('noStrengthsFound', 'No strengths section found.')}
@@ -780,7 +639,6 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
                 item={s}
                 index={i}
                 section="strengths"
-                color={ACCENT}
                 translate={t}
               />
             ))
@@ -801,7 +659,6 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
       title: t('weakness_concerns', 'Weakness & Concerns'),
       node: (
         <View style={{ gap: 10 }}>
-          <ReportPageHeading name={reportDisplayPlayer.name} imageUrl={reportDisplayPlayer.meta?.imageUrl} title={t('weakness_concerns', 'Weaknesses')} Icon={ShieldAlert} accent={DANGER}/>
           {!narrativeReady('weaknesses') ? <ReportAnalysisState failed={narrativeFailed('weaknesses')} onRetry={()=>retrySection('weaknesses')}/> : parsed.weaknesses.length === 0 ? (
             <Text style={{ color: MUTED }}>
               {t('noConcernsFound', 'No concerns section found.')}
@@ -813,7 +670,6 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
                 item={s}
                 index={i}
                 section="weaknesses"
-                color={DANGER}
                 translate={t}
               />
             ))
@@ -824,7 +680,6 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
             message={t('lockedMoreWeaknessesBody', 'Switch to Plus or Pro to reveal more weaknesses.')}
             buttonLabel={t('managePlan', 'Manage Plan')}
             onOpenPlans={openPlanManagement}
-            accent={DANGER}
           /> : null}
         </View>
       ),
@@ -842,11 +697,10 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
           key: 'pitch-map',
           title: t('pitchMap', 'Pitch Map'),
           node: (
-            <View style={styles.pitchMapPage}>
-              <RoleDistributionPitchMap player={reportDisplayPlayer} report={report} />
-            </View>
+            <ChatPitchMap workspace vertical player={{ ...reportDisplayPlayer,
+              meta: { ...reportDisplayPlayer.meta, positionCounts: pitchSource.counts,
+                positionNamesSeen: pitchSource.namesSeen, positionCountTotal: pitchSource.total } }} />
           ),
-          Icon: MapIcon,
         }
       : null;
 
@@ -862,7 +716,6 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
       title: t('role_usage', 'Role & Usage'),
       node: (
         <View style={{ gap: 10 }}>
-          <ReportPageHeading name={reportDisplayPlayer.name} imageUrl={reportDisplayPlayer.meta?.imageUrl} title={t('role_usage', 'Role & Usage')} Icon={DraftingCompass}/>
           {!narrativeReady('role_usage') ? <ReportAnalysisState failed={narrativeFailed('role_usage')} onRetry={()=>retrySection('role_usage')}/> : roleBullets.length === 0 ? (
             <Text style={{ color: MUTED }}>
               {t('noConclusionFound', 'No conclusion found.')}
@@ -874,7 +727,6 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
                 item={s}
                 index={i}
                 section="conclusion"
-                color={ACCENT}
                 translate={t}
               />
             ))
@@ -894,13 +746,11 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
       const title = i18n.language.startsWith('tr')
         ? possession ? 'Toplu Oyun' : 'Topsuz Oyun'
         : possession ? 'In Possession' : 'Out of Possession';
-      const Icon = possession ? DraftingCompass : ShieldCheck;
       const pageKey = possession ? 'in-possession' : 'out-of-possession';
       const roleKey = (role: string) => JSON.stringify(['role', pageKey, role]);
       return {
-        key: pageKey, title, Icon,
+        key: pageKey, title,
         node: <View style={{ gap: 12 }}>
-          <ReportPageHeading name={reportDisplayPlayer.name} imageUrl={reportDisplayPlayer.meta?.imageUrl} title={title} Icon={Icon} accent={possession ? ACCENT : themeColor('#F59E0B')} />
           <ReportPhaseDistributions
             phases={report.content_json?.phase_distributions || []}
             possession={possession}
@@ -915,25 +765,26 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
     });
     const out: PageItem[] = [playerPage, ...(pitchMapPage ? [pitchMapPage] : []), roleUsagePage, ...phasePages, strengthsPage, weaknessesPage];
 
-    spiderGroups.forEach((g, idx) => {
+    spiderGroups.forEach(g => {
       const title = t(g.titleKey, g.fallbackTitle);
       const hasCompetition = g.titleKey in REPORT_PERCENTILE_METRICS
         && !!reportPercentileCompetition(report.content_json?.domestic_percentiles, percentileScope);
-      const pageKey = `metrics-${idx}`;
+      const pageKey = `metrics-${g.titleKey}`;
       const percentileKey = JSON.stringify(['percentiles', g.titleKey, percentileScope]);
-      const node = <ReportMetricPage group={g} name={reportDisplayPlayer.name} imageUrl={reportDisplayPlayer.meta?.imageUrl} report={report}
+      const node = <ReportMetricPage group={g} report={report}
         plan={plan} onOpenPlans={openPlanManagement}
         reward={hasCompetition ? rewardButton(percentileKey, pageKey) : undefined}
         percentilesUnlocked={isRewardUnlocked(percentileKey)} scope={percentileScope} onScopeChange={setPercentileScope} role={percentileRole} onRoleChange={setPercentileRole}
         unit={metricUnits[g.titleKey] || (hasCompetition ? 'per90' : 'perMatch')}
         onUnitChange={unit => setMetricUnits(current => ({...current, [g.titleKey]: unit}))}/>;
 
-      out.push({ key: pageKey, title, node, Icon: g.Icon });
+      out.push({ key: pageKey, title, node });
     });
 
     return out;
-  }, [reportDisplayPlayer, report, parsed, spiderGroups, t, i18n.language, strengthsUnlocked, weaknessesUnlocked, developmentUnlocked, rewardToken, rewardBusy, canUnlockWithAd, canUnlockNarrative, page, visible, reportVisit, openPlanManagement, plan, analysisReady, analysisFailed, retryReport, retrySection, onClose, onBeforeFindSimilar, hidePlayerActions, themed, percentileScope, percentileRole, metricUnits]);
+  }, [reportDisplayPlayer, report, parsed, spiderGroups, t, i18n.language, strengthsUnlocked, weaknessesUnlocked, developmentUnlocked, rewardToken, rewardBusy, canUnlockWithAd, canUnlockNarrative, visible, reportVisit, openPlanManagement, plan, analysisReady, analysisFailed, retryReport, retrySection, onClose, onBeforeFindSimilar, hidePlayerActions, themed, percentileScope, percentileRole, metricUnits]);
 
+  const page = Math.max(0, pages.findIndex(item => item.key === activePageKey));
   const activeNarrativeSection = pages[page]?.key === 'strengths' ? 'strengths' : pages[page]?.key === 'weaknesses' ? 'weaknesses' : pages[page]?.key === 'conclusion' ? 'role_usage' : null;
   currentPage.current = pages[page]?.key;
   const activeRewardUnlocked = activeNarrativeSection ? isRewardUnlocked(activeNarrativeSection) : false;
@@ -966,131 +817,101 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
     applyReport, retryToken, plan, activeRewardUnlocked, reportVisit]);
 
   const last = pages.length - 1;
-  const canPrev = page > 0;
-  const canNext = page < last;
-
-  const scrollToPage = useCallback(
-    (nextIndex: number, animated = true) => {
-      const idx = Math.max(0, Math.min(last, nextIndex));
-      setPage(idx);
-      if (pagerWidth > 0) {
-        listRef.current?.scrollToIndex({ index: idx, animated });
-      }
-    },
-    [last, pagerWidth]
-  );
-
-  const goPrev = () => scrollToPage(page - 1);
-  const goNext = () => scrollToPage(page + 1);
+  useEffect(() => {
+    if (!visible || !pagerWidth || visiblePageIndex.current === page) return;
+    visiblePageIndex.current = page;
+    listRef.current?.scrollToOffset({ offset: page * pagerWidth, animated: false });
+  }, [visible, page, pagerWidth]);
 
   useEffect(() => {
-    if (visible) {
-      scrollToPage(0, false);
+    const tab = tabOffsets.current[activePageKey];
+    if (visible && tab && tabRailWidth) {
+      tabsRef.current?.scrollTo({ x: Math.max(0, tab.x + tab.width / 2 - tabRailWidth / 2), animated: true });
     }
-  }, [visible, scrollToPage]);
+  }, [visible, activePageKey, tabRailWidth]);
+
+  const scrollToPage = (index: number) => {
+    const next = Math.max(0, Math.min(last, index));
+    visiblePageIndex.current = next;
+    setActivePageKey(pages[next].key);
+    if (pagerWidth > 0) listRef.current?.scrollToOffset({ offset: next * pagerWidth, animated: false });
+  };
 
   const onPagerLayout = (e: LayoutChangeEvent) => {
-    const w = Math.round(e.nativeEvent.layout.width);
-    if (w > 0 && w !== pagerWidth) setPagerWidth(w);
+    const { width } = e.nativeEvent.layout;
+    if (width > 0 && width !== pagerWidth) setPagerWidth(width);
   };
 
   const onSwipeEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (pagerWidth <= 0) return;
-    const x = e.nativeEvent.contentOffset.x;
-    const idx = Math.round(x / pagerWidth);
-    if (idx !== page) setPage(idx);
+    if (!pagerWidth) return;
+    const next = Math.max(0, Math.min(last, Math.round(e.nativeEvent.contentOffset.x / pagerWidth)));
+    visiblePageIndex.current = next;
+    setActivePageKey(pages[next].key);
   };
 
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
-      <View style={[styles.backdrop, { paddingTop: Math.max(14, insets.top), paddingBottom: Math.max(14, insets.bottom) }]}>
-        <View style={styles.card}>
+      <View style={[styles.backdrop, { paddingTop: Math.max(8, insets.top), paddingBottom: Math.max(8, insets.bottom) }]}>
+        <View style={styles.card} testID="player-report-workspace" accessibilityViewIsModal>
           <View style={styles.header}>
-            <View style={styles.headerTitleRow}>
-              {pages[page]?.Icon ? React.createElement(pages[page].Icon as ReportIcon, { size: 18, color: ACCENT, strokeWidth: 2.2 }) : null}
-              <Text style={styles.headerTitle}>
-                {t('scoutingReport', 'Scouting Report')} • {pages[page]?.title ?? ''}
-              </Text>
-            </View>
-
-            <Pressable
-              onPress={onClose}
-              hitSlop={10}
+            <ReportIdentity name={reportDisplayPlayer.name} imageUrl={reportDisplayPlayer.meta?.imageUrl} />
+            <Pressable testID="player-report-close" onPress={onClose} accessibilityRole="button"
               accessibilityLabel={t('closeScoutingReport', 'Close scouting report')}
-              style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}
-            >
-              <X size={22} color={DANGER} />
+              style={({ pressed }) => [styles.navBtn, pressed && styles.pressed]}>
+              <X size={21} color={MUTED} />
             </Pressable>
           </View>
 
-          <View style={styles.headerDivider} />
+          <View style={styles.tabRail} onLayout={event => setTabRailWidth(event.nativeEvent.layout.width)}>
+            <ScrollView ref={tabsRef} horizontal showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.tabs} accessibilityRole="tablist">
+              {pages.map((item, index) => {
+                const selected = index === page;
+                return <Pressable key={item.key} testID={`player-report-tab-${item.key}`} accessibilityRole="tab"
+                  accessibilityState={{ selected }} onPress={() => scrollToPage(index)}
+                  onLayout={event => { tabOffsets.current[item.key] = event.nativeEvent.layout; }}
+                  style={({ pressed }) => [styles.tab, selected && styles.selectedTab, pressed && styles.pressed]}>
+                  <Text style={[styles.tabLabel, selected && styles.selectedLabel]}>{item.title}</Text>
+                </Pressable>;
+              })}
+            </ScrollView>
+          </View>
 
-          <View onLayout={onPagerLayout} style={{ flex: 1, paddingBottom: 65 }}>
-            {pagerWidth > 0 ? (
-              <FlatList
-                ref={listRef}
-                data={pages}
-                keyExtractor={(item) => item.key}
-                horizontal
-                pagingEnabled
-                showsHorizontalScrollIndicator={false}
-                onMomentumScrollEnd={onSwipeEnd}
-                getItemLayout={(_, index) => ({
-                  length: pagerWidth,
-                  offset: pagerWidth * index,
-                  index,
-                })}
-                renderItem={({ item }) => (
-                  <View style={{ width: pagerWidth, height: '100%' }}>
-                    {item.key === 'pitch-map' ? item.node : <ScrollView
-                      contentContainerStyle={{ paddingBottom: 0 }}
-                      showsVerticalScrollIndicator
-                    >
-                      {item.node}
-                    </ScrollView>}
-                  </View>
-                )}
-              />
-            ) : null}
+          <View onLayout={onPagerLayout} style={styles.pager}>
+            {pagerWidth > 0 && <FlatList
+              key={pagerWidth}
+              ref={listRef}
+              data={pages}
+              keyExtractor={item => item.key}
+              horizontal
+              pagingEnabled
+              initialScrollIndex={page}
+              showsHorizontalScrollIndicator={false}
+              onMomentumScrollEnd={onSwipeEnd}
+              getItemLayout={(_, index) => ({ length: pagerWidth, offset: pagerWidth * index, index })}
+              extraData={page}
+              renderItem={({ item, index }) => (
+                <View testID={`player-report-page-${item.key}`} style={{ width: pagerWidth, height: '100%' }}
+                  accessibilityElementsHidden={index !== page} importantForAccessibility={index !== page ? 'no-hide-descendants' : 'auto'}>
+                  {item.key === 'pitch-map'
+                    ? <View style={styles.pitchPageBody}>{item.node}</View>
+                    : <ScrollView contentContainerStyle={styles.pageBody}>{item.node}</ScrollView>}
+                </View>
+              )}
+            />}
           </View>
 
           <View style={styles.footer}>
-            <Pressable
-              onPress={goPrev}
-              disabled={!canPrev}
-              style={({ pressed }) => [
-                styles.navBtn,
-                !canPrev && { opacity: 0.35 },
-                pressed && canPrev && { opacity: 0.85 },
-              ]}
-              accessibilityLabel={t('previousSection', 'Previous section')}
-            >
-              <ChevronLeft size={22} color={TEXT} />
+            <Pressable testID="player-report-prev" accessibilityRole="button" disabled={page === 0}
+              accessibilityLabel={t('previousSection', 'Previous section')} onPress={() => scrollToPage(page - 1)}
+              style={[styles.navBtn, page === 0 && styles.disabled]}>
+              <ChevronLeft size={19} color={MUTED} />
             </Pressable>
-
-            <View style={styles.dots}>
-              {pages.map((p, i) => (
-                <View
-                  key={p.key}
-                  style={[
-                    styles.dot,
-                    i === page ? styles.dotActive : styles.dotInactive,
-                  ]}
-                />
-              ))}
-            </View>
-
-            <Pressable
-              onPress={goNext}
-              disabled={!canNext}
-              style={({ pressed }) => [
-                styles.navBtn,
-                !canNext && { opacity: 0.35 },
-                pressed && canNext && { opacity: 0.85 },
-              ]}
-              accessibilityLabel={t('nextSection', 'Next section')}
-            >
-              <ChevronRight size={22} color={TEXT} />
+            <Text style={styles.footerLabel} numberOfLines={1}>{pages[page]?.title}</Text>
+            <Pressable testID="player-report-next" accessibilityRole="button" disabled={page === last}
+              accessibilityLabel={t('nextSection', 'Next section')} onPress={() => scrollToPage(page + 1)}
+              style={[styles.navBtn, page === last && styles.disabled]}>
+              <ChevronRight size={19} color={MUTED} />
             </Pressable>
           </View>
         </View>
@@ -1104,206 +925,84 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {PITCH_COLORS} = colors;
-  const {CARD, TEXT, MUTED, ACCENT, LINE, DANGER, shadows, themeColor} = colors;
-
-  const styles = StyleSheet.create({
-  reportHeading: { flexDirection:'row', flexWrap:'wrap', alignItems:'center', justifyContent:'space-between', gap:12, padding:14, borderRadius:18, backgroundColor:themeColor('rgba(22,163,74,.06)', 'surface'), borderWidth:1, borderColor:themeColor('rgba(22,163,74,.25)', 'border') },
-  reportPlayer: { flexDirection:'row', alignItems:'center', gap:10, flexGrow:1, flexShrink:1, minWidth:0 },
-  reportPortraitFrame: { width:46, height:52, flexShrink:0, borderRadius:13, borderWidth:1, backgroundColor:themeColor('#122019', 'surface'), padding:2, alignItems:'center', justifyContent:'center', overflow:'hidden' },
-  reportPortrait: { width:'100%', height:'100%', borderRadius:10 },
-  reportPortraitInitials: { fontSize:15, fontWeight:'900' },
-  reportIdentity: { flexGrow:1, flexShrink:1, minWidth:88, gap:5 },
-  reportEyebrow: { color:MUTED, fontSize:9, fontWeight:'800', letterSpacing:1.5 },
-  reportName: { color:TEXT, fontSize:20, fontWeight:'800' },
-  reportCategory: { flexDirection:'row', alignItems:'center', gap:7, paddingHorizontal:10, paddingVertical:8, borderRadius:12, backgroundColor:themeColor('rgba(22,163,74,.13)', 'surface'), maxWidth:'100%' },
-  reportCategoryText: { color:ACCENT, fontSize:12, fontWeight:'800', flexShrink:1 },
-  reportControls: { gap:8, padding:8, borderRadius:18, borderWidth:1, borderColor:LINE, backgroundColor:themeColor('rgba(0,0,0,.12)', 'surface') },
-  metricSwitch: { flexDirection: 'row', borderRadius:12, padding:3, gap:6 },
-  metricOption: { flex:1, flexDirection:'row', justifyContent:'center', gap:7, paddingVertical:10, alignItems:'center', borderRadius:10, borderWidth:1, borderColor:'transparent' },
-  metricActive: { backgroundColor:themeColor('rgba(22,163,74,.13)', 'surface'), borderColor:themeColor('rgba(22,163,74,.45)', 'border') },
-  radarFrame: { width: '100%', alignItems: 'center', borderRadius: 18, borderWidth: 1, borderColor: themeColor('rgba(22,163,74,.45)', 'border'), backgroundColor: CARD, paddingTop: 14, paddingBottom: 8 },
-  radarAreaHeader: { alignSelf:'stretch', flexDirection:'row', flexWrap:'wrap', gap:8, alignItems:'center', justifyContent:'space-between', marginHorizontal:14, paddingBottom:12, borderBottomWidth:1, borderBottomColor:themeColor('rgba(22,163,74,.2)', 'border') },
-  radarAreaTitle: {color:TEXT,fontSize:12,fontWeight:'800'},
-  radarUnit: {color:ACCENT,fontSize:11,fontWeight:'700',backgroundColor:themeColor('rgba(22,163,74,.12)', 'surface'),paddingHorizontal:9,paddingVertical:5,borderRadius:8},
-  metricTile: { flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 14, borderWidth: 1, borderColor: LINE, padding: 14, backgroundColor: themeColor('rgba(22,163,74,.04)', 'surface') },
-  backdrop: {
-    flex: 1,
-    backgroundColor: themeColor('rgba(0,0,0,0.55)', 'surface'),
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 14,
-  },
-  card: {
-    width: '100%',
-    maxWidth: 620,
-    height: '88%',
-    backgroundColor: CARD,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: LINE,
-    padding: 14,
-    ...shadows.card,
-    position: 'relative',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  headerTitleRow: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  headerTitle: {
-    color: TEXT,
-    fontSize: 15,
-    fontWeight: '800',
-    flex: 1,
-  },
-  headerDivider: {
-    height: 1,
-    backgroundColor: LINE,
-    marginVertical: 10,
-  },
-  footer: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
-    bottom: 22,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: LINE,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  navBtn: {
-    width: 44,
-    height: 36,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: LINE,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dots: {
-    flexDirection: 'row',
-    gap: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 99,
-  },
-  dotActive: { backgroundColor: ACCENT },
-  dotInactive: { backgroundColor: LINE },
-
-  playerPage: {
-    gap: 8,
-  },
-  createdByTitle: {
-    textAlign: 'center',
-    marginTop: Platform.OS === 'android' ? 8 : 12,
-    letterSpacing: 0.3,
-    fontSize: 22,
-    lineHeight: 27,
-  },
-  reportHint: {
-    color: MUTED,
-    lineHeight: 18,
-    textAlign: 'center',
-  },
-  createdByPrefix: {
-    color: MUTED,
-    fontWeight: '600',
-  },
-  brandScout: {
-    color: TEXT,
-    fontWeight: '900',
-  },
-  brandWise: {
-    color: ACCENT,
-    fontWeight: '900',
-  },
-  narrativeRow: { gap: 9, padding: 15, borderRadius: 16, borderWidth: 1 },
-  narrativeHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  narrativeMarker: { width: 5, height: 18, borderRadius: 3 },
-  narrativeText: { color: TEXT, fontSize: 14, lineHeight: 22 },
-  narrativeSentence: { flexDirection: "row", gap: 8 },
-  narrativeSentenceText: { flex: 1 },
-  narrativeTitle: { fontWeight: '800', fontSize: 14, flexShrink: 1 },
-  lockedInsight: { gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed' },
-  lockedInsightHeading: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  lockedInsightIcon: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  lockedInsightTitle: { flex: 1, fontSize: 14, fontWeight: '900' },
-  lockedInsightText: { color: MUTED, fontSize: 13, lineHeight: 19, fontWeight: '600' },
-  lockedPlanPlus: { color: themeColor('#38BDF8', 'text'), fontWeight: '900' },
-  lockedPlanPro: { color: ACCENT, fontWeight: '900' },
-  lockedInsightButton: { minHeight: 42, borderRadius: 12, borderWidth: 1, borderColor: ACCENT, backgroundColor: themeColor('rgba(22,163,74,0.14)', 'surface'), alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  lockedInsightButtonText: { color: ACCENT, fontSize: 12, fontWeight: '900', textTransform: 'uppercase' },
-  rewardButton: { flexDirection: 'row', gap: 8, backgroundColor: '#166534', borderColor: '#166534' },
-  rewardButtonText: { color: '#FFF', textTransform: 'none' },
-  secondaryPlanButton: { flexDirection: 'row', gap: 8, backgroundColor: '#1E40AF', borderColor: '#3B82F6' },
-  secondaryPlanButtonText: { color: '#FFF', textTransform: 'none' },
-  analysisState:{minHeight:180,alignItems:'center',justifyContent:'center',gap:13,padding:18,borderWidth:1,borderColor:LINE,borderRadius:16,backgroundColor:themeColor('rgba(255,255,255,.02)', 'surface')},
-  analysisStateText:{color:MUTED,fontSize:13,lineHeight:20,fontWeight:'600',textAlign:'center'},
-  analysisRetry:{minHeight:42,borderWidth:1,borderColor:ACCENT,borderRadius:12,paddingHorizontal:20,alignItems:'center',justifyContent:'center'},
-  analysisRetryText:{color:ACCENT,fontSize:12,fontWeight:'900'},
-  pitchMapPage: { flex: 1, width: '100%', minHeight: 0 },
-  pitchMapStage: { flex: 1, width: '100%', gap: 12 },
-  pitchRoleList: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 7 },
-  pitchCanvas: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' },
-  pitchFieldRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  pitchRolePill: {
-    minHeight: 25,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: LINE,
-    backgroundColor: themeColor('rgba(255,255,255,0.035)', 'surface'),
-    paddingHorizontal: 7,
-    paddingVertical: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 4,
-  },
-  pitchRoleCode: {
-    color: ACCENT,
-    fontSize: 11,
-    fontWeight: '900',
-  },
-  pitchRolePct: {
-    color: MUTED,
-    fontSize: 10.5,
-    fontWeight: '900',
-  },
-  pitchDirectionSlot: {
-    width: 22,
-    alignItems: 'center',
-  },
-  pitchDirectionRail: {
-    width: 22,
-    height: 178,
-    marginTop: 0,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: LINE,
-    backgroundColor: themeColor('rgba(255,255,255,0.052)', 'surface'),
-    overflow: 'hidden',
-  },
-  pitchMapWrap: {
-    overflow: 'hidden',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: themeColor('rgba(167, 199, 172, 0.55)', 'border'),
-    backgroundColor: themeColor('#092E19', 'surface'),
-  },
-});
-  return {PITCH_COLORS, CARD, TEXT, MUTED, ACCENT, LINE, DANGER, shadows, styles, themeColor};
+  const { BG, CARD, TEXT, MUTED, JADE, LINE, PANEL, RAIL, SELECTED } = colors;
+  return {
+    MUTED, ACCENT: JADE,
+    styles: StyleSheet.create({
+      backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,.60)', alignItems: 'center', paddingHorizontal: 8 },
+      card: { flex: 1, minHeight: 0, width: '100%', maxWidth: 680, backgroundColor: BG, borderWidth: 1, borderColor: LINE },
+      header: { minHeight: 62, paddingLeft: 12, paddingRight: 4, paddingVertical: 8, flexDirection: 'row',
+        alignItems: 'center', justifyContent: 'space-between', gap: 8, borderBottomWidth: 1, borderColor: LINE, backgroundColor: RAIL },
+      reportPlayer: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
+      reportPortraitFrame: { width: 38, height: 42, flexShrink: 0, borderWidth: 1, borderColor: LINE,
+        backgroundColor: PANEL, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+      reportPortrait: { width: '100%', height: '100%' },
+      reportPortraitInitials: { color: JADE, fontSize: 13, fontWeight: '700' },
+      reportIdentity: { flex: 1, minWidth: 0, gap: 2 },
+      reportLabel: { color: MUTED, fontSize: 12, fontWeight: '500' },
+      reportName: { color: TEXT, fontSize: 17, fontWeight: '600' },
+      navBtn: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+      pressed: { opacity: 0.75 },
+      disabled: { opacity: 0.35 },
+      tabRail: { backgroundColor: RAIL, borderBottomWidth: 1, borderColor: LINE },
+      tabs: { paddingHorizontal: 8, alignItems: 'stretch' },
+      tab: { justifyContent: 'center', alignItems: 'center', minHeight: 46, paddingHorizontal: 10, paddingVertical: 8,
+        borderBottomWidth: 2, borderColor: 'transparent' },
+      selectedTab: { borderColor: JADE, backgroundColor: SELECTED },
+      tabLabel: { color: MUTED, fontSize: 12, fontWeight: '600' },
+      selectedLabel: { color: JADE },
+      pager: { flex: 1, minHeight: 0 },
+      pageBody: { padding: 12, paddingBottom: 16 },
+      pitchPageBody: { flex: 1, minHeight: 0, padding: 12 },
+      footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4,
+        borderTopWidth: 1, borderColor: LINE, backgroundColor: RAIL },
+      footerLabel: { flex: 1, color: MUTED, fontSize: 12, textAlign: 'center' },
+      playerPage: { gap: 14 },
+      createdByTitle: { color: MUTED, fontSize: 12, lineHeight: 18, textAlign: 'center' },
+      createdByPrefix: { color: MUTED },
+      brandScout: { color: TEXT, fontWeight: '600' },
+      brandWise: { color: JADE, fontWeight: '600' },
+      metricPage: { gap: 10, width: '100%' },
+      reportControls: { gap: 7, padding: 8, borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+      metricSwitch: { flexDirection: 'row', gap: 4 },
+      metricOption: { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', padding: 6, borderWidth: 1, borderColor: LINE, backgroundColor: CARD },
+      metricActive: { backgroundColor: SELECTED, borderColor: JADE },
+      metricOptionLabel: { color: MUTED, fontSize: 12, fontWeight: '600', textAlign: 'center' },
+      radarFrame: { width: '100%', alignItems: 'center', borderWidth: 1, borderColor: LINE, backgroundColor: PANEL, paddingBottom: 8 },
+      radarAreaHeader: { alignSelf: 'stretch', padding: 12, borderBottomWidth: 1, borderColor: LINE, backgroundColor: RAIL },
+      radarAreaTitle: { color: TEXT, fontSize: 14, fontWeight: '600' },
+      metricTable: { backgroundColor: PANEL, borderWidth: 1, borderColor: LINE },
+      metricTile: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: LINE },
+      metricLabel: { color: TEXT, flex: 1, fontSize: 13 },
+      metricValue: { color: JADE, fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
+      narrativeRow: { borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+      narrativeHeader: { paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1, borderColor: LINE, backgroundColor: RAIL },
+      narrativeBody: { padding: 14, gap: 9 },
+      assessmentBody: { minHeight: 94 },
+      narrativeText: { color: TEXT, fontSize: 15, lineHeight: 23 },
+      narrativeBullet: { color: JADE, fontSize: 14, lineHeight: 21 },
+      narrativeSentence: { flexDirection: 'row', gap: 8 },
+      narrativeSentenceText: { flex: 1 },
+      narrativeTitle: { color: TEXT, fontSize: 15, fontWeight: '600' },
+      lockedInsight: { gap: 10, padding: 12, borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+      lockedInsightHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+      lockedInsightTitle: { flex: 1, color: TEXT, fontSize: 14, fontWeight: '600' },
+      lockedInsightText: { color: MUTED, fontSize: 13, lineHeight: 19 },
+      lockedPlanPlus: { color: TEXT, fontWeight: '600' },
+      lockedPlanPro: { color: JADE, fontWeight: '600' },
+      lockedInsightButton: { minHeight: 44, borderWidth: 1, borderColor: JADE, backgroundColor: SELECTED,
+        alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+      lockedInsightButtonText: { color: JADE, fontSize: 13, fontWeight: '600', textAlign: 'center' },
+      rewardButton: { flexDirection: 'row', gap: 7 },
+      rewardButtonText: { color: JADE },
+      secondaryPlanButton: { backgroundColor: CARD, borderColor: LINE },
+      secondaryPlanButtonText: { color: TEXT },
+      analysisState: { minHeight: 140, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12,
+        borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+      analysisStateText: { color: MUTED, fontSize: 13, lineHeight: 20, textAlign: 'center' },
+      analysisRetry: { minHeight: 44, borderWidth: 1, borderColor: LINE, backgroundColor: SELECTED,
+        paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+      analysisRetryText: { color: JADE, fontSize: 13, fontWeight: '600' },
+    }),
+  };
 });

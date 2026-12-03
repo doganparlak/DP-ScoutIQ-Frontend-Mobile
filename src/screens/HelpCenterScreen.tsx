@@ -2,20 +2,12 @@ import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import {
-BarChart3,BookMarked,BookOpenCheck,CalendarSearch,ChevronDown,CircleHelp,
-ClipboardList,CreditCard,Database,
-Gem,
-GitCompareArrows,
-Goal,
-LayoutDashboard,
-Search,Shield,ShieldCheck,Table2,Target,Trash2,
-Trophy,UserRound,UsersRound,
-} from 'lucide-react-native';
+import { ArrowLeft, ChevronDown, ChevronRight, X } from 'lucide-react-native';
+import { normalizeSearchText, optionMatchesSearch } from '@/utils/searchSuggestions';
 import React,{ useEffect,useMemo,useRef,useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-Alert,Linking,Platform,
+Alert,KeyboardAvoidingView,Linking,Platform,
 Pressable,
 ScrollView,
 StyleSheet,
@@ -31,7 +23,8 @@ import type { RootStackParamList } from '@/types';
 
 type RootNav = NativeStackNavigationProp<RootStackParamList>;
 type TabKey = 'how' | 'reach' | 'account';
-type HelpGuide = { key: string; group: string; title: string; Icon: typeof Search; summary: string; steps: string[] };
+type HelpGuide = { key: string; title: string; summary: string; steps: string[] };
+type HelpGroup = { key: string; title: string; guides: HelpGuide[] };
 
 const LEGAL_URLS = {
   en: {
@@ -48,7 +41,7 @@ const LEGAL_URLS = {
 
 export default function HelpCenter() {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, ACCENT, MUTED, DANGER_DARK, DANGER, themeColor} = themed;
+  const {styles, JADE, MUTED} = themed;
 
   const nav = useNavigation<RootNav>();
   const { t, i18n } = useTranslation();
@@ -58,11 +51,14 @@ export default function HelpCenter() {
   Platform.OS === 'ios' ? LEGAL_URLS.iosTerms : LEGAL_URLS[lang].terms;
 
   const [selected, setSelected] = useState<TabKey>('how');
-  const [expandedGuide, setExpandedGuide] = useState('panel');
+  const [expandedGuide, setExpandedGuide] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
   const [message, setMessage] = useState('');
   const [sentMessage, setSentMessage] = useState<string | null>(null);
   const [hasSentThisLogin, setHasSentThisLogin] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [sending, setSending] = useState(false);
+  const sendLock = useRef(false);
   const inputRef = useRef<TextInput>(null);
 
   useEffect(() => {
@@ -133,6 +129,7 @@ export default function HelpCenter() {
   };
 
   const onSendMessage = async () => {
+    if (sendLock.current) return;
     if (hasSentThisLogin) {
       Alert.alert(t('limitReached', 'Limit reached'), t('oneMsgPerLogin', 'You can send one message per login.'));
       return;
@@ -142,6 +139,8 @@ export default function HelpCenter() {
       Alert.alert(t('messageRequired', 'Message required'), t('pleaseWriteMessage', 'Please write a brief message so we can help.'));
       return;
     }
+    sendLock.current = true;
+    setSending(true);
     try {
       await sendReachOut(clean);
       Alert.alert(t('messageSent', 'Message sent'), t('weWillFollowUp', 'We will get back to you shortly.'));
@@ -152,6 +151,9 @@ export default function HelpCenter() {
       await AsyncStorage.setItem('reachout_sent_this_login', '1');
     } catch (e: any) {
       Alert.alert(t('sendFailed', 'Send failed'), String(e?.message || t('tryAgain', 'Please try again.')));
+    } finally {
+      sendLock.current = false;
+      setSending(false);
     }
   };
 
@@ -164,308 +166,193 @@ export default function HelpCenter() {
     [t],
   );
 
-  const guides = useMemo<HelpGuide[]>(() => [
-    { key: 'panel', group: t('navigationWorkspace', 'YOUR WORKSPACE'), title: t('tabProfile', 'Panel'), Icon: LayoutDashboard, summary: t('helpGuidePanelSummary'), steps: [t('helpGuidePanel1'), t('helpGuidePanel2'), t('helpGuidePanel3')] },
-    { key: 'pro', group: t('navigationWorkspace', 'YOUR WORKSPACE'), title: t('tabScoutWisePro', 'ScoutWise Pro'), Icon: Gem, summary: t('helpGuideProSummary'), steps: [t('helpGuidePro1'), t('helpGuidePro2'), t('helpGuidePro3'), t('helpGuidePro4'), t('helpGuidePro5')] },
-    { key: 'matchPool', group: t('navigationWorkspace', 'YOUR WORKSPACE'), title: t('matchPoolWorkspace', 'Match Center'), Icon: CalendarSearch, summary: t('helpGuideMatchPoolSummary'), steps: [t('helpGuideMatchPool1'), t('helpGuideMatchPool2'), t('helpGuideMatchPool3'), t('helpGuideMatchPool4'), t('helpGuidePreMatchForecast'), t('helpGuideMatchForecastAccess'), t('helpGuidePostMatchForecast')] },
-    { key: 'weekly', group: t('interactionCenter', 'INTERACTION CENTER'), title: t('tabWeeklySearches', 'Weekly Searches'), Icon: Search, summary: t('helpGuideWeeklySummary'), steps: [t('helpGuideWeekly1'), t('helpGuideWeekly2')] },
-    { key: 'scorePrediction', group: t('interactionCenter', 'INTERACTION CENTER'), title: t('scorePredictionTitle'), Icon: Goal, summary: t('scorePredictionHelpSummary'), steps: [t('scorePredictionGuide1'), t('scorePredictionGuide2')] },
-    { key: 'daily', group: t('interactionCenter', 'INTERACTION CENTER'), title: t('dailyScoutChallengeTitle', 'Player Discovery League'), Icon: Target, summary: t('helpGuideDailySummary'), steps: [t('helpGuideDaily1'), t('helpGuideDaily2'), t('helpGuideDaily3'), t('helpGuideDaily4')] },
-    { key: 'playerPool', group: t('dataCenter', 'DATA CENTER'), title: t('tabPlayerPool', 'Player Pool'), Icon: UserRound, summary: t('helpGuidePlayerPoolSummary'), steps: [t('helpGuidePlayerPool1'), t('helpGuidePlayerPool2'), t('helpGuidePlayerPool3')] },
-    { key: 'teamPool', group: t('dataCenter', 'DATA CENTER'), title: t('teamPoolWorkspace', 'Team Pool'), Icon: Shield, summary: t('helpGuideTeamPoolSummary'), steps: [t('helpGuideTeamPool1'), t('helpGuideTeamPool2'), t('helpGuideTeamPool3'), t('helpGuideTeamPool4')] },
-    { key: 'leaguePool', group: t('dataCenter', 'DATA CENTER'), title: t('leaguePoolWorkspace', 'League Pool'), Icon: Trophy, summary: t('helpGuideLeaguePoolSummary'), steps: [t('helpGuideLeaguePool1'), t('helpGuideLeaguePool2'), t('helpGuideLeaguePool3'), t('helpGuideLeaguePool4')] },
-    { key: 'seasonData', group: t('dataCenter', 'DATA CENTER'), title: t('seasonDataWorkspace', 'Season Data'), Icon: Database, summary: t('helpGuideSeasonSummary'), steps: [t('helpGuideSeason1'), t('helpGuideSeason2'), t('helpGuideSeason3')] },
-    { key: 'playerPortfolio', group: t('portfolioCenter', 'PORTFOLIO CENTER'), title: t('portfolioWorkspace', 'Player Portfolio'), Icon: ClipboardList, summary: t('helpGuidePlayerPortfolioSummary'), steps: [t('helpGuidePlayerPortfolio1'), t('helpGuidePlayerPortfolio2'), t('helpGuidePlayerPortfolio3')] },
-    { key: 'teamPortfolio', group: t('portfolioCenter', 'PORTFOLIO CENTER'), title: t('teamPortfolioWorkspace', 'Team Portfolio'), Icon: ShieldCheck, summary: t('helpGuideTeamPortfolioSummary'), steps: [t('helpGuideTeamPortfolio1'), t('helpGuideTeamPortfolio2'), t('helpGuideTeamPortfolio3')] },
-    { key: 'matchPortfolio', group: t('portfolioCenter', 'PORTFOLIO CENTER'), title: t('matchPortfolioWorkspace', 'Match Portfolio'), Icon: BookMarked, summary: t('helpGuideMatchPortfolioSummary'), steps: [t('helpGuideMatchPortfolio1'), t('helpGuideMatchPortfolio2'), t('helpGuideMatchPortfolio3'), t('helpGuidePreMatchForecast'), t('helpGuidePostMatchForecast')] },
-    { key: 'matchup', group: t('analysisCenter', 'ANALYSIS CENTER'), title: t('matchupWorkspace', 'Matchup Center'), Icon: GitCompareArrows, summary: t('helpGuideMatchupSummary'), steps: [t('helpGuideMatchup1'), t('helpGuideMatchup2'), t('helpGuideMatchup3')] },
-    { key: 'similarPlayers', group: t('analysisCenter', 'ANALYSIS CENTER'), title: t('similarPlayersWorkspace', 'Similar Player Center'), Icon: UsersRound, summary: t('helpGuideSimilarSummary'), steps: [t('helpGuideSimilar1'), t('helpGuideSimilar2'), t('helpGuideSimilar3')] },
-    { key: 'teamAnalysis', group: t('analysisCenter', 'ANALYSIS CENTER'), title: t('teamAnalysisWorkspace', 'Team Analysis Center'), Icon: BarChart3, summary: t('helpGuideTeamAnalysisSummary'), steps: [t('helpGuideTeamAnalysis1'), t('helpGuideTeamAnalysis2'), t('helpGuideTeamAnalysis3')] },
-    { key: 'leaguePerformance', group: t('analysisCenter', 'ANALYSIS CENTER'), title: t('leaguePerformanceWorkspace', 'League Analysis Center'), Icon: Table2, summary: t('helpGuideLeaguePerformanceSummary'), steps: [t('helpGuideLeaguePerformance1'), t('helpGuideLeaguePerformance2'), t('helpGuideLeaguePerformance3')] },
-    { key: 'plan', group: t('settingsGroup', 'SETTINGS'), title: t('managePlan', 'Manage Plan'), Icon: CreditCard, summary: t('helpGuidePlanSummary'), steps: [t('helpGuidePlan1'), t('helpGuidePlan2')] },
-    { key: 'help', group: t('settingsGroup', 'SETTINGS'), title: t('helpCenter', 'Help Center'), Icon: CircleHelp, summary: t('helpGuideHelpSummary'), steps: [t('helpGuideHelp1'), t('helpGuideHelp2'), t('helpGuideHelp3')] },
-  ], [t]);
+  const groups = useMemo<HelpGroup[]>(() => {
+    const guide = (key: string, title: string, summary: string, steps: string[]): HelpGuide =>
+      ({ key, title: t(title), summary: t(summary), steps: steps.map(step => t(step)) });
+    return [
+      {
+        key: 'workspace', title: t('helpGuideWorkspace'), guides: [
+          guide('panel', 'tabProfile', 'helpGuidePanelSummary', ['helpGuidePanel1', 'helpGuidePanel2', 'helpGuidePanel3']),
+          guide('pro', 'tabScoutWisePro', 'helpGuideProSummary', [
+            'helpGuidePro1', 'helpGuidePro2', 'helpGuideProFit', 'helpGuidePro3', 'helpGuidePro4', 'helpGuideProTrial', 'helpGuidePro5',
+          ]),
+        ],
+      },
+      {
+        key: 'explore', title: t('exploreTitle'), guides: [
+          guide('playerPool', 'portfolioPlayers', 'helpGuidePlayerPoolSummary', ['helpGuidePlayerPool1', 'helpGuidePlayerPool2', 'helpGuidePlayerPool3']),
+          guide('seasonData', 'seasonDataWorkspace', 'helpGuideSeasonSummary', ['helpGuideSeason1', 'helpGuideSeason2', 'helpGuideSeason3']),
+          guide('teamPool', 'portfolioTeams', 'helpGuideTeamPoolSummary', ['helpGuideTeamPool1', 'helpGuideTeamPool2', 'helpGuideTeamPool3', 'helpGuideTeamPool4']),
+          guide('teamAnalysis', 'teamAnalysisWorkspace', 'helpGuideTeamAnalysisSummary', ['helpGuideTeamAnalysis1', 'helpGuideTeamAnalysis2', 'helpGuideTeamAnalysis3']),
+          guide('leaguePool', 'exploreLeagues', 'helpGuideLeaguePoolSummary', ['helpGuideLeaguePool1', 'helpGuideLeaguePool2', 'helpGuideLeaguePool3', 'helpGuideLeaguePool4']),
+          guide('leaguePerformance', 'leaguePerformanceWorkspace', 'helpGuideLeaguePerformanceSummary', ['helpGuideLeaguePerformance1', 'helpGuideLeaguePerformance2', 'helpGuideLeaguePerformance3']),
+          guide('matchPool', 'portfolioMatches', 'helpGuideMatchPoolSummary', [
+            'helpGuideMatchPool1', 'helpGuideMatchPool2', 'helpGuideMatchPool3', 'helpGuideMatchPool4', 'helpGuidePreMatchForecast', 'helpGuideMatchForecastAccess', 'helpGuidePostMatchForecast',
+          ]),
+        ],
+      },
+      {
+        key: 'portfolio', title: t('portfolioTitle'), guides: [
+          guide('playerPortfolio', 'portfolioWorkspace', 'helpGuidePlayerPortfolioSummary', ['helpGuidePlayerPortfolio1', 'helpGuidePlayerPortfolio2', 'helpGuidePlayerPortfolio3', 'helpGuideLineup']),
+          guide('teamPortfolio', 'teamPortfolioWorkspace', 'helpGuideTeamPortfolioSummary', ['helpGuideTeamPortfolio1', 'helpGuideTeamPortfolio2', 'helpGuideTeamPortfolio3']),
+          guide('matchPortfolio', 'matchPortfolioWorkspace', 'helpGuideMatchPortfolioSummary', ['helpGuideMatchPortfolio1', 'helpGuideMatchPortfolio2', 'helpGuideMatchPortfolio3']),
+        ],
+      },
+      {
+        key: 'compare', title: t('compareWorkspace'), guides: [
+          guide('matchup', 'matchupWorkspace', 'helpGuideMatchupSummary', ['helpGuideMatchup1', 'helpGuideMatchup2', 'helpGuideMatchup3']),
+          guide('similarPlayers', 'similarPlayersWorkspace', 'helpGuideSimilarSummary', ['helpGuideSimilar1', 'helpGuideSimilar2', 'helpGuideSimilar3']),
+        ],
+      },
+      {
+        key: 'engagement', title: t('interactionCenter'), guides: [
+          guide('weekly', 'tabWeeklySearches', 'helpGuideWeeklySummary', ['helpGuideWeekly1', 'helpGuideWeekly2']),
+          guide('scorePrediction', 'scorePredictionTitle', 'scorePredictionHelpSummary', ['scorePredictionGuide1', 'scorePredictionGuide2']),
+          guide('daily', 'dailyScoutChallengeTitle', 'helpGuideDailySummary', ['helpGuideDaily1', 'helpGuideDaily2', 'helpGuideDaily3', 'helpGuideDaily4']),
+        ],
+      },
+      {
+        key: 'account', title: t('accountSettings'), guides: [
+          guide('plan', 'managePlan', 'helpGuidePlanSummary', ['helpGuidePlan1', 'helpGuidePlan2']),
+          guide('help', 'helpCenter', 'helpGuideHelpSummary', ['helpGuideHelp1', 'helpGuideHelp2', 'helpGuideHelp3']),
+        ],
+      },
+    ];
+  }, [t]);
+  const normalizedQuery = normalizeSearchText(query);
+  const visibleGroups = normalizedQuery ? groups.map(group => ({
+    ...group,
+    guides: group.guides.filter(guide => optionMatchesSearch([group.title, guide.title, guide.summary, ...guide.steps].join(' '), normalizedQuery)),
+  })).filter(group => group.guides.length) : groups;
 
   return (
-    <SafeAreaView style={styles.safe} edges={[]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => (nav as any).navigate('Profile', { screen: 'MyProfile' })}
-          style={({ pressed }) => [styles.back, { opacity: pressed ? 0.7 : 1 }]}
-          accessibilityLabel={t('backToProfile', 'Back to Profile')}
-        >
-          <Text style={styles.backIcon}>←</Text>
-          <Text style={styles.backText}>{t('myProfile', 'My Profile')}</Text>
+    <SafeAreaView style={styles.safe} edges={[]} testID="help-workspace">
+      <View style={styles.toolbar}>
+        <Pressable testID="help-back-panel" accessibilityRole="button" accessibilityLabel={t('backToProfile', 'Back to Panel')}
+          onPress={() => (nav as any).navigate('Profile', { screen: 'MyProfile' })} style={styles.back}>
+          <ArrowLeft size={16} color={JADE} /><Text style={styles.actionText}>{t('tabProfile', 'Panel')}</Text>
         </Pressable>
-        <Text style={styles.title}>{t('helpCenter', 'Help Center')}</Text>
       </View>
-
-      {/* Segmented top options */}
-      <View style={styles.segmentWrap}>
-        {tabs.map(ti => {
-          const active = selected === ti.key;
-          return (
-            <Pressable
-              key={ti.key}
-              onPress={() => setSelected(ti.key)}
-              style={({ pressed }) => [
-                styles.segmentBtn,
-                active ? styles.segmentBtnActive : styles.segmentBtnIdle,
-                pressed && { transform: [{ scale: 0.98 }] },
-              ]}
-              accessibilityLabel={ti.label}
-            >
-              <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{ti.label}</Text>
-            </Pressable>
-          );
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {tabs.map(tab => {
+          const active = selected === tab.key;
+          return <Pressable key={tab.key} testID={`help-tab-${tab.key}`} accessibilityRole="tab" accessibilityState={{selected: active}}
+            onPress={() => setSelected(tab.key)} style={[styles.tab, active && styles.selectedTab]}>
+            <Text style={[styles.tabText, active && styles.actionText]}>{tab.label}</Text>
+          </Pressable>;
         })}
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* HOW TO USE */}
-        {selected === 'how' && (
-          <View style={styles.guideShell}>
-            <View style={styles.guideHero}>
-              <View style={styles.guideHeroIcon}><BookOpenCheck size={25} color={ACCENT} /></View>
-              <View style={{ flex: 1, gap: 5 }}>
-                <Text style={styles.guideHeroTitle}>{t('helpGuideTitle', 'ScoutWise Guide')}</Text>
-                <Text style={styles.guideHeroText}>{t('helpGuideIntro', 'Choose a page to learn what it does and the quickest way to use it.')}</Text>
+      <KeyboardAvoidingView style={styles.scroll} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView key={selected} style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {selected === 'how' && <>
+            <View style={styles.searchRow}>
+              <TextInput testID="help-guide-search" accessibilityLabel={t('helpGuideSearch')} placeholder={t('helpGuideSearch')}
+                placeholderTextColor={MUTED} value={query} onChangeText={setQuery} autoCorrect={false} returnKeyType="search" style={styles.search} />
+              {!!query && <Pressable accessibilityRole="button" accessibilityLabel={t('portfolioClear', 'Clear')}
+                onPress={() => setQuery('')} style={styles.clear}><X size={18} color={MUTED} /></Pressable>}
+            </View>
+            {!visibleGroups.length && <Text style={styles.description} accessibilityLiveRegion="polite">{t('helpGuideNoResults')}</Text>}
+            {visibleGroups.map(group => (
+              <View key={group.key} style={styles.group}>
+                <Text accessibilityRole="header" style={styles.groupTitle}>{group.title}</Text>
+                <View style={styles.panel}>
+                  {group.guides.map((guide, index) => {
+                    const open = expandedGuide === guide.key;
+                    return <View key={guide.key} style={index > 0 && styles.divider}>
+                      <Pressable testID={`help-guide-${guide.key}`} accessibilityRole="button" accessibilityState={{expanded: open}}
+                        onPress={() => setExpandedGuide(open ? null : guide.key)} style={[styles.guideRow, open && styles.selectedGuide]}>
+                        <Text style={[styles.guideTitle, open && styles.actionText]}>{guide.title}</Text>
+                        <ChevronDown size={16} color={open ? JADE : MUTED} style={open && styles.up} />
+                      </Pressable>
+                      {open && <View testID={`help-guide-body-${guide.key}`} style={styles.guideBody}>
+                        <Text style={styles.summary}>{guide.summary}</Text>
+                        {guide.steps.map(step => <Text key={step} style={styles.description}>{step}</Text>)}
+                      </View>}
+                    </View>;
+                  })}
+                </View>
               </View>
-            </View>
+            ))}
+          </>}
 
-            {guides.map((guide, index) => {
-              const open = expandedGuide === guide.key;
-              const showGroup = index === 0 || guides[index - 1].group !== guide.group;
-              return <React.Fragment key={guide.key}>
-                {showGroup && <Text style={styles.guideGroup}>{guide.group}</Text>}
-                <View style={[styles.guideCard, open && styles.guideCardOpen]}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: open }}
-                    onPress={() => setExpandedGuide(open ? '' : guide.key)}
-                    style={({ pressed }) => [styles.guideHeader, pressed && { opacity: .72 }]}
-                  >
-                    <View style={[styles.guideIcon, open && styles.guideIconOpen]}><guide.Icon size={21} color={open ? themeColor('#4ADE80', 'text') : themeColor('#A8B4AC', 'text')} /></View>
-                    <View style={styles.guideHeadingCopy}>
-                      <Text style={[styles.guideTitle, open && { color: themeColor('#4ADE80', 'text') }]}>{guide.title}</Text>
-                      {!open && <Text style={styles.guidePreview} numberOfLines={1}>{guide.summary}</Text>}
-                    </View>
-                    <ChevronDown size={19} color={open ? themeColor('#4ADE80', 'text') : MUTED} style={open ? { transform: [{ rotate: '180deg' }] } : undefined} />
-                  </Pressable>
-                  {open && <View style={styles.guideBody}>
-                    <Text style={styles.guideSummary}>{guide.summary}</Text>
-                    <View style={styles.guideSteps}>
-                      {guide.steps.map((step, stepIndex) => <View key={`${guide.key}-${stepIndex}`} style={styles.guideStep}>
-                        <View style={styles.stepNumber}><Text style={styles.stepNumberText}>{stepIndex + 1}</Text></View>
-                        <Text style={styles.stepText}>{step.split(/\b(PLUS|PRO)\b/g).map((part,index)=><Text key={index} style={part==='PRO'?{color:ACCENT,fontWeight:'800'}:part==='PLUS'?{color:themeColor('#38BDF8','text'),fontWeight:'800'}:undefined}>{part}</Text>)}</Text>
-                      </View>)}
-                    </View>
-                  </View>}
-                </View>
-              </React.Fragment>;
-            })}
-          </View>
-        )}
-
-        {/* REACH OUT */}
-        {selected === 'reach' && (
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>{t('getInTouch', 'Get In Touch')}</Text>
-            <Text style={[styles.p, { marginBottom: 10 }]}>
-              {t('reachDesc', 'Send us a message—questions, feedback, or feature requests. We will follow up via your email.')}
-            </Text>
-            <TextInput
-              ref={inputRef}
-              value={hasSentThisLogin ? (sentMessage ?? '') : message}
-              onChangeText={setMessage}
-              multiline
-              placeholder={t('typeMessage', 'Type your message…')}
-              placeholderTextColor={MUTED}
-              style={[styles.input, hasSentThisLogin && { opacity: 0.75 }]}
-              editable={!hasSentThisLogin}
-              accessibilityLabel={t('typeMessage', 'Type your message…')}
-            />
-            <Pressable
-              onPress={onSendMessage}
-              disabled={hasSentThisLogin}
-              style={({ pressed }) => [
-                styles.sendBtn,
-                pressed && !hasSentThisLogin ? { opacity: 0.9 } : null,
-                hasSentThisLogin && { opacity: 0.7 },
-              ]}
-              accessibilityLabel={hasSentThisLogin ? t('sent', 'Sent') : t('send', 'Send')}
-            >
-              <Text style={styles.sendText}>{hasSentThisLogin ? t('sent', 'Sent') : t('send', 'Send')}</Text>
+          {selected === 'reach' && <View style={[styles.panel, styles.card]}>
+            <Text accessibilityRole="header" style={styles.title}>{t('getInTouch', 'Get in touch')}</Text>
+            <Text style={styles.description}>{t('reachDesc')}</Text>
+            <TextInput ref={inputRef} testID="help-contact-message" value={hasSentThisLogin ? sentMessage ?? '' : message}
+              onChangeText={setMessage} multiline textAlignVertical="top" placeholder={t('typeMessage')}
+              placeholderTextColor={MUTED} style={styles.message} editable={!hasSentThisLogin && !sending}
+              accessibilityLabel={t('typeMessage')} />
+            <Pressable testID="help-send" onPress={() => void onSendMessage()} accessibilityRole="button"
+              accessibilityState={{disabled: hasSentThisLogin || sending, busy: sending}} disabled={hasSentThisLogin || sending}
+              style={[styles.primary, (hasSentThisLogin || sending) && styles.disabled]}>
+              <Text style={styles.actionText}>{hasSentThisLogin ? t('sent', 'Sent') : sending ? t('helpSending') : t('send', 'Send')}</Text>
             </Pressable>
-
-            <Pressable
-              onPress={() => Linking.openURL('https://scoutwise.ai')}
-              accessibilityRole="link"
-              style={({ pressed }) => [{ marginTop: 12, opacity: pressed ? 0.7 : 1 }]}
-            >
-              <Text style={styles.footerLink}>scoutwise.ai</Text>
+            {hasSentThisLogin && <Text accessibilityLiveRegion="polite" style={styles.description}>{t('msgHasBeenSent')}</Text>}
+            <Pressable onPress={() => void openUrl('https://scoutwise.ai')} accessibilityRole="link" style={styles.back}>
+              <Text style={styles.actionText}>scoutwise.ai</Text><ChevronRight size={16} color={JADE} />
             </Pressable>
+          </View>}
 
-            {hasSentThisLogin && (
-              <Text style={styles.sentNote}>{t('msgHasBeenSent', 'Your message has been sent.')}</Text>
-            )}
-          </View>
-        )}
-
-        {/* SETTINGS (ACCOUNT TAB) */}
-        {selected === 'account' && (
-          <>
-            {/* Account Settings frame */}
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>{t('accountSettings', 'Account Settings')}</Text>
-              <Text style={[styles.p, { marginBottom: 12 }]}>
-                {t('deleteIrreversible', 'Proceeding here will permanently remove your account and all associated data. This is irreversible.')}
-              </Text>
-              <Pressable
-                onPress={onPressDelete}
-                style={({ pressed }) => [styles.deleteBtn, { backgroundColor: pressed ? DANGER_DARK : DANGER }]}
-                accessibilityRole="button"
-                accessibilityLabel={t('deleteAccount', 'Delete account')}
-              >
-                <View style={styles.deleteContent}>
-                  <Trash2 size={20} color={themeColor("#fff", 'onAccent')} style={{ marginRight: 8 }} />
-                  <Text style={styles.deleteText}>{t('deleteAccount', 'Delete account')}</Text>
-                </View>
+          {selected === 'account' && <>
+            <View style={[styles.panel, styles.card]}>
+              <Text accessibilityRole="header" style={styles.title}>{t('legal', 'Legal')}</Text>
+              <Pressable testID="help-privacy" onPress={() => void openUrl(privacyUrl)} accessibilityRole="link" style={styles.linkRow}>
+                <Text style={styles.guideTitle}>{t('privacyPolicy', 'Privacy Policy')}</Text><ChevronRight size={16} color={MUTED} />
+              </Pressable>
+              <Pressable testID="help-terms" onPress={() => void openUrl(termsUrl)} accessibilityRole="link" style={[styles.linkRow, styles.divider]}>
+                <Text style={styles.guideTitle}>{t('termsOfUse', 'Terms of Use & EULA')}</Text><ChevronRight size={16} color={MUTED} />
               </Pressable>
             </View>
-
-            {/* ✅ Separate Legal frame */}
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>{t('legal', 'Legal')}</Text>
-
-              <Pressable
-                onPress={() => openUrl(privacyUrl)}
-                accessibilityRole="link"
-                style={({ pressed }) => [styles.linkRow, pressed && { opacity: 0.7 }]}
-              >
-                <Text style={styles.linkText}>
-                  {t('privacyPolicy', 'Privacy Policy')}
-                </Text>
-                <Text style={styles.chev}>›</Text>
-              </Pressable>
-
-              <View style={styles.rowLine} />
-
-              <Pressable
-                onPress={() => openUrl(termsUrl)}
-                accessibilityRole="link"
-                style={({ pressed }) => [styles.linkRow, pressed && { opacity: 0.7 }]}
-              >
-                <Text style={styles.linkText}>
-                  {t('termsOfUse', 'Terms of Use & EULA')}
-                </Text>
-                <Text style={styles.chev}>›</Text>
+            <View style={[styles.panel, styles.card]}>
+              <Text accessibilityRole="header" style={styles.title}>{t('accountSettings', 'Account Settings')}</Text>
+              <Text style={styles.description}>{t('deleteIrreversible')}</Text>
+              <Pressable testID="help-delete-account" onPress={onPressDelete} accessibilityRole="button" disabled={deleting}
+                style={[styles.delete, deleting && styles.disabled]}>
+                <Text style={styles.deleteText}>{t('deleteAccount', 'Delete account')}</Text>
               </Pressable>
             </View>
-          </>
-        )}
-      </ScrollView>
+          </>}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-
-const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {BG, TEXT, ACCENT, ACCENT_DARK, PANEL, CARD, MUTED, LINE, DANGER, DANGER_DARK, themeColor} = colors;
-
-  const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: BG },
-  header: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  backIcon: { color: TEXT, fontSize: 18, fontWeight: '800', marginRight: 2 },
-  backText: { color: TEXT, fontWeight: '700' },
-  title: { color: TEXT, fontSize: 22, fontWeight: '800', marginTop: 8, textAlign: 'center' },
-
-  segmentWrap: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 12, marginBottom: 14 },
-  segmentBtn: { flex: 1, paddingVertical: 10, borderRadius: 12, borderWidth: 1, alignItems: 'center' },
-  segmentBtnIdle: { backgroundColor: CARD, borderColor: LINE },
-  segmentBtnActive: { backgroundColor: themeColor('rgba(22, 163, 74, 0.12)', 'surface'), borderColor: ACCENT },
-  segmentText: { fontWeight: '800', color: TEXT },
-  segmentTextActive: { color: ACCENT },
-
-  card: {
-    backgroundColor: PANEL, borderRadius: 20, borderWidth: 1, borderColor: ACCENT,
-    padding: 16, marginHorizontal: 16, marginTop: 12,
-  },
-
-  guideShell: { marginHorizontal: 16, marginTop: 12, gap: 10 },
-  guideHero: { flexDirection: 'row', alignItems: 'center', gap: 13, padding: 16, borderWidth: 1, borderColor: themeColor('rgba(22,163,74,.72)', 'border'), borderRadius: 20, backgroundColor: PANEL },
-  guideHeroIcon: { width: 48, height: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: themeColor('rgba(22,163,74,.5)', 'border'), backgroundColor: themeColor('rgba(22,163,74,.13)', 'surface') },
-  guideHeroTitle: { color: TEXT, fontSize: 19, fontWeight: '900' },
-  guideHeroText: { color: MUTED, fontSize: 12, lineHeight: 18, fontWeight: '600' },
-  guideGroup: { color: themeColor('#93A59A', 'text'), fontSize: 10, lineHeight: 14, fontWeight: '900', letterSpacing: 1.55, marginTop: 12, marginLeft: 3 },
-  guideCard: { borderWidth: 1, borderColor: LINE, borderRadius: 17, backgroundColor: PANEL, overflow: 'hidden' },
-  guideCardOpen: { borderColor: themeColor('rgba(22,163,74,.68)', 'border'), backgroundColor: colors.mode === 'light' ? PANEL : 'rgba(19,31,23,.98)' },
-  guideHeader: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 11, padding: 12 },
-  guideIcon: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: LINE, backgroundColor: themeColor('rgba(255,255,255,.025)', 'surface') },
-  guideIconOpen: { borderColor: themeColor('rgba(22,163,74,.45)', 'border'), backgroundColor: themeColor('rgba(22,163,74,.12)', 'surface') },
-  guideHeadingCopy: { flex: 1, minWidth: 0, gap: 5 },
-  guideTitle: { color: TEXT, fontSize: 15, fontWeight: '900' },
-  guidePreview: { color: MUTED, fontSize: 11, lineHeight: 16 },
-  guideBody: { gap: 14, borderTopWidth: 1, borderTopColor: LINE, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 15 },
-  guideSummary: { color: themeColor('#DDE5E0', 'text'), fontSize: 13, lineHeight: 21, fontWeight: '600' },
-  guideSteps: { gap: 10 },
-  guideStep: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 11, borderRadius: 13, borderWidth: 1, borderColor: themeColor('rgba(22,163,74,.25)', 'border'), backgroundColor: themeColor('rgba(22,163,74,.055)', 'surface') },
-  stepNumber: { width: 25, height: 25, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: themeColor('rgba(22,163,74,.17)', 'surface'), borderWidth: 1, borderColor: themeColor('rgba(22,163,74,.48)', 'border') },
-  stepNumberText: { color: themeColor('#4ADE80', 'text'), fontSize: 11, fontWeight: '900' },
-  stepText: { flex: 1, color: TEXT, fontSize: 12, lineHeight: 19, fontWeight: '600' },
-
-  sectionTitle: { color: TEXT, fontSize: 16, fontWeight: '700', marginBottom: 12, textAlign: 'center' },
-  block: { gap: 6 },
-  h3: { color: ACCENT, fontSize: 14, fontWeight: '800' },
-  p: { color: TEXT, opacity: 0.9, lineHeight: 20, flexShrink: 1, width: '100%' },
-  justify: { textAlign: 'left' },
-  bold: { fontWeight: '700', color: TEXT },
-  line: { height: 1, backgroundColor: LINE, marginVertical: 12 },
-
-  input: {
-    minHeight: 120, textAlignVertical: 'top', color: TEXT, backgroundColor: CARD,
-    borderColor: LINE, borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14,
-  },
-  sendBtn: {
-    marginTop: 10,
-    borderRadius: 12,
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.12)', 'surface'),
-  },
-  sendText: { color: ACCENT, fontWeight: '900' },
-  sentNote: { color: MUTED, marginTop: 8, textAlign: 'center' },
-
-  deleteBtn: { marginTop: 6, borderRadius: 10, alignItems: 'center', paddingVertical: 12 },
-  deleteText: { color: themeColor('#fff', 'onAccent'), fontWeight: '800' },
-  deleteContent: { flexDirection: 'row', alignItems: 'center' },
-
-  bullet: { color: ACCENT, fontWeight: '800' },
-  footerLink: {
-    color: MUTED,
-    textAlign: 'center',
-    textDecorationLine: 'underline',
-    fontWeight: '700',
-  },
-
-  // ✅ Legal link rows (separate frame)
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-  },
-  linkText: {
-    color: ACCENT_DARK,
-    fontWeight: '800',
-    textDecorationLine: 'underline',
-  },
-  chev: { color: MUTED, fontSize: 18, fontWeight: '800', marginLeft: 10 },
-  rowLine: { height: 1, backgroundColor: LINE },
-});
-  return {BG, TEXT, ACCENT, ACCENT_DARK, PANEL, CARD, MUTED, LINE, DANGER, DANGER_DARK, styles, themeColor};
-});
+const getModuleTheme = createThemedStyles(({ BG, CARD, CONTROL_LINE, DANGER, JADE, LINE, MUTED, PANEL, RAIL, SELECTED, TEXT }: ThemeColors) => ({
+  JADE, MUTED,
+  styles: StyleSheet.create({
+    safe: { flex: 1, backgroundColor: BG },
+    toolbar: { borderBottomWidth: 1, borderColor: LINE, paddingHorizontal: 14 },
+    back: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+    tabs: { flexDirection: 'row', backgroundColor: RAIL, borderBottomWidth: 1, borderColor: LINE, paddingHorizontal: 10 },
+    tab: { flex: 1, minWidth: 0, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent', paddingHorizontal: 4 },
+    selectedTab: { borderBottomColor: JADE },
+    tabText: { color: MUTED, fontWeight: '600', fontSize: 13, textAlign: 'center' },
+    actionText: { color: JADE, fontWeight: '600', fontSize: 13 },
+    scroll: { flex: 1, minHeight: 0 },
+    content: { width: '100%', maxWidth: 640, alignSelf: 'center', padding: 14, paddingBottom: 28, gap: 12 },
+    searchRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44, backgroundColor: CARD, borderWidth: 1, borderColor: CONTROL_LINE, borderRadius: 4 },
+    search: { flex: 1, paddingHorizontal: 10, minHeight: 44, color: TEXT, fontSize: 14 },
+    clear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    group: { gap: 6 },
+    groupTitle: { color: MUTED, fontSize: 12, fontWeight: '600' },
+    panel: { borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    card: { padding: 12, gap: 10 },
+    divider: { borderTopWidth: 1, borderColor: LINE },
+    guideRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6 },
+    selectedGuide: { backgroundColor: SELECTED },
+    up: { transform: [{ rotate: '180deg' }] },
+    guideTitle: { flex: 1, minWidth: 0, color: TEXT, fontSize: 14, fontWeight: '600' },
+    guideBody: { padding: 10, gap: 8, borderTopWidth: 1, borderColor: LINE },
+    summary: { color: TEXT, fontSize: 13, lineHeight: 20, fontWeight: '600' },
+    description: { color: MUTED, fontSize: 13, lineHeight: 20 },
+    title: { color: TEXT, fontSize: 16, fontWeight: '600' },
+    message: { minHeight: 112, padding: 10, color: TEXT, borderRadius: 4, borderWidth: 1, borderColor: CONTROL_LINE, backgroundColor: CARD },
+    primary: { minHeight: 44, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: LINE, backgroundColor: SELECTED },
+    disabled: { opacity: .48 },
+    linkRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, gap: 8 },
+    delete: { minHeight: 44, paddingHorizontal: 10, alignSelf: 'flex-start', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: DANGER, backgroundColor: CARD },
+    deleteText: { color: DANGER, fontSize: 13, fontWeight: '600' },
+  }),
+}));

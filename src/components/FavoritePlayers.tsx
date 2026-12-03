@@ -1,3 +1,4 @@
+import { tableCellValue } from '@/utils/tableCellValue';
 import WorkspaceSourceActions from '@/components/WorkspaceSourceActions';
 import { isAdFlowCancelled } from '@/ads/presentation';
 import { useWorkspaceActionAd } from '@/ads/useWorkspaceActionAd';
@@ -7,13 +8,13 @@ import { portfolioViewportHeight } from '@/utils/portfolioLayout';
 import { playerNameMatchesSearch } from '@/utils/searchSuggestions';
 
 import { useFocusEffect,useNavigation } from '@react-navigation/native';
-import { Database,Gem,Network,Shirt,UserRound,UserX,X } from 'lucide-react-native';
+import { Database,Gem,Network,UserRound,UserX } from 'lucide-react-native';
 import React,{ useEffect,useMemo,useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
 ActivityIndicator,
 Alert,
-Modal,
+
 Platform,
 Pressable,
 ScrollView,
@@ -27,7 +28,7 @@ View,
 
 import { PlusProUpsellScreen } from '@/ads/PlusProUpsellScreen';
 import { normalizePlayerContract,type PlayerContract } from '@/utils/playerContract';
-import { matchesPortfolioFilters,type PortfolioFilters } from '@/utils/portfolioFilters';
+import { matchesPortfolioFilters,type PortfolioFacetPlayer,type PortfolioFilters } from '@/utils/portfolioFilters';
 import { portfolioTeamShortName } from '@/utils/portfolioTeamShortName';
 import {
 incrementPortfolioLineupLaunchCount,
@@ -37,6 +38,7 @@ shouldShowReportActionInterstitial,
 } from '../ads/adGating';
 import { showInterstitialAndWaitSafely } from '../ads/interstitial';
 import PlayerCard from '../components/PlayerCard';
+import PortfolioCardModal from './PortfolioCardModal';
 import { countryToCode2 } from '../constants/countries';
 import {
 deleteFavoritePlayer,
@@ -170,6 +172,7 @@ function searchIncludes(value: string | undefined, query: string) {
 
 type FavoritePlayersProps = {
   workspaceFilters?: PortfolioFilters;
+  onSavedPlayersChange?: (players: PortfolioFacetPlayer[]) => void;
   plan?: Plan;
   profileTutorialStep?: ProfileTutorialStep | null;
   onProfileTutorialNext?: () => void;
@@ -178,13 +181,14 @@ type FavoritePlayersProps = {
 
 export default function FavoritePlayers({
   workspaceFilters,
+  onSavedPlayersChange,
   plan = 'Free',
   profileTutorialStep = null,
   onProfileTutorialNext,
   onProfileTutorialSkip,
 }: FavoritePlayersProps) {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, MUTED, DANGER, FRAME_STRIPE, ACCENT, FRAME_TITLE, TEXT, DANGER_DARK} = themed;
+  const {styles, MUTED, DANGER, ACCENT, TEXT, DANGER_DARK} = themed;
 
   const { t } = useTranslation();
   const { height: windowHeight } = useWindowDimensions();
@@ -198,6 +202,7 @@ export default function FavoritePlayers({
   const canPressTutorialLineup = profileTutorialStep === 'lineup';
 
   const [rows, setRows] = useState<PlayerRow[]>([]);
+  React.useEffect(() => { onSavedPlayersChange?.(rows); }, [onSavedPlayersChange, rows]);
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
   const deletingRef = React.useRef(new Set<string>());
   const [loading, setLoading] = useState(true);
@@ -427,7 +432,7 @@ export default function FavoritePlayers({
     sortKey,
     sortDir,
   ]);
-  const tableNeedsInnerScroll = filtered.length * (ROW_HEIGHT + 12) + 8 > tableViewportHeight;
+  const tableNeedsInnerScroll = filtered.length * (ROW_HEIGHT + (workspaceFilters ? 4 : 12)) + 8 > tableViewportHeight;
 
   const clearFilters = () => {
     if (tutorialLocked) return;
@@ -796,6 +801,7 @@ export default function FavoritePlayers({
   };
 
   const renderUnifiedRow = (item: PlayerRow | 'HEADER') => {
+    const nameFlex = workspaceFilters ? 1.65 : COL.name;
     const isHeader = item === 'HEADER';
     const pressedStyle = { opacity: 0.9 };
     const chevron = (key: SortKey) => (sortKey === key ? (sortDir === 'asc' ? ' ▲' : ' ▼') : '');
@@ -805,7 +811,7 @@ export default function FavoritePlayers({
       isLamineYamalName((item as PlayerRow).name);
 
     const RowInner = (
-      <View style={[styles.row, isHeader && styles.clickableHeaderRow, { minHeight: ROW_HEIGHT }]}>
+      <View style={[styles.row, isHeader && styles.clickableHeaderRow, isHeader && workspaceFilters && styles.portfolioTableHeader, { minHeight: ROW_HEIGHT }]}>
 
 
         {isHeader ? (
@@ -814,23 +820,24 @@ export default function FavoritePlayers({
             disabled={tutorialLocked}
             style={({ pressed }) => [
               styles.cell,
-              { flex: COL.name },
+              { flex: nameFlex },
+              workspaceFilters && styles.portfolioNameInset,
               pressed && pressedStyle,
-              sortKey === 'name' && styles.activeHeaderCell,
+              !workspaceFilters && sortKey === 'name' && styles.activeHeaderCell,
             ]}
           >
-            <Text style={[styles.thText, { textAlign: 'center' }]}>
+            <Text style={[styles.thText, workspaceFilters && styles.portfolioColumn, { textAlign: 'center' }, workspaceFilters && styles.portfolioNameColumn]}>
               {t('tblName', 'Name')}
               {chevron('name')}
             </Text>
           </Pressable>
         ) : (
-          <Text numberOfLines={1} style={[styles.td, styles.cell, { flex: COL.name, textAlign: 'center' }]}>
-            {portfolioDisplayName((item as PlayerRow).name)}
+          <Text numberOfLines={workspaceFilters ? 2 : 1} style={[styles.td, styles.cell, { flex: nameFlex, textAlign: 'center' }, workspaceFilters && styles.portfolioName]}>
+            {workspaceFilters ? (item as PlayerRow).name : portfolioDisplayName((item as PlayerRow).name)}
           </Text>
         )}
 
-        <View style={styles.vsep} />
+        {!workspaceFilters && <View style={styles.vsep} />}
 
         {isHeader ? (
           <Pressable
@@ -840,21 +847,21 @@ export default function FavoritePlayers({
               styles.cell,
               { flex: COL.nat },
               pressed && pressedStyle,
-              sortKey === 'nationality' && styles.activeHeaderCell,
+              !workspaceFilters && sortKey === 'nationality' && styles.activeHeaderCell,
             ]}
           >
-            <Text style={[styles.thText, { textAlign: 'center' }]}>
+            <Text style={[styles.thText, workspaceFilters && styles.portfolioColumn, { textAlign: 'center' }]}>
               {workspaceFilters ? t('portfolioCountry', 'Nat.') : t('tblNat', 'Nat.')}
               {chevron('nationality')}
             </Text>
           </Pressable>
         ) : (
           <Text numberOfLines={1} style={[styles.td, styles.cell, { flex: COL.nat, textAlign: 'center' }]}>
-            {countryToCode2((item as PlayerRow).nationality) || '—'}
+            {countryToCode2((item as PlayerRow).nationality)}
           </Text>
         )}
 
-        <View style={styles.vsep} />
+        {!workspaceFilters && <View style={styles.vsep} />}
 
         {isHeader ? (
           <Pressable
@@ -864,21 +871,21 @@ export default function FavoritePlayers({
               styles.cell,
               { flex: COL.team },
               pressed && pressedStyle,
-              sortKey === 'team' && styles.activeHeaderCell,
+              !workspaceFilters && sortKey === 'team' && styles.activeHeaderCell,
             ]}
           >
-            <Text style={[styles.thText, { textAlign: 'center' }]}>
+            <Text style={[styles.thText, workspaceFilters && styles.portfolioColumn, { textAlign: 'center' }]}>
               {t('tblTeam', 'Team')}
               {chevron('team')}
             </Text>
           </Pressable>
         ) : (
-          <Text numberOfLines={1} accessibilityLabel={(item as PlayerRow).team || '—'} style={[styles.td, styles.cell, { flex: COL.team, textAlign: 'center' }]}>
+          <Text numberOfLines={1} accessibilityLabel={(item as PlayerRow).team || undefined} style={[styles.td, styles.cell, { flex: COL.team, textAlign: 'center' }]}>
             {portfolioTeamShortName((item as PlayerRow).team)}
           </Text>
         )}
 
-        <View style={styles.vsep} />
+        {!workspaceFilters && <View style={styles.vsep} />}
 
         {isHeader ? (
           <Pressable
@@ -888,21 +895,21 @@ export default function FavoritePlayers({
               styles.cell,
               { flex: COL.age },
               pressed && pressedStyle,
-              sortKey === 'age' && styles.activeHeaderCell,
+              !workspaceFilters && sortKey === 'age' && styles.activeHeaderCell,
             ]}
           >
-            <Text style={[styles.thText, { textAlign: 'center' }]}>
+            <Text style={[styles.thText, workspaceFilters && styles.portfolioColumn, { textAlign: 'center' }]}>
               {t('tblAge', 'Age')}
               {chevron('age')}
             </Text>
           </Pressable>
         ) : (
           <Text style={[styles.td, styles.cell, { flex: COL.age, textAlign: 'center' }]}>
-            {Number.isFinite((item as PlayerRow).age) ? (item as PlayerRow).age : '—'}
+            {tableCellValue((item as PlayerRow).age)}
           </Text>
         )}
 
-        <View style={styles.vsep} />
+        {!workspaceFilters && <View style={styles.vsep} />}
 
         {isHeader ? (
           <Pressable
@@ -912,10 +919,10 @@ export default function FavoritePlayers({
               styles.cell,
               { flex: COL.roles },
               pressed && pressedStyle,
-              sortKey === 'roles' && styles.activeHeaderCell,
+              !workspaceFilters && sortKey === 'roles' && styles.activeHeaderCell,
             ]}
           >
-            <Text style={[styles.thText, { textAlign: 'center' }]}>
+            <Text style={[styles.thText, workspaceFilters && styles.portfolioColumn, { textAlign: 'center' }]}>
               {t('tblRoles', 'Role')}
               {chevron('roles')}
             </Text>
@@ -930,25 +937,23 @@ export default function FavoritePlayers({
               const visibleRole = selectedMatchingRole || playerRoles[0];
 
               return visibleRole ? (
-                <View key={visibleRole} style={styles.rolePill}>
+                <View key={visibleRole} style={workspaceFilters ? undefined : styles.rolePill}>
                   <Text
                     numberOfLines={1}
                     maxFontSizeMultiplier={1.3}
-                    style={styles.rolePillText}
+                    style={[styles.rolePillText, workspaceFilters && styles.portfolioAccent]}
                   >
                     {visibleRole}
                   </Text>
                 </View>
-              ) : (
-                <Text numberOfLines={1} style={[styles.td, styles.roleDash]}>—</Text>
-              );
+              ) : null;
             })()}
           </View>
         )}
 
-        <View style={styles.vsep} />
+        {!workspaceFilters && <View style={styles.vsep} />}
         <View style={styles.deleteCell}>
-          {isHeader ? <UserX size={14} color={MUTED} /> : (
+          {isHeader ? (!workspaceFilters && <UserX size={14} color={MUTED} />) : (
             <Pressable
               testID={`portfolio-delete-${(item as PlayerRow).id}`}
               onPress={event => { event.stopPropagation(); confirmDelete(item as PlayerRow); }}
@@ -958,7 +963,7 @@ export default function FavoritePlayers({
               accessibilityState={{ disabled: tutorialLocked || deletingIds.has((item as PlayerRow).id), busy: deletingIds.has((item as PlayerRow).id) }}
               style={({ pressed }) => [styles.deleteButton, pressed && styles.deleteButtonPressed, tutorialLocked && styles.rowLocked]}
             >
-              {deletingIds.has((item as PlayerRow).id) ? <ActivityIndicator size="small" color={DANGER} /> : <UserX size={18} color={DANGER} strokeWidth={2} />}
+              {deletingIds.has((item as PlayerRow).id) ? <ActivityIndicator size="small" color={DANGER} /> : <UserX size={workspaceFilters ? 16 : 18} color={workspaceFilters ? styles.portfolioIcon.color : DANGER} strokeWidth={1.7} />}
             </Pressable>
           )}
         </View>
@@ -976,6 +981,7 @@ export default function FavoritePlayers({
             onPress={() => { setPreviewRow(item as PlayerRow); setPreviewPlayer(toPlayerData(item as PlayerRow)); }}
             style={({ pressed }) => [
               styles.clickableRow,
+              workspaceFilters && styles.portfolioRow,
               pressed && !tutorialLocked && styles.clickableRowPressed,
               tutorialLocked && styles.rowLocked,
             ]}
@@ -983,39 +989,43 @@ export default function FavoritePlayers({
             {RowInner}
           </Pressable>
         )}
-        <View style={styles.clickableRowGap} />
+        {!workspaceFilters && <View style={styles.clickableRowGap} />}
       </View>
     );
   };
 
   return (
-    <View style={[styles.card, workspaceFilters && { marginHorizontal: 0, marginTop: 0 }]}>
-      {workspaceFilters && <View style={FRAME_STRIPE} />}
-      <View style={styles.sectionHeader}>
-        {workspaceFilters && <Shirt size={20} color={ACCENT} />}
-        <Text style={[styles.sectionTitle, workspaceFilters && FRAME_TITLE]}>{workspaceFilters ? t('portfolioWorkspace', 'Player Portfolio') : t('squadPortfolio', 'Squad Portfolio')}</Text>
-        {workspaceFilters && <Text style={{ color: ACCENT, fontWeight: '800' }}>{filtered.length}</Text>}
+    <View style={[styles.card, workspaceFilters && styles.portfolioCard]}>
+      <View style={[styles.sectionHeader, workspaceFilters && styles.portfolioHeading]}>
+        <View style={styles.portfolioHeadingLabel}>
+          <Text style={[styles.sectionTitle, workspaceFilters && styles.portfolioTitle]}>
+            {workspaceFilters ? t('portfolioSavedPlayers', 'Saved players') : t('squadPortfolio', 'Squad Portfolio')}
+          </Text>
+          {workspaceFilters && <Text style={styles.portfolioCount}>{filtered.length}</Text>}
+        </View>
         <Pressable
+          testID="portfolio-build-lineup"
           onPress={handleLineupPress}
           hitSlop={workspaceFilters ? 12 : undefined}
           disabled={tutorialLocked && !canPressTutorialLineup}
           style={({ pressed }) => [
             styles.lineupButton,
+            workspaceFilters && styles.portfolioLineup,
             tutorialLocked && !canPressTutorialLineup && styles.lineupButtonDisabled,
             canPressTutorialLineup && styles.lineupButtonTutorial,
             pressed && (!tutorialLocked || canPressTutorialLineup) && styles.lineupButtonPressed,
           ]}
           accessibilityRole="button"
-          accessibilityLabel={t('openLineup', 'Open lineup')}
+          accessibilityLabel={workspaceFilters ? t('portfolioBuildLineup') : t('openLineup', 'Open lineup')}
         >
-          <View style={styles.lineupButtonIcon}>
+          {!workspaceFilters && <View style={styles.lineupButtonIcon}>
             <Network size={16} color={ACCENT} strokeWidth={2.2} />
-          </View>
-          <Text style={styles.lineupButtonText}>{t('openLineup', 'Lineup')}</Text>
+          </View>}
+          <Text style={[styles.lineupButtonText, workspaceFilters && styles.portfolioAccent]}>{workspaceFilters ? t('portfolioBuildLineup') : t('openLineup', 'Lineup')}</Text>
         </Pressable>
       </View>
 
-      <View style={{ height: 8 }} />
+      {!workspaceFilters && <View style={{ height: 8 }} />}
 
       <View style={profileTutorialStep === 'lineup' ? styles.profileTutorialHint : undefined}>
         <TutorialHint
@@ -1244,28 +1254,28 @@ export default function FavoritePlayers({
 
       {!loading && !loadError && rows.length === 0 ? <View style={{gap:16,marginTop:10}}>
         <Text style={{color:MUTED,fontSize:14,lineHeight:21}}>{t('portfolioEmptyDiscover', 'Discover players and add the ones you want to follow to your portfolio.')}</Text>
-        <WorkspaceSourceActions sources={[
+        <WorkspaceSourceActions plain={Boolean(workspaceFilters)} sources={[
           {label:t('tabPlayerPool','Player Pool'),Icon:UserRound,onPress:()=>navigation.navigate('Strategy')},
           {label:t('seasonDataWorkspace','Season Data').replace(/\s+/, '\n'),Icon:Database,onPress:()=>navigation.navigate('SeasonData')},
           {label:'ScoutWise Pro',Icon:Gem,onPress:()=>navigation.navigate('Chat',{screen:'ProHome'})},
         ]}/>
-      </View> : <View style={styles.table}>
+      </View> : <View style={workspaceFilters ? styles.portfolioTable : styles.table}>
         <View style={styles.tableTopBorder} />
 
         {loadError ? <View style={{ padding: 16, gap: 12 }}><Text style={{ color: MUTED }}>{t('favoritesError', 'Favorites error')}</Text><Pressable accessibilityRole="button" onPress={fetchFavorites}><Text style={{ color: ACCENT }}>{t('portfolioRetry', 'Retry')}</Text></Pressable></View> : loading ? (
-          <View style={{ paddingVertical: 16 }}>
+          <View style={{ paddingVertical: 16, paddingHorizontal: workspaceFilters ? 16 : 0 }}>
             <Text style={{ color: MUTED }}>{t('loadingFavorites', 'Loading favorites…')}</Text>
           </View>
         ) : (
           <View style={{ width: '100%' }}>
-            <View style={styles.tableHeaderWrap}>
+            <View style={!workspaceFilters && styles.tableHeaderWrap}>
               {renderUnifiedRow('HEADER')}
             </View>
-            <View style={styles.tableScrollWrap}>
+            <View style={!workspaceFilters && styles.tableScrollWrap}>
               <ScrollView
                 style={{ maxHeight: tableViewportHeight }}
-                contentContainerStyle={{ paddingRight: 5, paddingVertical: 4 }}
-                scrollIndicatorInsets={Platform.OS === 'ios' ? { right: -5 } : undefined}
+                contentContainerStyle={!workspaceFilters && { paddingRight: 5, paddingVertical: 4 }}
+                scrollIndicatorInsets={Platform.OS === 'ios' && !workspaceFilters ? { right: -5 } : undefined}
                 nestedScrollEnabled={tableNeedsInnerScroll}
                 bounces={false}
                 scrollEnabled={tableNeedsInnerScroll}
@@ -1278,27 +1288,12 @@ export default function FavoritePlayers({
           </View>
         )}
 
-        <View style={styles.tableBottomBorder} />
+        {!workspaceFilters && <View style={styles.tableBottomBorder} />}
       </View>}
 
       {previewPlayer && (
-        <Modal transparent visible animationType="fade" onRequestClose={() => setPreviewPlayer(null)}>
-          <View style={styles.modalBackdrop}>
-            <View style={styles.modalCardWrap}>
-              <View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:10}}>
-                <UserRound size={20} color={ACCENT}/>
-                <Text style={[FRAME_TITLE,{flex:1}]}>{t('playerCard', 'Player Card')}</Text>
-              <Pressable
-                onPress={() => setPreviewPlayer(null)}
-                hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
-                style={({ pressed }) => [styles.closeInsideCard, { opacity: pressed ? 0.9 : 1 }]}
-                accessibilityLabel={t('closePlayerCard', 'Close player card')}
-              >
-                {({ pressed }) => <X size={22} color={pressed ? DANGER_DARK : DANGER} strokeWidth={2.2} />}
-              </Pressable>
-              </View>
-              <ScrollView contentContainerStyle={{ paddingBottom: 8 }}>
-              <PlayerCard onManageMatchup={()=>{setPreviewPlayer(null);navigation.navigate('Matchup');}} player={previewPlayer} titleAlign="left" similarPlayerId={previewRow?.playerId || undefined} similarDisabled={tutorialLocked || matchupAds.busy}
+        <PortfolioCardModal title={t('playerCard', 'Player Card')} onClose={() => setPreviewPlayer(null)}>
+          <PlayerCard portfolio onManageMatchup={()=>{setPreviewPlayer(null);navigation.navigate('Matchup');}} player={previewPlayer} titleAlign="left" similarPlayerId={previewRow?.playerId || undefined} similarDisabled={tutorialLocked || matchupAds.busy}
                 beforeFindSimilar={async()=>{setPreviewPlayer(null);await new Promise<void>(resolve=>setTimeout(resolve,350));}}
                 reportState={previewRow && (processingReports.has(previewRow.id) || queuedReportPlayer?.id === previewRow.id) ? 'loading' : 'idle'}
                 onGenerateReport={async () => { if (previewRow) await handleReportPress(previewRow); }}
@@ -1315,11 +1310,7 @@ export default function FavoritePlayers({
                     Alert.alert(t('matchupWorkspace'), String(error));
                   }
                 }} />
-              </ScrollView>
-
-            </View>
-          </View>
-        </Modal>
+        </PortfolioCardModal>
       )}
 
       {matchupAds.fallback}
@@ -1395,7 +1386,7 @@ export default function FavoritePlayers({
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {FRAME_TITLE, FRAME_STRIPE, TEXT, ACCENT, PANEL, CARD, MUTED, LINE, DANGER, DANGER_DARK, themeColor} = colors;
+  const {TEXT, ACCENT, PANEL, CARD, MUTED, LINE, DANGER, DANGER_DARK, JADE, TABLE_HEADER, themeColor} = colors;
 
   const styles = StyleSheet.create({
   tableHeaderWrap: {
@@ -1418,6 +1409,21 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     marginHorizontal: 16,
     marginTop: 12,
   },
+  portfolioCard: { marginHorizontal: 0, marginTop: 0, borderColor: LINE, borderRadius: 0 },
+  portfolioHeadingLabel: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  portfolioHeading: { marginBottom: 12 },
+  portfolioTable: { marginHorizontal: -16, marginBottom: -16 },
+  portfolioName: { textAlign: 'left', paddingLeft: 12, paddingRight: 4, fontSize: 13, fontWeight: '600' },
+  portfolioColumn: { color: MUTED, fontWeight: '600' },
+  portfolioNameColumn: { textAlign: 'left' },
+  portfolioNameInset: { paddingLeft: 12, paddingRight: 4 },
+  portfolioCount: { color: MUTED, fontSize: 12, fontVariant: ['tabular-nums'] },
+  portfolioIcon: { color: MUTED },
+  portfolioAccent: { color: JADE },
+  portfolioRow: { borderRadius: 0, borderWidth: 0, borderBottomWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+  portfolioTableHeader: { borderRadius: 0, borderWidth: 0, borderBottomWidth: 1, borderColor: LINE, backgroundColor: TABLE_HEADER, paddingHorizontal: 6 },
+  portfolioLineup: { minHeight: 44, borderRadius: 0, borderWidth: 0, backgroundColor: 'transparent', paddingHorizontal: 8 },
+  portfolioTitle: { flex: 0, flexShrink: 1, color: TEXT, fontSize: 18, fontWeight: '700', letterSpacing: -0.25 },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1545,36 +1551,13 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     textAlign: 'center',
     includeFontPadding: false,
   },
-  roleDash: {
-    color: MUTED,
-    textAlign: 'center',
-  },
 
   deleteCell: { width: 32, alignItems: 'center', justifyContent: 'center' },
   deleteButton: { width: 32, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   deleteButtonPressed: { backgroundColor: themeColor('rgba(248,113,113,0.2)', 'surface') },
   vsep: { width: 1, alignSelf: 'stretch', backgroundColor: LINE, opacity: 0.9 },
 
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: themeColor('rgba(0,0,0,0.55)', 'surface'),
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 16,
-  },
-  modalCardWrap: {
-    width: '100%',
-    maxWidth: 560,
-    maxHeight: '90%',
-    borderRadius: 16,
-    overflow: 'hidden',
-    backgroundColor: PANEL,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    padding: 12,
-    position: 'relative',
-  },
-  closeInsideCard: { padding: 6 },
+
 });
-  return {FRAME_TITLE, FRAME_STRIPE, TEXT, ACCENT, PANEL, CARD, MUTED, LINE, DANGER, DANGER_DARK, styles, themeColor};
+  return {TEXT, ACCENT, PANEL, CARD, MUTED, LINE, DANGER, DANGER_DARK, styles, themeColor};
 });

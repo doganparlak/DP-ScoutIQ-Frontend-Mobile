@@ -20,8 +20,8 @@ export type MainTabsParamList = {
   SimilarPlayers: {reference?: import('./services/similarPlayers').SimilarReference; visitKey?: number} | undefined;
   LeaguePool: undefined;
   LeaguePerformance: {leagueCard?:import('./components/CandidatePlayers').SearchResultRow;league?:import('./services/leaguePerformance').LeagueResult;analysisRequest?:number}|undefined;
-  MatchPool: { view?:'daily'|'team'; viewRequest?:number; fixtureTeam?: import('./services/teamPool').Team; fixtureRequest?: number } | undefined;
-  SeasonData: undefined;
+  MatchPool: { view?:'daily'|'team'; viewRequest?:number; dailyFixture?:import('./services/matchPool').MatchFixture; fixtureTeam?: import('./services/teamPool').Team; fixtureRequest?: number } | undefined;
+  SeasonData: { player?: { name: string; id?: number }; visitKey?: number; resume?: boolean } | undefined;
   Portfolio: undefined;
   Matchup: undefined;
   DailyScout: { visitKey?: number } | undefined;

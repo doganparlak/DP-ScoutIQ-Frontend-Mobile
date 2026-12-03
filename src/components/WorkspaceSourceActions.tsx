@@ -5,10 +5,16 @@ import { Pressable,StyleSheet,Text,View } from 'react-native';
 
 type Source = {label: string; Icon: LucideIcon; onPress: () => void; color?: string; secondary?: boolean};
 
-export default function WorkspaceSourceActions({sources, compact = false, header = false}: {sources: Source[]; compact?: boolean; header?: boolean}) {
+export default function WorkspaceSourceActions({sources, compact = false, header = false, plain = false}: {sources: Source[]; compact?: boolean; header?: boolean; plain?: boolean}) {
   const themed = useThemedStyles(getModuleTheme);
   const {styles, ACCENT} = themed;
 
+  if (plain) return <View style={styles.plainRow}>{sources.map(({label, onPress}) =>
+    <Pressable key={label} accessibilityRole="button" onPress={onPress}
+      style={({pressed}) => [styles.plainButton, pressed && { opacity: 0.7 }]}>
+      <Text style={styles.plainLabel}>{label.replace(/\n/g, ' ')}</Text>
+    </Pressable>
+  )}</View>;
   if (header) return <View style={styles.headerRow}>{sources.map(({label,Icon,onPress,color=ACCENT})=>
     <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
       style={({pressed})=>[styles.headerButton,pressed&&{opacity:.7}]}>
@@ -42,6 +48,9 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   const {ACCENT, CARD, LINE, TEXT, themeColor} = colors;
 
   const styles = StyleSheet.create({
+  plainRow: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
+  plainButton: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderWidth: 1, borderColor: LINE},
+  plainLabel: {color: ACCENT, fontSize: 13, fontWeight: '600'},
   headerRow: {flexDirection:'row',flexShrink:1,minWidth:0},
   headerButton: {flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,minHeight:44,flexShrink:1,paddingHorizontal:10,paddingVertical:8,borderRadius:11,borderWidth:1,borderColor:themeColor('rgba(22,163,74,.28)','border'),backgroundColor:themeColor('rgba(22,163,74,.055)','surface')},
   headerLabel: {fontSize:12,lineHeight:17,fontWeight:'700',flexShrink:1},

@@ -1,5 +1,5 @@
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
-import { Target,UserRound,X } from "lucide-react-native";
+import { X } from "lucide-react-native";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -57,7 +57,7 @@ export function DailyScoutChallengeModal({
   onClose,
 }: ChallengeModalProps) {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, ACCENT, DANGER, MUTED, TEXT} = themed;
+  const {styles, ACCENT, MUTED, TEXT} = themed;
 
   const { t } = useTranslation();
   const localized = useLocalizedText();
@@ -194,29 +194,17 @@ export function DailyScoutChallengeModal({
 
   const challengeHeader = (
     <View style={styles.header}>
-      <View style={styles.titleRow}>
-        <View style={styles.iconBubble}>
-          <Target size={18} color={ACCENT} strokeWidth={2.4} />
-        </View>
-        <View style={styles.titleTextWrap}>
-          <Text style={styles.title}>
-            {embedded ? t("dailyScoutTodayQuestion", "Today’s Question") : t("dailyScoutChallengeTitle", "Player Discovery League")}
-          </Text>
-          <Text style={styles.subtitle}>
-            {t(
-              "dailyScoutChallengeSubtitle",
-              "Pick the best scouting profile from today's trio.",
-            )}
-          </Text>
-        </View>
-      </View>
+      <Text accessibilityRole="header" style={styles.title}>
+        {embedded ? t("dailyScoutTodayQuestion", "Today’s Question") : t("dailyScoutChallengeTitle", "Player Discovery League")}
+      </Text>
       {!embedded && (
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("close", "Close")}
           onPress={handleDismiss}
-          hitSlop={10}
           style={styles.closeButton}
         >
-          <X size={18} color={DANGER} />
+          <X size={18} color={MUTED} />
         </Pressable>
       )}
     </View>
@@ -225,7 +213,7 @@ export function DailyScoutChallengeModal({
     <View style={embedded ? { flex: 1 } : styles.backdrop}>
       <View style={embedded ? { flex: 1 } : styles.modal}>
         {!embedded && challengeHeader}
-        <ScrollView
+        <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
           contentContainerStyle={
             embedded ? styles.embeddedScrollContent : styles.scrollContent
           }
@@ -233,16 +221,16 @@ export function DailyScoutChallengeModal({
           {header}
           {needsNickname && (
             <View style={styles.nicknameBoxInline}>
-              <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}><UserRound size={19} color={ACCENT}/><Text style={styles.nicknameTitle}>
+              <Text accessibilityRole="header" style={styles.nicknameTitle}>
                 {t(
                   "dailyScoutNicknameTitle",
                   "Choose Your Nickname",
                 )}
-                  </Text></View>
+                  </Text>
                   <Text style={styles.nicknameText}>
                     {t(
                       "dailyScoutNicknameBody",
-                      "Choose once. Use the same name in Player Discovery League and Score Prediction League.",
+                      "Use the same nickname in both leagues.",
                     )}
                   </Text>
                   <Text style={styles.nicknameText}>{t("dailyScoutNicknameRequired", "Choose your nickname before submitting a prediction.")}</Text>
@@ -260,6 +248,7 @@ export function DailyScoutChallengeModal({
                     style={styles.nicknameInput}
                   />
                   <Pressable
+                    accessibilityRole="button"
                     disabled={savingNickname || nickname.trim().length < 2}
                     onPress={handleNickname}
                     style={({ pressed }) => [
@@ -306,6 +295,7 @@ export function DailyScoutChallengeModal({
           </View>
           {loadError ? (
             <Pressable
+              accessibilityRole="button"
               onPress={() => loadChallenge(false)}
               style={styles.skipButton}
             >
@@ -362,18 +352,19 @@ export function DailyScoutChallengeModal({
                     testID={`daily-scout-option-${index + 1}`}
                     style={[
                       styles.choice,
-                      embedded && styles.embeddedChoice,
                       isWinner && styles.choiceCorrect,
                       wrongChosen && styles.choiceWrong,
                     ]}
                   >
                     <Pressable
+                      testID={`daily-scout-choose-${index + 1}`}
                       accessibilityRole="button"
                       disabled={completed || !!submittingId || loading || savingNickname || needsNickname}
                       accessibilityState={{disabled: completed || !!submittingId || loading || savingNickname || needsNickname}}
                       onPress={() => handleAnswer(choice.id)}
                       style={[
                         styles.optionHeader,
+                        !completed && !submittingId && !loading && !savingNickname && !needsNickname && styles.optionHeaderAvailable,
                         isWinner && styles.optionHeaderCorrect,
                         wrongChosen && styles.optionHeaderWrong,
                       ]}
@@ -389,14 +380,8 @@ export function DailyScoutChallengeModal({
                             ? t("dailyScoutCorrectOption", "Correct option")
                             : isChosen
                               ? t("dailyScoutYourPick", "Your pick")
-                              : t("dailyScoutOption", "Option {{letter}}", {
-                                  letter: optionLetter,
-                                })
-                          : t(
-                              "dailyScoutTapOption",
-                              "Tap to choose Option {{letter}}",
-                              { letter: optionLetter },
-                            )}
+                              : t("dailyScoutOption", "Option {{letter}}", { letter: optionLetter })
+                          : t("dailyScoutChooseOption", "Choose player")}
                       </Text>
                     </Pressable>
                     <DailyScoutPlayerCard
@@ -414,7 +399,7 @@ export function DailyScoutChallengeModal({
               })}
 
               {!completed && !skipped && (
-                <Pressable
+                <Pressable accessibilityRole="button"
                   disabled={loading}
                   onPress={handleSkip}
                   style={styles.skipButton}
@@ -444,181 +429,49 @@ export function DailyScoutChallengeModal({
   );
 }
 
-const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, BG, CARD, DANGER, LINE, MUTED, PANEL, TEXT, themeColor} = colors;
-
-  const styles = StyleSheet.create({
-  embeddedScrollContent: { gap: 16, paddingBottom: 24 },
-  questionFrame: {
-    borderWidth: 1,
-    borderColor: ACCENT,
-    borderRadius: 20,
-    backgroundColor: PANEL,
-    overflow: "hidden",
-  },
-  questionBody: { padding: 14, gap: 12 },
-  embeddedChoice: { borderColor: ACCENT },
-
-  backdrop: {
-    flex: 1,
-    backgroundColor: themeColor("rgba(0,0,0,0.72)", 'surface'),
-    justifyContent: "center",
-    paddingHorizontal: 14,
-    paddingTop: 48,
-    paddingBottom: 26,
-  },
-  modal: {
-    maxHeight: "88%",
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    backgroundColor: PANEL,
-    overflow: "hidden",
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: 10,
-    padding: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: LINE,
-    backgroundColor: themeColor("rgba(22, 163, 74, 0.09)", 'surface'),
-  },
-  titleRow: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
-  iconBubble: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: ACCENT,
-    backgroundColor: themeColor("rgba(22, 163, 74, 0.13)", 'surface'),
-  },
-  titleTextWrap: { flex: 1, minWidth: 0 },
-  title: { color: TEXT, fontSize: 18, fontWeight: "900" },
-  subtitle: { color: MUTED, marginTop: 3, fontSize: 12, fontWeight: "700" },
-  closeButton: { padding: 4 },
-  loadingWrap: {
-    minHeight: 220,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  scrollContent: { padding: 14, gap: 12 },
-  question: { color: TEXT, fontSize: 16, fontWeight: "900", lineHeight: 22 },
-  strategyBox: {
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: ACCENT,
-    backgroundColor: themeColor("rgba(22, 163, 74, 0.10)", 'surface'),
-    padding: 12,
-    gap: 4,
-  },
-  strategyLabel: { color: ACCENT, fontWeight: "900", fontSize: 12 },
-  strategyText: { color: TEXT, fontWeight: "800", lineHeight: 19 },
-  choice: {
-    borderWidth: 2,
-    borderColor: LINE,
-    borderRadius: 18,
-    overflow: "hidden",
-    backgroundColor: CARD,
-  },
-  choiceCorrect: {
-    borderColor: ACCENT,
-    backgroundColor: themeColor("rgba(22, 163, 74, 0.10)", 'surface'),
-  },
-  choiceWrong: {
-    borderColor: DANGER,
-    backgroundColor: themeColor("rgba(229, 72, 77, 0.10)", 'surface'),
-  },
-  choiceLoader: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: themeColor("rgba(0,0,0,0.28)", 'surface'),
-  },
-  optionHeader: {
-    minHeight: 40,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: LINE,
-    backgroundColor: themeColor("rgba(255,255,255,0.035)", 'surface'),
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  optionHeaderCorrect: {
-    borderBottomColor: ACCENT,
-    backgroundColor: themeColor("rgba(22, 163, 74, 0.16)", 'surface'),
-  },
-  optionHeaderWrong: {
-    borderBottomColor: DANGER,
-    backgroundColor: themeColor("rgba(229, 72, 77, 0.14)", 'surface'),
-  },
-  optionBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: ACCENT,
-  },
-  optionBadgeText: { color: themeColor(TEXT, 'onAccent'), fontWeight: "900", fontSize: 13 },
-  optionHeaderText: { color: TEXT, fontWeight: "900", fontSize: 13 },
-  resultBox: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 12,
-    gap: 6,
-  },
-  resultGood: {
-    borderColor: ACCENT,
-    backgroundColor: themeColor("rgba(22, 163, 74, 0.12)", 'surface'),
-  },
-  resultBad: {
-    borderColor: DANGER,
-    backgroundColor: themeColor("rgba(229, 72, 77, 0.11)", 'surface'),
-  },
-  resultTitle: { color: TEXT, fontWeight: "900", fontSize: 15 },
-  resultText: { color: MUTED, lineHeight: 19, fontWeight: "600" },
-  scoreText: { color: ACCENT, fontWeight: "900" },
-  nicknameBoxInline: {
-    borderWidth: 1,
-    borderColor: LINE,
-    borderRadius: 16,
-    padding: 16,
-    gap: 12,
-  },
-  nicknameTitle: { color: TEXT, fontWeight: "900", fontSize: 15 },
-  nicknameText: { color: MUTED, lineHeight: 18 },
-  nicknameInput: {
-    borderWidth: 1,
-    borderColor: LINE,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: TEXT,
-    backgroundColor: BG,
-    fontWeight: "700",
-  },
-  primaryButton: {
-    minHeight: 44,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: ACCENT,
-  },
-  primaryButtonText: { color: themeColor(TEXT, 'onAccent'), fontWeight: "900" },
-  disabledButton: { opacity: 0.45 },
-  skipButton: {
-    alignSelf: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  skipButtonText: { color: MUTED, fontWeight: "800" },
-  pressed: { opacity: 0.86 },
-});
-  return {ACCENT, BG, CARD, DANGER, LINE, MUTED, PANEL, TEXT, styles, themeColor};
-});
+const getModuleTheme = createThemedStyles(({ BG, CARD, CONTROL_LINE, DANGER, JADE: ACCENT, LINE, MUTED, PANEL, RAIL, SELECTED, TEXT, themeColor }: ThemeColors) => ({
+  ACCENT, MUTED, TEXT,
+  styles: StyleSheet.create({
+    embeddedScrollContent: { gap: 12, paddingBottom: 32, width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 14, paddingTop: 14 },
+    questionFrame: { borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    questionBody: { padding: 12, gap: 10 },
+    backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,.64)", justifyContent: "center", padding: 14 },
+    modal: { width: '100%', maxWidth: 560, maxHeight: "88%", alignSelf: 'center', borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    header: { minHeight: 44, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 8, borderBottomWidth: 1, borderBottomColor: LINE, backgroundColor: RAIL },
+    title: { flex: 1, color: TEXT, fontSize: 16, fontWeight: "600" },
+    closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    loadingWrap: { minHeight: 88, alignItems: "center", justifyContent: "center" },
+    scrollContent: { padding: 12, gap: 12 },
+    question: { color: TEXT, fontSize: 15, fontWeight: "600", lineHeight: 22 },
+    strategyBox: { borderLeftWidth: 2, borderColor: ACCENT, backgroundColor: CARD, padding: 10, gap: 4 },
+    strategyLabel: { color: ACCENT, fontWeight: "600", fontSize: 12 },
+    strategyText: { color: TEXT, fontSize: 13, lineHeight: 20 },
+    choice: { borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    choiceCorrect: { borderColor: ACCENT },
+    choiceWrong: { borderColor: DANGER },
+    choiceLoader: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,.28)" },
+    optionHeader: { minHeight: 44, paddingHorizontal: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: LINE, backgroundColor: RAIL, flexDirection: "row", alignItems: "center", gap: 8 },
+    optionHeaderAvailable: { backgroundColor: SELECTED },
+    optionHeaderCorrect: { borderBottomColor: ACCENT, backgroundColor: SELECTED },
+    optionHeaderWrong: { borderBottomColor: DANGER, backgroundColor: themeColor("rgba(229,72,77,.11)", 'surface') },
+    optionBadge: { width: 26, height: 26, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: LINE, backgroundColor: CARD },
+    optionBadgeText: { color: ACCENT, fontWeight: "600", fontSize: 13 },
+    optionHeaderText: { flexShrink: 1, color: TEXT, fontWeight: "600", fontSize: 13 },
+    resultBox: { borderWidth: 1, padding: 12, gap: 6 },
+    resultGood: { borderColor: ACCENT, backgroundColor: SELECTED },
+    resultBad: { borderColor: DANGER, backgroundColor: themeColor("rgba(229,72,77,.10)", 'surface') },
+    resultTitle: { color: TEXT, fontWeight: "600", fontSize: 15 },
+    resultText: { color: MUTED, lineHeight: 20, fontSize: 13 },
+    scoreText: { color: ACCENT, fontWeight: "700" },
+    nicknameBoxInline: { borderWidth: 1, borderColor: LINE, backgroundColor: PANEL, padding: 12, gap: 8 },
+    nicknameTitle: { color: TEXT, fontWeight: "600", fontSize: 15 },
+    nicknameText: { color: MUTED, fontSize: 13, lineHeight: 19 },
+    nicknameInput: { minHeight: 44, borderWidth: 1, borderColor: CONTROL_LINE, borderRadius: 4, paddingHorizontal: 10, color: TEXT, backgroundColor: BG },
+    primaryButton: { minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: LINE, backgroundColor: SELECTED },
+    primaryButtonText: { color: ACCENT, fontWeight: "600" },
+    disabledButton: { opacity: 0.48 },
+    skipButton: { minHeight: 44, alignSelf: "center", justifyContent: 'center', paddingHorizontal: 12 },
+    skipButtonText: { color: MUTED, fontWeight: "600" },
+    pressed: { opacity: 0.86 },
+  }),
+}));

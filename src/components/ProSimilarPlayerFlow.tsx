@@ -1,36 +1,39 @@
 import { useWorkspaceActionAd } from '@/ads/useWorkspaceActionAd';
 import { ContractDateFilter,ContractStatusFilter } from '@/components/ContractFilters';
-import { Action,Badge,SelectField,Selector,Status } from '@/components/LeaguePerformanceControls';
+import { Badge,SelectField,Selector,Status } from '@/components/LeaguePerformanceControls';
 import LeaguePlayerCardModal from '@/components/LeaguePlayerCardModal';
 import SimilarPlayersUpgradeModal from '@/components/SimilarPlayersUpgradeModal';
 import { ProGuidedScrollView,TutorialPageGuide } from '@/components/Tutorial';
 import { getMe,getPlayerPoolOptions,type PlayerPoolFilterOptions } from '@/services/api';
 import { emptySimilarFilters,findSimilarPlayers,getSimilarEligibility,nextSimilarCount,similarFiltersValid,similarMoreAction,similarResultLimit,type SimilarFilters,type SimilarMatch,type SimilarReference } from '@/services/similarPlayers';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
-import { getThemed_PLAYER_ACTION_TONES as __getThemed_PLAYER_ACTION_TONES,PLAYER_CARD_PROFILE_GAP } from '@/utils/playerCardActions';
+import { PLAYER_CARD_PROFILE_GAP } from '@/utils/playerCardActions';
 import { useFocusEffect,useIsFocused,useNavigation } from '@react-navigation/native';
-import { CalendarX2,ChevronDown,ListFilter,RotateCcw,Search,UserRoundSearch,UsersRound } from 'lucide-react-native';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator,Alert,Pressable,ScrollView,StyleSheet,Text,TextInput,useWindowDimensions,View } from 'react-native';
 import PlayerCard from './PlayerCard';
+import PortfolioFilters from './PortfolioFilters';
 import ProSaveReportActions from './ProSaveReportActions';
 import { ProButton,ProTrialHint } from './ProWorkspaceControls';
 
 
-function Frame({title, Icon, action, children}:{title:string;Icon:typeof Search;action?:React.ReactNode;children:React.ReactNode}) {
-  const themed = useThemedStyles(getModuleTheme);
-  const {s, FRAME_STRIPE, FRAME_HEADING, ACCENT, FRAME_TITLE} = themed;
-
-  return <View style={s.frame}><View style={FRAME_STRIPE}/><View style={[FRAME_HEADING,{marginBottom:16}]}><Icon size={20} color={ACCENT}/><Text style={[FRAME_TITLE,{flex:1}]}>{title}</Text>{action}</View>{children}</View>;
+function Frame({ title, children }: { title: string; children: React.ReactNode }) {
+  const { s } = useThemedStyles(getModuleTheme);
+  return (
+    <View style={s.frame}>
+      <View style={s.heading}><Text accessibilityRole="header" style={s.title}>{title}</Text></View>
+      <View style={s.body}>{children}</View>
+    </View>
+  );
 }
 export default function ProSimilarPlayerFlow({guideActive=true,trial=false,reference,cache,onInspect,onCheckFit,onSimilar,onDirectSearch,onBusyChange}:{guideActive?:boolean;trial?:boolean;reference:SimilarReference;cache:Map<string,any>;onInspect:(entry:SimilarReference)=>void;onCheckFit:(entry:SimilarReference)=>void;onSimilar:(entry:SimilarReference)=>void;onDirectSearch:()=>void;onBusyChange:(busy:boolean)=>void}){
   const themed = useThemedStyles(getModuleTheme);
-  const {BG, s, ACCENT, DANGER, MUTED, PLAYER_ACTION_TONES} = themed;
+  const {BG, s, ACCENT, DANGER, MUTED} = themed;
 
   const saved=cache.get(reference.id);
   const {t,i18n}=useTranslation(),tr=i18n.language.startsWith('tr'),focused=useIsFocused();
-  const {width,height,fontScale}=useWindowDimensions(),pairColumns=(width-66)/Math.max(1,fontScale)>=240;
+  const {width,fontScale}=useWindowDimensions(),pairColumns=(width-66)/Math.max(1,fontScale)>=240;
   const nav=useNavigation<any>(),ads=useWorkspaceActionAd();
   const revealNewRows=React.useRef(false);
   const scroll=React.useRef<ScrollView>(null),mounted=React.useRef(true),epoch=React.useRef(0),searchLock=React.useRef(false);
@@ -59,40 +62,109 @@ export default function ProSimilarPlayerFlow({guideActive=true,trial=false,refer
   function reset(){setFilters(emptySimilarFilters());setMinAge('');setMaxAge('');}
   function toggleOption(value:string){if(!selector)return;setFilters(current=>{const values=current[selector];if(!values.includes(value)&&values.length>=50){Alert.alert(tr?'Seçim sınırı':'Selection limit',tr?'En fazla 50 seçenek seçebilirsin.':'Select up to 50 options.');return current;}return {...current,[selector]:value?(values.includes(value)?values.filter(v=>v!==value):[...values,value]):[]};});}
   const shown=(results||[]).slice(0,Math.min(visibleCount,limit));
+  const filterBusy = loading || ads.busy;
+  const advancedCount = [filters.contractStatus, filters.contractEndDate, filters.loanEndDate].filter(Boolean).length;
+  const filterLayout = pairColumns ? s.filterPair : s.bodyStack;
   return <ProGuidedScrollView onContentSizeChange={()=>{if(revealNewRows.current){revealNewRows.current=false;scroll.current?.scrollToEnd({animated:true});}}} ref={scroll} style={{flex:1,backgroundColor:BG}} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
-    <TutorialPageGuide page='proSimilar' frame={0} enabled={guideActive} summaryLines={0}/>
-    <Frame title={tr?'Benzer Oyuncular':'Similar Players'} Icon={UsersRound}><Text style={s.caption}>{tr?'Teknik ve performans metrikleri açısından en yakın profilleri bul. Sonuçları üçerli gruplar halinde incele.':'Find the closest technical and performance profiles in groups of three.'}</Text><LeaguePlayerCardModal inline proMode initialEntry={reference} actionsDisabled={loading||ads.busy} onClose={()=>{}} renderPlayerCard={card=><View style={[s.row,{marginTop:14,flexWrap:'wrap'}]}><Badge player url={reference.player.meta?.imageUrl} size={48}/><View style={{flex:1,minWidth:120,gap:5}}><Text style={{color:ACCENT,fontSize:10,fontWeight:'800'}}>{tr?'REFERANS OYUNCU':'REFERENCE PLAYER'}</Text><Text style={s.name}>{reference.player.name}</Text><Text style={s.caption}>{reference.player.meta?.team||'—'} · {reference.player.meta?.nationality||'—'}</Text></View><View style={{width:'100%'}}><ProSaveReportActions card={card}/></View></View>}/>
-{eligibility==='checking'&&<Status busy text={tr?'Oyuncunun veri yeterliliği kontrol ediliyor…':'Checking player data…'}/>}{eligibility==='insufficient'&&<View style={{gap:12,marginTop:12}}><Status text={tr?'Bu oyuncu için güvenilir benzerlik analizi yapmaya yetecek veri yok. Doğrudan aramayla başka bir oyuncu seç.':'Not enough data for reliable similarity analysis. Choose another player through Direct Search.'}/><Action label={tr?'Doğrudan Arama':'Direct Search'} onPress={onDirectSearch}/></View>}{eligibility==='error'&&<Action label={tr?'Veri kontrolünü tekrar dene':'Retry data check'} onPress={()=>setOptionsRetry(value=>value+1)}/>}</Frame>
-    <TutorialPageGuide page='proSimilar' frame={1} enabled={guideActive} summaryLines={0}/>
-    {eligibility==='eligible'&&<>
-    <Frame title={t('similarPlayersFiltersTitle')} Icon={ListFilter} action={<View style={{flexDirection:'row',alignItems:'center',gap:20}}><Pressable accessibilityRole="button" accessibilityLabel={tr?'Tarihleri temizle':'Clear dates'} disabled={loading||ads.busy||(!filters.contractEndDate&&!filters.loanEndDate)} style={(!filters.contractEndDate&&!filters.loanEndDate)||loading||ads.busy?{opacity:.4}:undefined} hitSlop={8} onPress={()=>setFilters(current=>({...current,contractEndDate:'',loanEndDate:''}))}><CalendarX2 size={20} color={ACCENT}/></Pressable><Pressable accessibilityRole="button" accessibilityLabel={tr?'Filtreleri temizle':'Clear filters'} disabled={loading} onPress={reset} hitSlop={10}><RotateCcw size={20} color={DANGER}/></Pressable></View>}>
-      <View style={{gap:14}}><View style={[s.filterPair,!pairColumns&&{flexDirection:'column'}]}><View style={[s.filterCell,!pairColumns&&{flex:0}]}><SelectField compact additionalCount={Math.max(0,filters.nationality.length-1)} label={tr?'Ülke / Uyruk':'Country / Nationality'} value={filters.nationality[0]||(tr?'Çoklu seçim':'Multiple selections')} onPress={()=>{if(!loading&&!ads.busy)setSelector('nationality');}}/></View><View style={[s.filterCell,!pairColumns&&{flex:0}]}><Text style={s.caption}>{tr?'Yaş (Min / Maks)':'Age (Min / Max)'}</Text><View style={s.range}><View style={{flex:1,gap:7}}><TextInput accessibilityLabel={tr?'Minimum yaş':'Minimum age'} keyboardType="number-pad" value={minAge} onChangeText={setMinAge} placeholder="Min" placeholderTextColor={MUTED} style={[s.input,{paddingHorizontal:8}]} maxLength={2}/></View><View style={{flex:1,gap:7}}><TextInput accessibilityLabel={tr?'Maksimum yaş':'Maximum age'} keyboardType="number-pad" value={maxAge} onChangeText={setMaxAge} placeholder={tr?'Maks':'Max'} placeholderTextColor={MUTED} style={[s.input,{paddingHorizontal:8}]} maxLength={2}/></View></View></View></View>
-      {!criteriaValid&&<Text style={{color:DANGER,fontSize:12}}>{tr?'Yaş aralığı 14–60 olmalı; minimum yaş maksimumdan büyük olamaz.':'Ages must be between 14 and 60, with minimum no greater than maximum.'}</Text>}
-      <View style={[s.filterPair,!pairColumns&&{flexDirection:'column'}]}><View style={[s.filterCell,!pairColumns&&{flex:0}]}><SelectField compact additionalCount={Math.max(0,filters.league.length-1)} label={tr?'Lig':'League'} value={filters.league[0]||(tr?'Çoklu seçim':'Multiple selections')} onPress={()=>{if(!loading&&!ads.busy)setSelector('league');}}/></View><View style={[s.filterCell,!pairColumns&&{flex:0}]}><ContractStatusFilter aligned value={filters.contractStatus} disabled={loading} onChange={value=>setFilters(current=>({...current,contractStatus:value,loanEndDate:value==='permanent'?'':current.loanEndDate}))}/></View></View>
-      <View style={[s.filterPair,!pairColumns&&{flexDirection:'column'}]}><View style={[s.filterCell,!pairColumns&&{flex:0}]}><ContractDateFilter aligned testID="similar-contract-expiry" label={tr?'Bonservis bitiş':'Contract Expiry'} value={filters.contractEndDate} disabled={loading} onChange={value=>setFilters(current=>({...current,contractEndDate:value}))}/></View><View style={[s.filterCell,!pairColumns&&{flex:0}]}><ContractDateFilter aligned testID="similar-loan-expiry" label={tr?'Kiralık bitiş':'Loan Expiry'} value={filters.loanEndDate} disabled={loading||filters.contractStatus==='permanent'} onChange={value=>setFilters(current=>({...current,loanEndDate:value}))}/></View></View>
-      {optionsError&&<Action label={tr?'Filtre seçeneklerini yeniden yükle':'Reload filter options'} disabled={loading} onPress={()=>setOptionsRetry(v=>v+1)}/>}
-      <Action icon={<UsersRound size={18} color={ACCENT}/>} label={loading?(tr?'Benzer oyuncular bulunuyor…':'Finding similar players…'):(tr?'Benzer Oyuncuları Bul':'Find Similar Players')} disabled={!reference||eligibility!=='eligible'||!criteriaValid||loading||ads.busy} onPress={()=>void search()}/>
-      {results&&currentKey!==searchedKey&&<Text style={s.caption}>{tr?'Kriterler değişti. Sonuçları güncellemek için yeniden arama yap.':'Criteria changed. Run another search to update the results.'}</Text>}</View>
+    <TutorialPageGuide page='proSimilar' frame={0} enabled={guideActive} />
+    <Frame title={tr ? 'Referans Oyuncu' : 'Reference Player'}>
+      <LeaguePlayerCardModal inline workspace proMode initialEntry={reference} actionsDisabled={loading || ads.busy}
+        onClose={() => {}} renderPlayerCard={card => (
+          <View style={s.reference}>
+            <View style={s.row}>
+              <Badge player url={reference.player.meta?.imageUrl} size={44} />
+              <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                <Text style={s.name}>{reference.player.name}</Text>
+                <Text style={s.caption}>{[reference.player.meta?.team, reference.player.meta?.nationality].filter(Boolean).join(' · ')}</Text>
+              </View>
+            </View>
+            <View style={s.referenceActions}><ProSaveReportActions card={card}/></View>
+          </View>
+        )} />
+      {eligibility === 'checking' && <Status workspace busy text={tr ? 'Oyuncunun veri yeterliliği kontrol ediliyor…' : 'Checking player data…'}/>}
+      {eligibility === 'insufficient' && <>
+        <Status workspace text={tr ? 'Bu oyuncu için güvenilir benzerlik analizine yetecek veri yok. Doğrudan Arama ile başka bir oyuncu seç.' : 'This player has too little data for a reliable similarity analysis. Choose another player in Direct Search.'}/>
+        <ProButton label={tr ? 'Doğrudan Arama' : 'Direct Search'} onPress={onDirectSearch}/>
+      </>}
+      {eligibility === 'error' && <ProButton label={tr ? 'Veri kontrolünü tekrar dene' : 'Retry data check'} onPress={() => setOptionsRetry(value => value + 1)}/>}
     </Frame>
-    {(results!==null||loading||!!error)&&<Frame title={t('similarPlayersResultsTitle')} Icon={UsersRound}>
+    <TutorialPageGuide page='proSimilar' frame={1} enabled={guideActive} />
+    {eligibility==='eligible'&&<>
+    <PortfolioFilters title={t('similarPlayersFiltersTitle')}
+      active={Boolean(filters.nationality.length || filters.league.length || minAge || maxAge || advancedCount)}
+      clearDisabled={filterBusy} onClear={reset} advancedCount={advancedCount} advancedTestID="pro-similar-advanced"
+      advanced={<>
+        <ContractStatusFilter aligned value={filters.contractStatus} disabled={filterBusy}
+          onChange={value => setFilters(current => ({ ...current, contractStatus: value, loanEndDate: value === 'permanent' ? '' : current.loanEndDate }))} />
+        <View style={filterLayout}>
+          <View style={pairColumns && s.filterCell}><ContractDateFilter aligned testID="pro-similar-contract-expiry"
+            label={tr ? 'Bonservis bitişi' : 'Contract expiry'} disabled={filterBusy} value={filters.contractEndDate}
+            onChange={value => setFilters(current => ({ ...current, contractEndDate: value }))} /></View>
+          <View style={pairColumns && s.filterCell}><ContractDateFilter aligned testID="pro-similar-loan-expiry"
+            label={tr ? 'Kiralık bitişi' : 'Loan expiry'} disabled={filterBusy || filters.contractStatus === 'permanent'} value={filters.loanEndDate}
+            onChange={value => setFilters(current => ({ ...current, loanEndDate: value }))} /></View>
+        </View>
+      </>}
+      footer={<ProButton testID="pro-similar-search" primary
+        label={loading ? (tr ? 'Benzer oyuncular aranıyor…' : 'Finding similar players…') : (tr ? 'Benzer Oyuncuları Bul' : 'Find Similar Players')}
+        disabled={!criteriaValid || filterBusy} onPress={() => void search()} />}>
+      <View style={filterLayout}>
+        <View style={pairColumns && s.filterCell}><SelectField workspace compact label={tr ? 'Ülke / Uyruk' : 'Country / Nationality'} disabled={filterBusy}
+          value={filters.nationality[0] || (tr ? 'Tümü' : 'All')} additionalCount={Math.max(0, filters.nationality.length - 1)}
+          onPress={() => setSelector('nationality')} /></View>
+        <View style={pairColumns && s.filterCell}><SelectField workspace compact label={tr ? 'Lig' : 'League'} disabled={filterBusy}
+          value={filters.league[0] || (tr ? 'Tümü' : 'All')} additionalCount={Math.max(0, filters.league.length - 1)}
+          onPress={() => setSelector('league')} /></View>
+      </View>
+      <View style={s.bodyStack}>
+        <Text style={s.caption}>{tr ? 'Yaş' : 'Age'}</Text>
+        <View style={s.range}>
+          <TextInput accessibilityLabel={tr ? 'Minimum yaş' : 'Minimum age'} keyboardType="number-pad" value={minAge}
+            onChangeText={setMinAge} placeholder="Min" placeholderTextColor={MUTED} editable={!filterBusy} style={s.input} maxLength={2} />
+          <TextInput accessibilityLabel={tr ? 'Maksimum yaş' : 'Maximum age'} keyboardType="number-pad" value={maxAge}
+            onChangeText={setMaxAge} placeholder={tr ? 'Maks' : 'Max'} placeholderTextColor={MUTED} editable={!filterBusy} style={s.input} maxLength={2} />
+        </View>
+      </View>
+      {!criteriaValid && <Text style={{ color: DANGER, fontSize: 12 }}>{tr ? 'Yaş aralığı 14–60 olmalı ve minimum yaş maksimumu geçmemeli.' : 'Use ages from 14 to 60, with the minimum no greater than the maximum.'}</Text>}
+      {optionsError && <ProButton label={tr ? 'Filtre seçeneklerini yeniden yükle' : 'Reload filter options'} disabled={filterBusy} onPress={() => setOptionsRetry(value => value + 1)} />}
+      {results && currentKey !== searchedKey && <Text style={s.caption}>{tr ? 'Mevcut sonuçlar önceki aramaya ait.' : 'These results are from the previous search.'}</Text>}
+    </PortfolioFilters>
+    {(results!==null||loading||!!error)&&<Frame title={t('similarPlayersResultsTitle')}>
       <View style={{gap:12}}>
-      {!!error&&<View style={{gap:10}}><Text style={{color:DANGER}}>{error}</Text><Action label={tr?'Tekrar Dene':'Retry'} disabled={loading} onPress={()=>void search()}/></View>}
+      {!!error&&<View style={{gap:10}}><Text style={{color:DANGER}}>{error}</Text><ProButton label={tr?'Tekrar Dene':'Retry'} disabled={loading} onPress={()=>void search()}/></View>}
       {!!shown.length&&<ProTrialHint trial={trial} action={tr?'İncele':'Inspect'}/>}
-      {loading?<ActivityIndicator color={ACCENT} style={{padding:24}}/>:results===null?<Status text={tr?'Referans oyuncunu seçip Benzer Oyuncuları Bul butonuna bas.':'Choose your reference and press Find Similar Players.'}/>:shown.length?<View style={{gap:12}}>{shown.map((match,index)=><View key={match.entry.id} style={[s.frame,{gap:12}]}><View style={{flexDirection:'row',alignItems:'center',gap:10}}><Text style={s.rank}>{index+1}</Text><View style={{flex:1}}><Text style={s.score}>%{match.similarity} {tr?'Benzerlik':'Similarity'}</Text><Text style={s.caption}>{tr?'Ortak Veri Kapsamı':'Shared Data Coverage'}: %{match.coverage}</Text></View></View><LeaguePlayerCardModal inline proMode initialEntry={match.entry} actionsDisabled={loading||ads.busy} onClose={()=>{}} renderPlayerCard={card=><View style={{width:'100%',minWidth:0,gap:PLAYER_CARD_PROFILE_GAP}}><View style={{flexDirection:'row',alignItems:'stretch',gap:6}}><View style={{flex:1,minWidth:0}}><ProButton toolbar label={tr?'İncele':'Inspect'} Icon={UserRoundSearch} color={PLAYER_ACTION_TONES.report} onPress={()=>onInspect(match.entry)} disabled={loading||ads.busy}/></View><ProSaveReportActions card={card}/><View style={{flex:1,minWidth:0}}><ProButton toolbar label={tr?'Benzeri':'Similar'} Icon={UsersRound} color={PLAYER_ACTION_TONES.matchup} onPress={()=>onSimilar(match.entry)} disabled={loading||ads.busy}/></View></View><PlayerCard player={match.entry.player} hideActions hideScores/></View>}/></View>)}</View>:<Status text={tr?'Bu kriterlere ve veri koşullarına uyan benzer oyuncu bulunamadı. Filtrelerini genişletip tekrar dene.':'No similar players meet these criteria and data requirements. Broaden your filters and try again.'}/>}
+      {loading?<ActivityIndicator color={ACCENT} style={{padding:24}}/>:results===null?<Status workspace text={tr?'Referans oyuncunu seçip Benzer Oyuncuları Bul butonuna bas.':'Choose your reference and press Find Similar Players.'}/>:shown.length?<View style={{gap:12}}>{shown.map(match=><View key={match.entry.id} style={s.result} testID="pro-similar-result"><View style={s.resultScore}><View style={{flex:1}}><Text style={s.score}>%{match.similarity} {tr?'Benzerlik':'Similarity'}</Text><Text style={s.caption}>{tr?'Ortak Veri Kapsamı':'Shared Data Coverage'}: %{match.coverage}</Text></View></View><LeaguePlayerCardModal inline workspace proMode initialEntry={match.entry} actionsDisabled={loading||ads.busy} onClose={()=>{}} renderPlayerCard={card=><View style={{width:'100%',minWidth:0,gap:PLAYER_CARD_PROFILE_GAP}}><View style={{flexDirection:'row',alignItems:'stretch',gap:6}}><View style={{flex:1,minWidth:0}}><ProButton toolbar label={tr?'İncele':'Inspect'} onPress={()=>onInspect(match.entry)} disabled={loading||ads.busy}/></View><ProSaveReportActions card={card}/><View style={{flex:1,minWidth:0}}><ProButton toolbar label={tr?'Benzeri':'Similar'} onPress={()=>onSimilar(match.entry)} disabled={loading||ads.busy}/></View></View><PlayerCard portfolio player={match.entry.player} hideActions hideScores/></View>}/></View>)}</View>:<Status workspace text={tr?'Bu kriterlere ve veri koşullarına uyan benzer oyuncu bulunamadı. Filtrelerini genişletip tekrar dene.':'No similar players meet these criteria and data requirements. Broaden your filters and try again.'}/>}
       {results&&shown.length>0&&<Text accessibilityLiveRegion="polite" style={[s.caption,{color:ACCENT,textAlign:'center',fontWeight:'700'}]}>{tr?`Gösterilen Oyuncular: ${shown.length} / ${Math.min(results.length,limit)}`:`Players Shown: ${shown.length} / ${Math.min(results.length,limit)}`}</Text>}
-      <Action icon={<ChevronDown size={18} color={ACCENT}/>} label={tr?'3 Oyuncu Daha Göster':'Show 3 More Players'} disabled={loading||ads.busy||results===null} onPress={showMore}/></View>
+      <ProButton label={tr?'3 Oyuncu Daha Göster':'Show 3 More Players'} disabled={loading||ads.busy||results===null} onPress={showMore}/></View>
     </Frame>}
     </>}
-    {selector&&<Selector tr={tr} title={selector==='nationality'?(tr?'Ülke / Uyruk Seç':'Select Nationality'):(tr?'Lig Seç':'Select League')} options={[{key:'',label:tr?'Tümü / Seçimi temizle':'All / Clear selection'},...(selector==='nationality'?options?.nationalities||[]:options?.leagues||[]).map(value=>({key:value,label:`${filters[selector].includes(value)?'✓ ':''}${value}`}))]} selected="" selectedKeys={filters[selector]} searchPlaceholder={tr?'Seçeneklerde ara…':'Search options…'} onSelect={toggleOption} onClose={()=>setSelector(null)}/>}
+    {selector&&<Selector workspace tr={tr} title={selector==='nationality'?(tr?'Ülke / Uyruk Seç':'Select Nationality'):(tr?'Lig Seç':'Select League')} options={[{key:'',label:tr?'Tümü / Seçimi temizle':'All / Clear selection'},...(selector==='nationality'?options?.nationalities||[]:options?.leagues||[]).map(value=>({key:value,label:`${filters[selector].includes(value)?'✓ ':''}${value}`}))]} selected="" selectedKeys={filters[selector]} searchPlaceholder={tr?'Seçeneklerde ara…':'Search options…'} onSelect={toggleOption} onClose={()=>setSelector(null)}/>}
     {focused&&upgrade&&<SimilarPlayersUpgradeModal required={upgrade} tr={tr} onClose={()=>setUpgrade(null)}/>}
     {ads.fallback}
   </ProGuidedScrollView>;
 }
 
 
-const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, BG, CARD, DANGER, FRAME_HEADING, FRAME_STRIPE, FRAME_TITLE, LINE, MUTED, PANEL, TEXT, themeColor} = colors;
-  const PLAYER_ACTION_TONES = __getThemed_PLAYER_ACTION_TONES(colors);
-  const s=StyleSheet.create({page:{padding:16,gap:16,paddingBottom:40},frame:{borderWidth:1,borderColor:ACCENT,borderRadius:20,padding:16,backgroundColor:PANEL},input:{minHeight:46,borderWidth:1,borderColor:LINE,borderRadius:12,padding:12,color:TEXT,backgroundColor:CARD},caption:{color:MUTED,fontSize:12,lineHeight:18,flexShrink:1},name:{color:TEXT,fontSize:14,fontWeight:'800',flexShrink:1},link:{color:ACCENT,fontSize:12,fontWeight:'800'},row:{flexDirection:'row',alignItems:'center',gap:9,borderWidth:1,borderColor:themeColor('rgba(36,245,166,.16)', 'border'),backgroundColor:themeColor('rgba(22,163,74,.055)', 'surface'),borderRadius:14,padding:10,minHeight:60},selected:{borderColor:ACCENT,backgroundColor:themeColor('rgba(22,163,74,.14)', 'surface')},pressed:{backgroundColor:themeColor('rgba(22,163,74,.12)', 'surface'),transform:[{scale:.992}]},filterPair:{flexDirection:'row',alignItems:'flex-start',gap:12},filterCell:{flex:1,minWidth:0,width:'100%',gap:7},range:{flexDirection:'row',gap:12},rank:{color:ACCENT,fontSize:13,fontWeight:'800'},score:{color:ACCENT,fontSize:20,fontWeight:'900'}});
-  return {ACCENT, BG, CARD, DANGER, FRAME_HEADING, FRAME_STRIPE, FRAME_TITLE, LINE, MUTED, PANEL, TEXT, PLAYER_ACTION_TONES, s, themeColor};
-});
+const getModuleTheme = createThemedStyles(({ BG, CARD, CONTROL_LINE, DANGER, JADE: ACCENT, LINE, MUTED, PANEL, RAIL, TEXT }) => ({
+  BG, ACCENT, DANGER, MUTED,
+  s: StyleSheet.create({
+    page: { padding: 14, gap: 12, paddingBottom: 36, width: '100%', maxWidth: 720, alignSelf: 'center' },
+    frame: { borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    heading: { paddingHorizontal: 12, paddingVertical: 12, backgroundColor: RAIL, borderBottomWidth: 1, borderColor: LINE },
+    title: { color: TEXT, fontSize: 15, fontWeight: '600' },
+    body: { gap: 10, padding: 12 },
+    bodyStack: { gap: 6 },
+    input: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderColor: CONTROL_LINE, borderRadius: 4, paddingHorizontal: 10, color: TEXT, backgroundColor: CARD },
+    caption: { color: MUTED, fontSize: 12, lineHeight: 18, flexShrink: 1 },
+    name: { color: TEXT, fontSize: 15, fontWeight: '700', flexShrink: 1 },
+    reference: { gap: 10 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+    referenceActions: { flexDirection: 'row' },
+    filterPair: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+    filterCell: { flex: 1, minWidth: 0 },
+    range: { flexDirection: 'row', gap: 8 },
+    result: { borderWidth: 1, borderColor: LINE, backgroundColor: PANEL, padding: 10, gap: 10 },
+    resultScore: { borderBottomWidth: 1, borderColor: LINE, paddingBottom: 8 },
+    score: { color: ACCENT, fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  }),
+}));

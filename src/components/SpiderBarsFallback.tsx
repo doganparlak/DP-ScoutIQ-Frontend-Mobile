@@ -11,6 +11,7 @@ type ListMetric = { label: string; value: number; y: number };
 type Props = {
   title: string;
   hideTitle?: boolean;
+  workspace?: boolean;
   points: SpiderPoint[];
   Icon?: React.ComponentType<{ size?: number; color?: string }>;
   headerColor?: string;
@@ -56,6 +57,7 @@ function buildListMetrics(points: SpiderPoint[]): ListMetric[] {
 export default function SpiderBarsFallback({
   title,
   hideTitle = false,
+  workspace = false,
   points,
   Icon,
   headerColor,
@@ -63,8 +65,8 @@ export default function SpiderBarsFallback({
   defaultCollapsed = true,
 }: Props) {
   const themed = useThemedStyles(getModuleTheme);
-  const {ACCENT, CARD, styles, MUTED, TEXT, themeColor} = themed;
-  headerColor ??= ACCENT;
+  const {ACCENT, JADE, LINE, CARD, styles, MUTED, themeColor} = themed;
+  headerColor ??= workspace ? JADE : ACCENT;
 
   const { t } = useTranslation();
   const [collapsed, setCollapsed] = React.useState(defaultCollapsed);
@@ -76,12 +78,12 @@ export default function SpiderBarsFallback({
   const shown = collapsed && canToggle ? listMetrics.slice(0, collapsedCount) : listMetrics;
 
   return (
-    <View style={{width:'100%',alignSelf:'stretch',minWidth:0,backgroundColor:CARD,borderRadius:16,padding:12,gap:10}}>
+    <View style={{width:'100%',alignSelf:'stretch',minWidth:0,backgroundColor:CARD,borderRadius:workspace ? 0 : 16,padding:12,gap:10}}>
       {/* header bubble with icon + title */}
       {!hideTitle && <View style={styles.headerRow}>
-        <View style={[styles.titleFrame, { backgroundColor: headerColor }]}>
-          {Icon ? <Icon size={18} color={themeColor("white", 'text')} /> : null}
-          <Text style={styles.title}>{title}</Text>
+        <View style={!workspace && [styles.titleFrame, { backgroundColor: headerColor }]}>
+          {!workspace && Icon ? <Icon size={18} color={themeColor("white", 'text')} /> : null}
+          <Text accessibilityRole="header" style={styles.title}>{title}</Text>
         </View>
       </View>}
 
@@ -89,7 +91,7 @@ export default function SpiderBarsFallback({
         const labelTr = t(`metric.${p.label}`, { defaultValue: p.label }) as string;
 
         return (
-          <View key={p.label} style={{width:'100%',alignSelf:'stretch',minWidth:0,padding:14,borderWidth:1,borderColor:`${headerColor}55`,borderRadius:16,backgroundColor:`${headerColor}08`,gap:8}}>
+          <View key={p.label} style={{width:'100%',alignSelf:'stretch',minWidth:0,padding:14,borderWidth:1,borderColor:workspace ? LINE : `${headerColor}55`,borderRadius:workspace ? 0 : 16,backgroundColor:workspace ? CARD : `${headerColor}08`,gap:8}}>
             {/* Row: label + value */}
             <View style={{ flexDirection: 'row', alignItems:'baseline', justifyContent: 'space-between', gap: 10 }}>
               <Text style={{ color: MUTED, fontSize: 13, fontWeight: '600', flex: 1, minWidth:0 }}>
@@ -103,9 +105,9 @@ export default function SpiderBarsFallback({
             {/* Bar */}
             <View
               style={{
-                height: 7,
-                borderRadius: 999,
-                backgroundColor: themeColor('#272a2a', 'surface'),
+                height: workspace ? 4 : 7,
+                borderRadius: workspace ? 0 : 999,
+                backgroundColor: workspace ? LINE : themeColor('#272a2a', 'surface'),
                 overflow: 'hidden',
               }}
             >
@@ -150,7 +152,7 @@ export default function SpiderBarsFallback({
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, TEXT, CARD, MUTED, themeColor} = colors;
+  const {ACCENT, JADE, LINE, TEXT, CARD, MUTED, themeColor} = colors;
 
   const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -164,5 +166,5 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     gap: 8,
   },
 });
-  return {ACCENT, TEXT, CARD, MUTED, styles, themeColor};
+  return {ACCENT, JADE, LINE, CARD, MUTED, styles, themeColor};
 });

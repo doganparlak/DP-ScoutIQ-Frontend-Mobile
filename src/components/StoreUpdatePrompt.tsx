@@ -1,18 +1,17 @@
 import React from 'react';
 import {ActivityIndicator, Alert, AppState, Modal, Platform, Pressable, Text, View} from 'react-native';
-import {ArrowUpRight, Download, X} from 'lucide-react-native';
+import {ArrowUpRight, X} from 'lucide-react-native';
 import {useTranslation} from 'react-i18next';
 import {createThemedStyles, useThemedStyles, type ThemeColors} from '@/theme';
 import {acquireAdPresentation, releaseAdPresentation} from '@/ads/presentation';
 import {acknowledgeStoreUpdate, availableStoreUpdate, installedStoreVersion, isExistingStoreUpdateInstall, openStoreUpdate, type StoreUpdate} from '@/services/storeUpdates';
 import {STORE_UPDATE_URLS} from '@/utils/storeUpdatePolicy';
-import ScoutWiseBrandMark from './ScoutWiseBrandMark';
 
 type Notice = StoreUpdate & {preview?: boolean};
 
 /** Optional store update. OTA updates continue to use their own update flow. */
 export default function StoreUpdatePrompt({ready}: {ready: boolean}) {
-  const {s, ACCENT, MUTED} = useThemedStyles(getTheme);
+  const {s, JADE, MUTED} = useThemedStyles(getTheme);
   const {i18n} = useTranslation();
   const [notice, setNotice] = React.useState<Notice | null>(null);
   const [opening, setOpening] = React.useState(false), [error, setError] = React.useState(false);
@@ -113,41 +112,40 @@ export default function StoreUpdatePrompt({ready}: {ready: boolean}) {
 
   return <Modal transparent visible={!!notice} animationType="fade" statusBarTranslucent onRequestClose={close}>
     <View style={s.backdrop}>
-      <View style={s.card} accessibilityViewIsModal>
-        <View style={s.brandRow}>
-          <View style={s.brand}><ScoutWiseBrandMark style={s.logo}/><Text style={s.brandName}>SCOUTWISE</Text></View>
-          <Pressable accessibilityRole="button" accessibilityLabel={tr ? 'Kapat' : 'Close'} onPress={close} style={s.close}><X size={21} color={MUTED}/></Pressable>
-        </View>
-        <View style={s.titleRow}>
-          <View style={s.icon}><Download size={19} color={ACCENT} strokeWidth={1.8}/></View>
+      <View testID="store-update-dialog" style={s.card} accessibilityViewIsModal>
+        <View style={s.heading}>
           <Text accessibilityRole="header" style={s.title}>{tr ? 'Yeni sürüm mevcut' : 'A new version is available'}</Text>
+          <Pressable testID="store-update-close" accessibilityRole="button" accessibilityLabel={tr ? 'Kapat' : 'Close'} onPress={close} style={s.close}>
+            <X size={19} color={MUTED} />
+          </Pressable>
         </View>
         <Text style={s.body}>{tr ? 'ScoutWise’ın yeni sürümü hazır. En güncel deneyim için uygulamanı güncelleyebilirsin.' : 'A new version of ScoutWise is ready. Update your app for the latest experience.'}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={tr ? `${store} üzerinden güncelle` : `Update on ${store}`} disabled={opening} onPress={() => void update()} style={({pressed}) => [s.primary, pressed && s.pressed, opening && s.busy]}>
-          {opening ? <ActivityIndicator color="#FFFFFF"/> : <><Text style={s.primaryText}>{tr ? 'Güncelle' : 'Update'}</Text><ArrowUpRight size={19} color="#FFFFFF"/></>}
+          {opening ? <ActivityIndicator color={JADE}/> : <><Text style={s.primaryText}>{tr ? 'Güncelle' : 'Update'}</Text><ArrowUpRight size={16} color={JADE}/></>}
         </Pressable>
         <Pressable accessibilityRole="button" onPress={close} style={({pressed}) => [s.later, pressed && s.pressed]}><Text style={s.laterText}>{tr ? 'Daha sonra' : 'Later'}</Text></Pressable>
         {error && <Text accessibilityLiveRegion="polite" style={s.error}>{tr ? 'Mağaza açılamadı. Lütfen tekrar dene.' : 'Could not open the store. Please try again.'}</Text>}
-        <Text style={s.footnote}>{tr ? 'Dilediğin zaman güncelleyebilirsin.' : 'You can update whenever you’re ready.'}</Text>
+
       </View>
     </View>
   </Modal>;
 }
 
-const getTheme = createThemedStyles((c: ThemeColors) => {
-  const {ACCENT, CARD, TEXT, MUTED, LINE, DANGER, themeColor} = c;
-  const s = {
-    backdrop: {flex: 1, backgroundColor: 'rgba(0,0,0,.65)', alignItems: 'center' as const, justifyContent: 'center' as const, padding: 24},
-    card: {width: '100%' as const, maxWidth: 380, borderRadius: 25, borderWidth: 1, borderColor: `${ACCENT}55`, backgroundColor: CARD, padding: 23, gap: 17},
-    brandRow: {flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const},
-    brand: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: 9}, logo: {width: 30, height: 30}, brandName: {fontSize: 11, letterSpacing: 1.8, fontWeight: '900' as const, color: TEXT},
-    close: {width: 40, height: 40, alignItems: 'center' as const, justifyContent: 'center' as const},
-    icon: {width: 40, height: 40, borderRadius: 12, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: themeColor('rgba(22,163,74,.12)', 'surface'), borderWidth: 1, borderColor: `${ACCENT}35`},
-    titleRow: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12},
-    title: {flex: 1, minWidth: 0, color: TEXT, fontSize: 22, lineHeight: 29, fontWeight: '900' as const}, body: {color: MUTED, fontSize: 14, lineHeight: 23},
-    primary: {minHeight: 51, borderRadius: 14, backgroundColor: '#15803D', flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 9, marginTop: 4},
-    primaryText: {color: '#FFFFFF', fontSize: 15, fontWeight: '800' as const}, later: {minHeight: 46, alignItems: 'center' as const, justifyContent: 'center' as const, borderRadius: 14, borderWidth: 1, borderColor: LINE, marginTop: -7},
-    laterText: {color: TEXT, fontSize: 14, fontWeight: '700' as const}, footnote: {color: MUTED, fontSize: 11, lineHeight: 17, textAlign: 'center' as const}, error: {color: DANGER, fontSize: 12, lineHeight: 18}, pressed: {opacity: .8}, busy: {opacity: .7},
-  };
-  return {s, ACCENT, MUTED};
-});
+const getTheme = createThemedStyles(({CARD, DANGER, JADE, LINE, MUTED, PANEL, SELECTED, TEXT}: ThemeColors) => ({
+  JADE, MUTED,
+  s: {
+    backdrop: {flex: 1, backgroundColor: 'rgba(0,0,0,.55)', alignItems: 'center' as const, justifyContent: 'center' as const, padding: 18},
+    card: {width: '100%' as const, maxWidth: 400, borderWidth: 1, borderColor: LINE, backgroundColor: PANEL, padding: 16, gap: 10},
+    heading: {flexDirection: 'row' as const, alignItems: 'center' as const},
+    title: {flex: 1, minWidth: 0, color: TEXT, fontSize: 18, lineHeight: 24, fontWeight: '600' as const},
+    close: {width: 44, height: 44, alignItems: 'center' as const, justifyContent: 'center' as const},
+    body: {color: MUTED, fontSize: 14, lineHeight: 21},
+    primary: {minHeight: 46, borderWidth: 1, borderColor: JADE, backgroundColor: SELECTED, flexDirection: 'row' as const,
+      alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, marginTop: 4, paddingHorizontal: 8},
+    primaryText: {color: JADE, fontSize: 14, fontWeight: '600' as const},
+    later: {minHeight: 44, alignItems: 'center' as const, justifyContent: 'center' as const, borderWidth: 1, borderColor: LINE, backgroundColor: CARD},
+    laterText: {color: TEXT, fontSize: 13, fontWeight: '600' as const},
+    error: {color: DANGER, fontSize: 12, lineHeight: 18},
+    pressed: {opacity: .8}, busy: {opacity: .7},
+  },
+}));

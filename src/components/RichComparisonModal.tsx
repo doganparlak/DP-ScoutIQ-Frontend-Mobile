@@ -9,6 +9,9 @@ Pressable,
 ScrollView,
 Text,
 View,
+type LayoutChangeEvent,
+type NativeScrollEvent,
+type NativeSyntheticEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -26,13 +29,15 @@ import MetricSection from "./ComparisonMetricSection";
 import UnitSwitch from "./ComparisonUnitSwitch";
 import CustomMatchupComparison from "./CustomMatchupComparison";
 import { TutorialHint } from "./Tutorial";
-import { getThemed_COMPARISON_COLORS as __getThemed_COMPARISON_COLORS,getThemed_comparisonStyles as __getThemed_styles,comparisonParticipantLabels } from "./comparisonAppearance";
+import { careerMetricTitle } from "@/utils/seasonData";
+import { getThemed_workspaceComparisonStyles, getThemed_workspaceComparisonColors, getThemed_COMPARISON_COLORS as __getThemed_COMPARISON_COLORS,getThemed_comparisonStyles as __getThemed_styles,comparisonParticipantLabels } from "./comparisonAppearance";
 type ComparisonPlayer = {
   id: string;
   player: PlayerData;
 };
 
 type Props = {
+  workspace?: boolean;
   customRadarMode?: boolean;
   visible: boolean;
   loading: boolean;
@@ -59,7 +64,11 @@ type Props = {
 
 export default function RichComparisonModal(props: Props) {
   const themed = useThemedStyles(getModuleTheme);
-  const {COMPARISON_COLORS, MUTED, styles, ACCENT, DANGER, themeColor} = themed;
+  const { workspace = false } = props;
+  const styles = workspace ? themed.workspaceStyles : themed.styles;
+  const COMPARISON_COLORS = workspace ? themed.workspaceColors : themed.COMPARISON_COLORS;
+  const { MUTED, DANGER, themeColor } = themed;
+  const ACCENT = workspace ? themed.JADE : themed.ACCENT;
 
   const { t, i18n } = useTranslation();
   const tr = i18n.language.startsWith("tr");
@@ -77,9 +86,17 @@ export default function RichComparisonModal(props: Props) {
   );
   const allowTotal = !players.some((p) => p.entityType === "league");
   const [units, setUnits] = React.useState<Record<string, MetricUnit>>({});
+  const [activeGroup, setActiveGroup] = React.useState('leaders');
+  const [showParticipants, setShowParticipants] = React.useState(false);
+  const resultScroll = React.useRef<ScrollView>(null);
+  const sectionOffsets = React.useRef<Record<string, number>>({});
+  const trackingManualScroll = React.useRef(false);
   const key = entries.map((e) => e.id).join("|");
   React.useEffect(() => {
     setUnits({});
+    setActiveGroup('leaders');
+    setShowParticipants(false);
+    trackingManualScroll.current = false;
   }, [props.visible, key]);
   const unit = (key: string): MetricUnit =>
     !allowTotal && units[key] === "total" ? "per90" : units[key] || "per90";
@@ -103,7 +120,7 @@ export default function RichComparisonModal(props: Props) {
       indexes.map((i, position) => (
         <React.Fragment key={i}>
           {position > 0 && "\n"}
-          <Text style={{ color: COMPARISON_COLORS[i] }}>
+          <Text style={{ color: workspace ? ACCENT : COMPARISON_COLORS[i] }}>
             {participants[i].name}
           </Text>
         </React.Fragment>
@@ -127,10 +144,42 @@ export default function RichComparisonModal(props: Props) {
           : String(t(`metric.${metric}`, metric));
   const groups = [
     scoreGroup(players),
-    ...CATEGORIES.map((category) =>
-      metricGroup(players, category, unit(category.key), props.worldCupMode),
-    ).filter((group) => group.rows.length),
+    ...CATEGORIES.map((category) => {
+      const group = metricGroup(players, category, unit(category.key), props.worldCupMode);
+      return workspace ? { ...group, tr: careerMetricTitle(category.key, true), en: careerMetricTitle(category.key, false) } : group;
+    }).filter((group) => group.rows.length),
+  ].filter(group => !workspace || group.rows.length > 0);
+  const leadersTitle = tr ? 'Kategori Liderleri' : 'Category Leaders';
+  const resultTabs = [
+    { key: 'leaders', title: leadersTitle },
+    ...groups.map(group => ({
+      key: group.key,
+      title: group.key === 'scoutwise_scores' ? (tr ? 'Skorlar' : 'Scores') : tr ? group.tr : group.en,
+    })),
   ];
+  const recordSection = (section: string) => (event: LayoutChangeEvent) => {
+    sectionOffsets.current[section] = event.nativeEvent.layout.y;
+  };
+  const scrollToSection = (section: string) => {
+    const y = sectionOffsets.current[section];
+    if (y == null) return;
+    trackingManualScroll.current = false;
+    setActiveGroup(section);
+    resultScroll.current?.scrollTo({ y, animated: true });
+  };
+  const updateVisibleSection = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (!trackingManualScroll.current) return;
+    const offset = nativeEvent.contentOffset.y + 20;
+    const current = [...resultTabs].reverse().find(tab => (sectionOffsets.current[tab.key] ?? Infinity) <= offset);
+    setActiveGroup(current?.key ?? 'leaders');
+  };
+  const toggleParticipants = () => {
+    trackingManualScroll.current = false;
+    setShowParticipants(previous => !previous);
+    setActiveGroup('leaders');
+    resultScroll.current?.scrollTo({ y: 0, animated: true });
+  };
+
   return (
     <>
       <Modal
@@ -157,13 +206,12 @@ export default function RichComparisonModal(props: Props) {
                 borderColor: props.theme.line,
               },
             ]}
+            testID="comparison-result-modal"
+            accessibilityViewIsModal={workspace}
           >
             <View style={styles.modalHeader}>
               <View style={styles.titleRow}>
-                <GitCompareArrows
-                  size={18}
-                  color={props.theme?.accent ?? ACCENT}
-                />
+                {!workspace && <GitCompareArrows size={18} color={props.theme?.accent ?? ACCENT} />}
                 <Text
                   style={[
                     styles.modalTitle,
@@ -180,25 +228,27 @@ export default function RichComparisonModal(props: Props) {
               <Pressable
                 testID="comparison-close"
                 accessibilityLabel={tr ? "Kapat" : "Close"}
-                hitSlop={10}
+                accessibilityRole="button"
+                hitSlop={workspace ? undefined : 10}
+                style={workspace ? themed.workspaceStyles.resultClose : undefined}
                 onPress={props.onClose}
               >
-                <X size={20} color={DANGER} />
+                <X size={20} color={workspace ? MUTED : DANGER} />
               </Pressable>
             </View>
             {props.loading ? (
-              <View style={styles.loadingState}>
+              <View style={[styles.loadingState, workspace && themed.workspaceStyles.resultStatus]}>
                 <ActivityIndicator color={ACCENT} />
                 <Text style={styles.loadingText}>
                   {tr ? "Karşılaştırma hazırlanıyor…" : "Loading comparison…"}
                 </Text>
               </View>
             ) : props.error ? (
-              <View style={styles.emptyState}>
+              <View style={[styles.emptyState, workspace && themed.workspaceStyles.resultStatus]}>
                 <Text style={styles.errorText}>{props.error}</Text>
               </View>
             ) : players.length < 2 ? (
-              <View style={styles.emptyState}>
+              <View style={[styles.emptyState, workspace && themed.workspaceStyles.resultStatus]}>
                 <Text style={styles.emptyText}>
                   {tr
                     ? "En az iki katılımcı seç."
@@ -206,117 +256,157 @@ export default function RichComparisonModal(props: Props) {
                 </Text>
               </View>
             ) : (
-              <ScrollView showsVerticalScrollIndicator={false}>
-                <TutorialHint
-                  visible={!!props.tutorialVisible}
-                  title={String(
-                    t("tutorialComparisonTitle", "Matchup comparison"),
-                  )}
-                  body={String(
-                    t(
-                      "tutorialComparisonBody",
-                      "Compare the shared metrics. Close this modal when you are done.",
-                    ),
-                  )}
-                  onSkipAll={props.onTutorialSkipAll}
-                  arrow="none"
-                />
-                <View style={styles.playersStack}>
-                  {players.map((player, i) => (
-                    <ComparisonIdentityCard
-                      key={entries[i].id}
-                      testID={`comparison-card-${i + 1}`}
-                      player={player}
-                      scoreVisibility={scoreVisibility}
-                      label={participants[i].slot}
-                      slotColor={COMPARISON_COLORS[i]}
-                      theme={props.theme}
-                      worldCupMode={props.worldCupMode}
-                    />
-                  ))}
-                </View>
-                {!props.customRadarMode && (
-                  <View
-                    style={[
-                      styles.summaryBlock,
-                      props.theme && { backgroundColor: props.theme.card },
-                      { borderColor: props.theme?.accent ?? ACCENT, borderWidth: 1.5 },
-                    ]}
-                  >
-                    <View style={styles.summaryHeader}>
-                      <Trophy size={16} color={props.theme?.accent ?? ACCENT} />
-                      <Text style={styles.summaryTitle}>
-                        {tr ? "Kategori Liderleri" : "Category Leaders"}
-                      </Text>
-                    </View>
-                    <UnitSwitch
-                      value={unit("leaders")}
-                      onChange={setUnit("leaders")}
-                      allowTotal={allowTotal}
-                      tr={tr}
-                    />
-                    <View
-                      testID="comparison-overall-leader"
-                      style={[
-                        styles.summaryRow,
-                        {
-                          borderWidth: 1,
-                          borderColor: ACCENT,
-                          borderRadius: 12,
-                          backgroundColor: themeColor("rgba(22,163,74,.12)", 'surface'),
-                          padding: 12,
-                          marginVertical: 12,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.summaryCategory,
-                          { color: ACCENT, fontWeight: "900" },
-                        ]}
+              <>
+                {workspace && (
+                  <View style={themed.workspaceStyles.resultNavigation}>
+                    <Pressable testID="comparison-show-participants" accessibilityRole="button"
+                      accessibilityState={{ expanded: showParticipants }}
+                      onPress={toggleParticipants} style={themed.workspaceStyles.participantsToggle}>
+                      <Text style={themed.workspaceStyles.participantsNames}>{players.map(player => player.name).join(' · ')}</Text>
+                      <Text style={themed.workspaceStyles.participantsAction}>{showParticipants ? (tr ? 'Gizle' : 'Hide') : (tr ? 'Detaylar' : 'Details')}</Text>
+                    </Pressable>
+                    {!props.customRadarMode && (
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        accessibilityRole="tablist"
+                        contentContainerStyle={themed.workspaceStyles.resultTabs}
                       >
-                        {tr ? "Genel Lider" : "Overall Leader"}
-                      </Text>
-                      <Text style={[styles.summaryWinner, { color: ACCENT }]}>
-                        {names(
-                          players.length === 2 && winners.length === 2
-                            ? []
-                            : winners,
-                        )}
-                      </Text>
-                      <Text style={styles.summaryScore}>
-                        {overall.join("-")}
-                      </Text>
-                    </View>
-                    <View style={styles.summaryGrid}>
-                      {summaries.map((summary) => (
-                        <View key={summary.key} style={styles.summaryRow}>
-                          <Text style={styles.summaryCategory}>
-                            {tr ? summary.tr : summary.en}
-                          </Text>
-                          <Text
-                            style={[
-                              styles.summaryWinner,
-                              {
-                                color: summary.winners.length
-                                  ? (props.theme?.winnerAccent ?? ACCENT)
-                                  : MUTED,
-                              },
-                            ]}
-                          >
-                            {names(summary.winners)}
-                          </Text>
-                          <Text style={styles.summaryScore}>
-                            {summary.wins.join("-")}
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
+                        {resultTabs.map(tab => {
+                          const selected = tab.key === activeGroup;
+                          return (
+                            <Pressable key={tab.key} testID={`comparison-tab-${tab.key}`} accessibilityRole="tab"
+                              accessibilityState={{ selected }} onPress={() => scrollToSection(tab.key)}
+                              style={[themed.workspaceStyles.resultTab, selected && themed.workspaceStyles.resultTabActive]}>
+                              <Text style={[themed.workspaceStyles.resultTabLabel, selected && themed.workspaceStyles.resultTabLabelActive]}>{tab.title}</Text>
+                            </Pressable>
+                          );
+                        })}
+                      </ScrollView>
+                    )}
                   </View>
                 )}
-                {groups
-                  .filter(() => !props.customRadarMode)
-                  .map((group) => (
+                <ScrollView
+                  ref={resultScroll}
+                  testID="comparison-result-scroll"
+                  onScrollBeginDrag={workspace && !props.customRadarMode ? () => { trackingManualScroll.current = true; } : undefined}
+                  onScroll={workspace && !props.customRadarMode ? updateVisibleSection : undefined}
+                  scrollEventThrottle={32}
+                  style={workspace ? themed.workspaceStyles.resultScroll : undefined}
+                  showsVerticalScrollIndicator={workspace}
+                  contentContainerStyle={workspace ? themed.workspaceStyles.resultBody : undefined}
+                >
+                  <TutorialHint
+                    visible={!!props.tutorialVisible}
+                    title={String(
+                      t("tutorialComparisonTitle", "Matchup comparison"),
+                    )}
+                    body={String(
+                      t(
+                        "tutorialComparisonBody",
+                        "Compare the shared metrics. Close this modal when you are done.",
+                      ),
+                    )}
+                    onSkipAll={props.onTutorialSkipAll}
+                    arrow="none"
+                  />
+                  {(!workspace || showParticipants) && <View style={styles.playersStack}>
+                    {players.map((player, i) => (
+                      <ComparisonIdentityCard
+                        key={entries[i].id}
+                        testID={`comparison-card-${i + 1}`}
+                        player={player}
+                        scoreVisibility={scoreVisibility}
+                        label={participants[i].slot}
+                        slotColor={COMPARISON_COLORS[i]}
+                        theme={props.theme}
+                        worldCupMode={props.worldCupMode}
+                        workspace={workspace}
+                      />
+                    ))}
+                  </View>}
+                  {!props.customRadarMode && (
+                    <View
+                      onLayout={workspace ? recordSection('leaders') : undefined}
+                      style={[
+                        styles.summaryBlock,
+                        props.theme && { backgroundColor: props.theme.card },
+                        !workspace && { borderColor: props.theme?.accent ?? ACCENT, borderWidth: 1.5 },
+                      ]}
+                    >
+                      <View style={styles.summaryHeader}>
+                        {!workspace && <Trophy size={16} color={props.theme?.accent ?? ACCENT} />}
+                        <Text style={styles.summaryTitle}>
+                          {leadersTitle}
+                        </Text>
+                      </View>
+                      <UnitSwitch
+                        workspace={workspace}
+                        value={unit("leaders")}
+                        onChange={setUnit("leaders")}
+                        allowTotal={allowTotal}
+                        tr={tr}
+                      />
+                      <View
+                        testID="comparison-overall-leader"
+                        style={[
+                          styles.summaryRow,
+                          workspace ? themed.workspaceStyles.summaryOverall : {
+                            borderWidth: 1,
+                            borderColor: ACCENT,
+                            borderRadius: 12,
+                            backgroundColor: themeColor("rgba(22,163,74,.12)", 'surface'),
+                            padding: 12,
+                            marginVertical: 12,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.summaryCategory,
+                            { color: ACCENT, fontWeight: "900" },
+                          ]}
+                        >
+                          {tr ? "Genel Lider" : "Overall Leader"}
+                        </Text>
+                        <Text style={[styles.summaryWinner, { color: ACCENT }]}>
+                          {names(
+                            players.length === 2 && winners.length === 2
+                              ? []
+                              : winners,
+                          )}
+                        </Text>
+                        <Text style={styles.summaryScore}>
+                          {overall.join("-")}
+                        </Text>
+                      </View>
+                      <View style={styles.summaryGrid}>
+                        {summaries.map((summary) => (
+                          <View key={summary.key} style={styles.summaryRow}>
+                            <Text style={styles.summaryCategory}>
+                              {tr ? summary.tr : summary.en}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.summaryWinner,
+                                {
+                                  color: summary.winners.length
+                                    ? (props.theme?.winnerAccent ?? ACCENT)
+                                    : MUTED,
+                                },
+                              ]}
+                            >
+                              {names(summary.winners)}
+                            </Text>
+                            <Text style={styles.summaryScore}>
+                              {summary.wins.join("-")}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  )}
+                  {!props.customRadarMode && groups.map(group => (
                     <MetricSection
                       key={group.key}
                       group={group}
@@ -328,16 +418,20 @@ export default function RichComparisonModal(props: Props) {
                       language={i18n.language}
                       label={label}
                       theme={props.theme}
+                      workspace={workspace}
+                      onLayout={workspace ? recordSection(group.key) : undefined}
                     />
                   ))}
-                {props.customRadarMode && (
-                  <CustomMatchupComparison
-                    key={`${key}:${props.visible}`}
-                    entries={entries}
-                    worldCupMode={props.worldCupMode}
-                  />
-                )}
-              </ScrollView>
+                  {props.customRadarMode && (
+                    <CustomMatchupComparison
+                      key={`${key}:${props.visible}`}
+                      entries={entries}
+                      workspace={workspace}
+                      worldCupMode={props.worldCupMode}
+                    />
+                  )}
+                </ScrollView>
+              </>
             )}
           </View>
         </View>
@@ -348,9 +442,10 @@ export default function RichComparisonModal(props: Props) {
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, DANGER, MUTED, themeColor} = colors;
+  const {ACCENT, JADE, DANGER, MUTED, themeColor} = colors;
   const styles = __getThemed_styles(colors);
   const COMPARISON_COLORS = __getThemed_COMPARISON_COLORS(colors);
 
-  return {ACCENT, DANGER, MUTED, styles, COMPARISON_COLORS, themeColor};
+  return {ACCENT, JADE, DANGER, MUTED, styles, COMPARISON_COLORS, themeColor,
+    workspaceStyles: getThemed_workspaceComparisonStyles(colors), workspaceColors: getThemed_workspaceComparisonColors(colors)};
 });

@@ -1,6 +1,6 @@
 import { createThemedStyles,useThemeColors,useThemedStyles,type ThemeColors } from '@/theme';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { CalendarDays,ChevronDown,X } from 'lucide-react-native';
+import { ChevronDown,X } from 'lucide-react-native';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal,Platform,Pressable,ScrollView,StyleSheet,Text,View } from 'react-native';
@@ -89,7 +89,7 @@ export function ContractStatusFilter({ value, onChange, disabled, aligned = fals
   value: ContractStatus; onChange: (value: ContractStatus) => void; disabled?: boolean; aligned?: boolean;
 }) {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, MUTED, TEXT, ACCENT} = themed;
+  const {styles, MUTED, JADE} = themed;
 
   const { t } = useTranslation();
   const [open, setOpen] = React.useState(false);
@@ -107,20 +107,20 @@ export function ContractStatusFilter({ value, onChange, disabled, aligned = fals
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} accessibilityLabel={t('close', 'Close')} accessibilityRole="button" />
         <View style={styles.modal} accessibilityViewIsModal>
-          <View style={styles.heading}><Text style={styles.title}>{t('contractStatus', 'Contract status')}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('close', 'Close')} onPress={() => setOpen(false)} style={styles.close}><X size={22} color={TEXT} /></Pressable></View>
-          {options.map(option => <Pressable key={option.value} testID={`contract-option-${option.value || 'all'}`} accessibilityRole="radio" accessibilityState={{ selected: value === option.value }} onPress={() => { onChange(option.value); setOpen(false); }} style={[styles.option, option.value === value && styles.selected]}><Text style={[styles.value, option.value === value && { color: ACCENT }]}>{option.label}</Text></Pressable>)}
+          <View style={styles.heading}><Text style={styles.title}>{t('contractStatus', 'Contract status')}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('close', 'Close')} onPress={() => setOpen(false)} style={styles.close}><X size={22} color={MUTED} /></Pressable></View>
+          {options.map(option => <Pressable key={option.value} testID={`contract-option-${option.value || 'all'}`} accessibilityRole="radio" accessibilityState={{ checked: value === option.value }} onPress={() => { onChange(option.value); setOpen(false); }} style={[styles.option, option.value === value && styles.selected]}><Text style={[styles.value, option.value === value && { color: JADE }]}>{option.label}</Text></Pressable>)}
         </View>
       </View>
     </Modal>
   </View>;
 }
 
-export function ContractDateFilter({ label, value, onChange, disabled = false, testID, aligned = false, hint, minimumDate, maximumDate, initialDate }: {
-  label: string; value: string; onChange: (value: string) => void; disabled?: boolean; testID: string; aligned?: boolean; hint?: string | null; minimumDate?: Date; maximumDate?: Date; initialDate?: Date;
+export function ContractDateFilter({ label, value, onChange, disabled = false, testID, aligned = false, showClear = true, hint, minimumDate, maximumDate, initialDate }: {
+  label: string; value: string; onChange: (value: string) => void; disabled?: boolean; testID: string; aligned?: boolean; showClear?: boolean; hint?: string | null; minimumDate?: Date; maximumDate?: Date; initialDate?: Date;
 }) {
   const {mode: appearanceMode} = useThemeColors();
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, TEXT, MUTED, ACCENT, themeColor} = themed;
+  const {styles, TEXT, MUTED, JADE} = themed;
 
   const { t, i18n } = useTranslation();
   const [open, setOpen] = React.useState(false);
@@ -136,19 +136,19 @@ export function ContractDateFilter({ label, value, onChange, disabled = false, t
   return <View style={[styles.field, aligned && {gap:7}, disabled && { opacity: 0.4 }]}>
     <Text style={[styles.label, aligned && {lineHeight:18}]}>{label}</Text>
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`${label}: ${display}`} accessibilityState={{ disabled }} disabled={disabled} style={[styles.input, aligned && {minHeight:46,paddingVertical:12}]} onPress={() => { setDraft(clampDate(value ? parseDate(value) : initialDate ?? todayAtNoon())); setOpen(true); }}>
-      <Text style={[styles.value, { color: value ? TEXT : MUTED }]}>{display}</Text><CalendarDays size={17} color={themeColor("#20C997", 'text')} />
+      <Text style={[styles.value, { color: value ? TEXT : MUTED }]}>{display}</Text>
     </Pressable>
-    {value && !disabled ? <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${t('contractClearDate', 'Clear date')}`} onPress={() => onChange('')}><Text style={styles.clear}>{t('contractClearDate', 'Clear date')}</Text></Pressable> : null}
+    {showClear && value && !disabled ? <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${t('contractClearDate', 'Clear date')}`} onPress={() => onChange('')}><Text style={styles.clear}>{t('contractClearDate', 'Clear date')}</Text></Pressable> : null}
     <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} accessibilityLabel={t('close', 'Close')} accessibilityRole="button" />
         <View style={styles.modal} accessibilityViewIsModal>
-          <View style={styles.heading}><Text style={styles.title}>{label}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('close', 'Close')} onPress={() => setOpen(false)} style={styles.close}><X size={22} color={TEXT} /></Pressable></View>
+          <View style={styles.heading}><Text style={styles.title}>{label}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('close', 'Close')} onPress={() => setOpen(false)} style={styles.close}><X size={22} color={MUTED} /></Pressable></View>
           <>{dateHint && <Text style={styles.label}>{dateHint}</Text>}</>
           {open && Platform.OS === 'android'
             ? <AndroidContractDateSelector value={draft} onChange={setDraft} locale={locale} minimumDate={minimumDate} maximumDate={maximumDate} />
             : open && <DateTimePicker value={draft} mode="date" display="spinner" themeVariant={appearanceMode} locale={locale} minimumDate={pickerMinimumDate} maximumDate={pickerMaximumDate} onChange={(_, date) => { if (date) setDraft(clampDate(date)); }} style={{ alignSelf: 'center', width: 300, maxWidth: '100%' }} />}
-          <Pressable accessibilityRole="button" onPress={() => { onChange(isoDate(draft)); setOpen(false); }} style={[styles.option, styles.selected]}><Text style={[styles.value, { textAlign: 'center', color: ACCENT }]}>{t('contractApplyDate', 'Apply date')}</Text></Pressable>
+          <Pressable testID="contract-date-apply" accessibilityRole="button" onPress={() => { onChange(isoDate(draft)); setOpen(false); }} style={[styles.option, styles.selected]}><Text style={[styles.value, { textAlign: 'center', color: JADE }]}>{t('contractApplyDate', 'Apply date')}</Text></Pressable>
         </View>
       </View>
     </Modal>
@@ -157,27 +157,27 @@ export function ContractDateFilter({ label, value, onChange, disabled = false, t
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, CARD, LINE, MUTED, PANEL, TEXT, themeColor} = colors;
+  const {CARD, CONTROL_LINE, JADE, LINE, MUTED, PANEL, SELECTED, TEXT} = colors;
 
   const styles = StyleSheet.create({
   field: { gap: 6 }, label: { color: MUTED, fontSize: 12 },
-  input: { minHeight: 43, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 12, borderWidth: 1, borderColor: LINE, backgroundColor: CARD, paddingHorizontal: 12, paddingVertical: 10 },
+  input: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 4, borderWidth: 1, borderColor: CONTROL_LINE, backgroundColor: CARD, paddingHorizontal: 12, paddingVertical: 10 },
   value: { flexShrink: 1, flexGrow: 1, color: TEXT, fontSize: 14, fontWeight: '600' },
-  clear: { color: themeColor('#A4B2A9', 'text'), fontSize: 11, paddingVertical: 4 },
-  backdrop: { flex: 1, justifyContent: 'center', padding: 18, backgroundColor: themeColor('rgba(0,0,0,0.7)', 'surface') },
-  modal: { backgroundColor: PANEL, borderRadius: 24, padding: 18, borderColor: LINE, borderWidth: 1, maxWidth: 420, width: '100%', alignSelf: 'center', gap: 10 },
+  clear: { color: JADE, fontSize: 11, paddingVertical: 4 },
+  backdrop: { flex: 1, justifyContent: 'center', padding: 18, backgroundColor: 'rgba(0,0,0,.55)' },
+  modal: { backgroundColor: PANEL, padding: 18, borderColor: LINE, borderWidth: 1, maxWidth: 420, width: '100%', alignSelf: 'center', gap: 10 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 8 }, title: { color: TEXT, flex: 1, fontWeight: '800', fontSize: 17 },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  option: { borderWidth: 1, borderColor: LINE, backgroundColor: CARD, borderRadius: 14, padding: 16 },
-  selected: { borderColor: ACCENT, backgroundColor: themeColor('rgba(22,163,74,0.1)', 'surface') },
+  option: { borderWidth: 1, borderColor: LINE, backgroundColor: CARD, padding: 16 },
+  selected: { borderColor: JADE, backgroundColor: SELECTED },
   dateColumns: { flexDirection: 'row', gap: 8 },
   dateColumn: { flex: 1, minWidth: 0, gap: 6 },
   dateColumnLabel: { color: MUTED, fontSize: 12, fontWeight: '700', textAlign: 'center' },
-  dateOptions: { height: 190, borderWidth: 1, borderColor: LINE, borderRadius: 12, backgroundColor: CARD },
+  dateOptions: { height: 190, borderWidth: 1, borderColor: LINE, backgroundColor: CARD },
   dateOption: { height: 38, alignItems: 'center', justifyContent: 'center' },
-  dateOptionSelected: { backgroundColor: themeColor('rgba(22,163,74,0.18)', 'surface'), borderColor: ACCENT, borderWidth: 1, borderRadius: 9 },
+  dateOptionSelected: { backgroundColor: SELECTED, borderColor: JADE, borderWidth: 1 },
   dateOptionText: { color: MUTED, fontSize: 14, fontWeight: '600' },
-  dateOptionTextSelected: { color: ACCENT, fontWeight: '800' },
+  dateOptionTextSelected: { color: JADE, fontWeight: '800' },
 });
-  return {ACCENT, CARD, LINE, MUTED, PANEL, TEXT, styles, themeColor};
+  return {JADE, MUTED, TEXT, styles};
 });

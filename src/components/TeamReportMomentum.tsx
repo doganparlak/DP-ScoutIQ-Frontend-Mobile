@@ -1,6 +1,6 @@
+import { reportPressureTones } from '@/utils/reportPressureTones';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import { StyleSheet,Text,View } from 'react-native';
-import TeamReportHeader from './TeamReportHeader';
 
 import type { Team } from '@/services/teamPool';
 type Report={pressure?:{team_id:number;minute:number;value:number}[];events?:{team_id:number;minute:number;type:string}[]};
@@ -18,24 +18,62 @@ export function momentumRows(reports:Report[],teamId:string){
   return {period:start===91?'90+':`${start}–${end}`,hasData:scoped.length>0,average:scoped.length?scoped.reduce((a,p)=>a+p.value,0)/scoped.length:0,dominant:scoped.length?Math.round(scoped.filter(p=>p.value>0).length/scoped.length*100):0,goalsFor:ev.filter(e=>e.kind==='for').length,goalsAgainst:ev.filter(e=>e.kind==='against').length,substitutions:ev.filter(e=>e.kind==='sub').length};
  });
 }
-export default function TeamReportMomentum({team,reports,tr}:{team:Team;reports:Report[];tr:boolean}){
-  const themed = useThemedStyles(getModuleTheme);
-  const {MUTED, ACCENT, DANGER, s, themeColor} = themed;
+export default function TeamReportMomentum({ team, reports, tr }: { team: Team; reports: Report[]; tr: boolean }) {
+  const { styles, tones } = useThemedStyles(getModuleTheme);
+  const rows = momentumRows(reports, team.id);
+  const magnitudes = rows.map(row => Math.abs(row.average)).filter(value => value > Number.EPSILON).sort((a, b) => a - b);
+  const quantile = (ratio: number) => magnitudes[Math.floor((magnitudes.length - 1) * ratio)] || Number.EPSILON;
+  const balanced = quantile(.25);
+  const strong = quantile(.75);
 
- const rows=momentumRows(reports,team.id),magnitudes=rows.map(r=>Math.abs(r.average)).filter(v=>v>Number.EPSILON).sort((a,b)=>a-b);
- const quantile=(r:number)=>magnitudes[Math.floor((magnitudes.length-1)*r)]||Number.EPSILON,balanced=quantile(.25),strong=quantile(.75);
- function trend(v:number){if(Math.abs(v)<balanced)return {text:tr?'Dengeli':'Balanced',color:MUTED};if(v>=strong)return {text:tr?'Belirgin üstünlük':'Clear dominance',color:ACCENT};if(v>0)return {text:tr?'Hafif üstünlük':'Slight dominance',color:themeColor('#86EFAC', 'text')};if(Math.abs(v)>=strong)return {text:tr?'Baskı kaybı':'Pressure lost',color:DANGER};return {text:tr?'Hafif gerileme':'Slight decline',color:themeColor('#FCA5A5', 'text')};}
- return <View style={{gap:12}}><TeamReportHeader team={team} matches={reports.length} tr={tr}/><View style={s.frame}><Text style={s.title}>{tr?'10 Dakikalık Baskı Özeti':'10-minute Pressure Summary'}</Text>
- <View style={s.table}>
- <View style={[s.row,s.header]}><Text style={[s.label,s.minute]}>{tr?'Dk.':'Min'}</Text><Text style={[s.label,s.trend]}>{tr?'Baskı Eğilimi':'Pressure Trend'}</Text><View style={s.event}><Text style={[s.label,{color:ACCENT}]}>{tr?'Atılan':'For'}</Text></View><View style={s.event}><Text style={[s.label,{color:DANGER}]}>{tr?'Yenilen':'Against'}</Text></View><View style={s.event}><Text style={s.label}>{tr?'Değ.':'Subs'}</Text></View></View>
- {rows.map((row,i)=>{const t=trend(row.average);return <View key={row.period} style={[s.row,i%2===1&&{backgroundColor:themeColor('#FFFFFF03', 'surface')}]}><Text style={[s.cell,s.minute]}>{row.period}′</Text><Text style={[s.cell,s.trend,{color:row.hasData?t.color:MUTED}]}>{row.hasData?t.text:'—'}</Text><Text style={[s.cell,s.event,{color:ACCENT}]}>{row.goalsFor||'—'}</Text><Text style={[s.cell,s.event,{color:DANGER}]}>{row.goalsAgainst||'—'}</Text><Text style={[s.cell,s.event,{color:themeColor('#38BDF8', 'text')}]}>{row.substitutions||'—'}</Text></View>;})}</View></View></View>;
+  function trend(value: number) {
+    if (Math.abs(value) < balanced) return { label: tr ? 'Dengeli' : 'Balanced', color: tones.balanced };
+    if (value >= strong) return { label: tr ? 'Belirgin üstünlük' : 'Clear dominance', color: tones.dominant };
+    if (value > 0) return { label: tr ? 'Hafif üstünlük' : 'Slight dominance', color: tones.advantage };
+    if (Math.abs(value) >= strong) return { label: tr ? 'Baskı kaybı' : 'Pressure lost', color: tones.loss };
+    return { label: tr ? 'Hafif gerileme' : 'Slight decline', color: tones.decline };
+  }
 
+  return (
+    <View style={styles.panel}>
+      <View style={styles.header}><Text style={styles.title}>{tr ? '10 Dakikalık Baskı Özeti' : '10-minute Pressure Summary'}</Text></View>
+      <View style={[styles.row, styles.tableHeader]}>
+        <Text style={[styles.label, styles.minute]}>{tr ? 'Dk.' : 'Min'}</Text>
+        <Text style={[styles.label, styles.trend]}>{tr ? 'Baskı Eğilimi' : 'Pressure Trend'}</Text>
+        <Text style={[styles.label, styles.event]}>{tr ? 'Atılan' : 'For'}</Text>
+        <Text style={[styles.label, styles.event]}>{tr ? 'Yenilen' : 'Against'}</Text>
+        <Text style={[styles.label, styles.event]}>{tr ? 'Değ.' : 'Subs'}</Text>
+      </View>
+      {rows.map(row => {
+        const pressure = row.hasData ? trend(row.average) : null;
+        return (
+          <View key={row.period} style={styles.row}>
+            <Text style={[styles.cell, styles.minute]}>{row.period}′</Text>
+            <Text style={[styles.cell, styles.trend, styles.trendLabel, pressure && { color: pressure.color }]}>{pressure?.label}</Text>
+            <Text style={[styles.cell, styles.event]}>{row.goalsFor}</Text>
+            <Text style={[styles.cell, styles.event]}>{row.goalsAgainst}</Text>
+            <Text style={[styles.cell, styles.event]}>{row.substitutions}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
 }
 
-
-const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, CARD, DANGER, LINE, MUTED, TEXT, themeColor} = colors;
-
-  const s=StyleSheet.create({frame:{padding:12,gap:14,borderWidth:1,borderColor:`${ACCENT}70`,borderRadius:18,backgroundColor:CARD},title:{color:TEXT,fontSize:19,fontWeight:'800'},caption:{color:MUTED,fontSize:13,lineHeight:19},table:{borderWidth:1,borderColor:`${ACCENT}40`,borderRadius:14,overflow:'hidden'},row:{flexDirection:'row',borderBottomWidth:1,borderColor:LINE,alignItems:'center',minHeight:60,paddingHorizontal:4},header:{backgroundColor:`${ACCENT}12`,minHeight:54},cell:{paddingVertical:10,paddingHorizontal:3,fontSize:13,fontWeight:'700',color:TEXT},label:{color:MUTED,fontSize:11,fontWeight:'700',textAlign:'center'},minute:{flex:0.85,textAlign:'center'},trend:{flex:1.85,paddingHorizontal:4},event:{flex:0.73,textAlign:'center',alignItems:'center',justifyContent:'center',gap:4}});
-  return {ACCENT, CARD, DANGER, LINE, MUTED, TEXT, s, themeColor};
-});
+const getModuleTheme = createThemedStyles(({ JADE, LINE, MUTED, PANEL, RAIL, TEXT, mode }: ThemeColors) => ({
+  tones: reportPressureTones({ JADE, mode }),
+  styles: StyleSheet.create({
+    panel: { borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+    header: { padding: 14, backgroundColor: RAIL },
+    title: { color: TEXT, fontSize: 15, fontWeight: '600' },
+    row: { flexDirection: 'row', alignItems: 'center', minHeight: 46, paddingHorizontal: 8, paddingVertical: 8,
+      borderTopWidth: StyleSheet.hairlineWidth, borderColor: LINE },
+    tableHeader: { minHeight: 38, backgroundColor: RAIL },
+    cell: { fontSize: 13, lineHeight: 18, fontWeight: '500', fontVariant: ['tabular-nums'], color: TEXT },
+    label: { color: MUTED, fontSize: 11, fontWeight: '600', textAlign: 'center' },
+    minute: { flex: 0.85, textAlign: 'center' },
+    trendLabel: { fontWeight: '600' },
+    trend: { flex: 1.85, paddingHorizontal: 4, textAlign: 'left' },
+    event: { flex: 0.73, textAlign: 'center' },
+  }),
+}));

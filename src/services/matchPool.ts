@@ -160,10 +160,12 @@ export function matchSaveType(
     return "pre_match";
   return null;
 }
-export const matchScore = (f: MatchFixture) =>
-  f.homeTeam.score == null || f.awayTeam.score == null
-    ? "—"
-    : `${f.homeTeam.score} – ${f.awayTeam.score}`;
+export function formatMatchScore(home?: number | null, away?: number | null): string {
+  return home != null && away != null && Number.isFinite(home) && Number.isFinite(away)
+    ? `${home} – ${away}`
+    : '';
+}
+export const matchScore = (f: MatchFixture) => formatMatchScore(f.homeTeam.score, f.awayTeam.score);
 
 export function matchStateLabel(f: MatchFixture, tr: boolean) {
   return matchStatusLabel(f.state, tr);
@@ -182,16 +184,17 @@ export function dateValidation(filters: MatchFilters, tr: boolean) {
         : "Date range cannot exceed 100 days."
       : "";
 }
-export const fixtureDate = (value: string, tr: boolean) =>
-  new Date(
-    value.replace(" ", "T") + (/Z$|[+-]\d\d:\d\d$/.test(value) ? "" : "Z"),
-  ).toLocaleString(tr ? "tr-TR" : "en-GB", {
+export const fixtureDate = (value: string, tr: boolean) => {
+  const date = new Date(value.replace(" ", "T") + (/Z$|[+-]\d\d:\d\d$/.test(value) ? "" : "Z"));
+  if (!Number.isFinite(date.getTime())) return '';
+  return date.toLocaleString(tr ? "tr-TR" : "en-GB", {
     day: "2-digit",
     month: "2-digit",
     year: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
   });
+};
 
 /** Use a 100-day window with two upcoming weeks when neither date is selected. */
 export function effectiveMatchFilters(
@@ -252,7 +255,7 @@ export function filterSavedMatches(
 }
 export const matchDateOnly = (value: string) => {
   const [y, m, d] = value.slice(0, 10).split("-");
-  return `${d}.${m}.${y.slice(-2)}`;
+  return y && m && d ? `${d}.${m}.${y.slice(-2)}` : "";
 };
 export const readMatchReport = (favoriteId: string) =>
   matchPoolRequest<{
@@ -342,6 +345,8 @@ export type PreMatchSections = {
 export type SavedPreMatchReport = {
   favoriteId: string;
   status: 'not_started' | 'processing' | 'ready' | 'failed';
+  revision?: string;
+  unchanged?: boolean;
   content: (Partial<PreMatchSections> & {
     refresh_retry_after?: string;
     version: number; language: string;
@@ -349,7 +354,7 @@ export type SavedPreMatchReport = {
   }) | null;
 };
 export const openSavedPreMatchReport = (id:number,tr:boolean) => matchPoolRequest<SavedPreMatchReport>(`/match-pool/fixtures/${id}/saved-pre-report?language=${tr?'tr':'en'}&lazy=true`, {});
-export const pollSavedPreMatchReport = (id:number,tr:boolean) => matchPoolRequest<SavedPreMatchReport>(`/match-pool/fixtures/${id}/saved-pre-report?language=${tr?'tr':'en'}&lazy=true`);
+export const pollSavedPreMatchReport = (id:number,tr:boolean,revision?:string) => matchPoolRequest<SavedPreMatchReport>(`/match-pool/fixtures/${id}/saved-pre-report?language=${tr?'tr':'en'}&lazy=true${revision ? '&revision=' + encodeURIComponent(revision) : ''}`);
 export const ensureSavedPreMatchSection = (id:number,tr:boolean,section:'players'|'momentum'|'team_analysis',rewarded=false) => matchPoolRequest<SavedPreMatchReport>(`/match-pool/fixtures/${id}/saved-pre-report/sections/${section}?language=${tr?'tr':'en'}&rewarded=${rewarded}`,{});
 
 export type TeamFixtureOptions = {
@@ -359,7 +364,7 @@ export type TeamFixtureOptions = {
 export const getTeamFixtureOptions = (leagueId?: number) =>
   matchPoolRequest<TeamFixtureOptions>('/match-pool/team-options', { leagueId });
 export const searchTeamFixtures = (leagueId: number, teamId: number) =>
-  matchPoolRequest<{ fixtures: MatchFixture[] }>('/match-pool/team-search', { leagueId, teamId });
+  matchPoolRequest<{ fixtures: MatchFixture[]; stale?: boolean }>('/match-pool/team-search', { leagueId, teamId });
 
 export type MatchForecast = {
   fixtureId: number; modelVersion: number; modelId?: number; startingAt?: string; asOf: string; generatedAt: string;

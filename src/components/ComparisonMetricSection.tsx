@@ -28,7 +28,7 @@ ComparisonRow,
 MetricUnit,
 } from "@/utils/comparisonGroups";
 import UnitSwitch from "./ComparisonUnitSwitch";
-import { getThemed_COMPARISON_COLORS as __getThemed_COMPARISON_COLORS,getThemed_comparisonStyles as __getThemed_styles,comparisonParticipantLabels,formatValue,type ComparisonTheme } from "./comparisonAppearance";
+import { getThemed_workspaceComparisonStyles, getThemed_workspaceComparisonColors, getThemed_COMPARISON_COLORS as __getThemed_COMPARISON_COLORS,getThemed_comparisonStyles as __getThemed_styles,comparisonParticipantLabels,formatValue,type ComparisonTheme } from "./comparisonAppearance";
 const ICONS: Record<string, typeof Star> = {
   scoutwise_scores: Medal,
   contribution_impact: Star,
@@ -40,6 +40,7 @@ const ICONS: Record<string, typeof Star> = {
 };
 export default function MetricSection({
   group,
+  workspace = false,
   unit,
   onUnit,
   allowTotal,
@@ -50,8 +51,10 @@ export default function MetricSection({
   defaultPlot = false,
   controls,
   allowPlotType = false,
+  onLayout,
 }: {
   group: ComparisonGroup;
+  workspace?: boolean;
   unit: MetricUnit;
   onUnit: (unit: MetricUnit) => void;
   allowTotal: boolean;
@@ -63,9 +66,13 @@ export default function MetricSection({
   defaultPlot?: boolean;
   controls?: React.ReactNode;
   allowPlotType?: boolean;
+  onLayout?: import("react-native").ViewProps["onLayout"];
 }) {
   const themed = useThemedStyles(getModuleTheme);
-  const {ACCENT, CARD, styles, COMPARISON_COLORS, PANEL, LINE, MUTED, DANGER, themeColor} = themed;
+  const { CARD, PANEL, LINE, MUTED, DANGER, TEXT, SELECTED, themeColor } = themed;
+  const styles = workspace ? themed.workspaceStyles : themed.styles;
+  const COMPARISON_COLORS = workspace ? themed.workspaceColors : themed.COMPARISON_COLORS;
+  const ACCENT = workspace ? themed.JADE : themed.ACCENT;
 
   const [plot, setPlot] = React.useState(defaultPlot);
   const [plotType, setPlotType] = React.useState<"radar" | "bars">("radar");
@@ -78,6 +85,9 @@ export default function MetricSection({
   const Icon = ICONS[group.key] ?? Star;
   const participants = comparisonParticipantLabels(players, tr);
   const names = participants.map((participant) => participant.name);
+  const canRadar = group.rows.length >= 3 && group.rows.every(row => row.values.every(value => value !== undefined));
+  const showBars = allowPlotType ? plotType === 'bars' : workspace && !canRadar;
+  const canPlot = group.rows.length > 0;
   const best = (row: ComparisonRow, index: number) => {
     const values = row.values.filter((v): v is number => v !== undefined);
     return (
@@ -116,7 +126,8 @@ export default function MetricSection({
   return (
     <View
       testID={`comparison-category-${group.key}`}
-      style={[styles.groupBlock, { borderColor: accent, borderWidth: 1.5 }]}
+      onLayout={onLayout}
+      style={[styles.groupBlock, !workspace && { borderColor: accent, borderWidth: 1.5 }]}
     >
       <View
         style={[
@@ -126,14 +137,15 @@ export default function MetricSection({
         ]}
       >
         <View style={styles.groupTitleRow}>
-          <Icon size={16} color={accent} />
-          <Text style={[styles.groupTitle, { color: accent }]}>
+          {!workspace && <Icon size={16} color={accent} />}
+          <Text style={[styles.groupTitle, !workspace && { color: accent }]}>
             {tr ? group.tr : group.en}
           </Text>
         </View>
-        <Pressable
+        {(!workspace || canPlot) && <Pressable
           testID={`comparison-plot-${group.key}`}
           accessibilityRole="button"
+          accessibilityState={{ expanded: plot }}
           accessibilityLabel={
             plot
               ? tr
@@ -146,47 +158,44 @@ export default function MetricSection({
           onPress={() => setPlot((v) => !v)}
           style={[
             styles.chartToggle,
-            { borderColor: accent },
+            !workspace && { borderColor: accent },
             theme && { backgroundColor: theme.accentSoft },
           ]}
         >
-          {plot ? (
-            <List size={14} color={accent} />
-          ) : (
-            <LineChart size={14} color={accent} />
-          )}
+          {!workspace && (plot ? <List size={14} color={accent} /> : <LineChart size={14} color={accent} />)}
           <Text style={[styles.chartToggleText, { color: accent }]}>
             {plot ? (tr ? "Sayılar" : "Numbers") : tr ? "Grafik" : "Chart"}
           </Text>
-        </Pressable>
+        </Pressable>}
       </View>
       {controls}
       {plot && allowPlotType && !group.lower && (
         <View style={{ padding: 8 }}>
-          <View style={{ flexDirection: 'row', backgroundColor: PANEL, borderRadius: 999, borderWidth: 1, borderColor: LINE, padding: 4, gap: 3 }}>
+          <View style={{ flexDirection: 'row', backgroundColor: PANEL, borderRadius: workspace ? 0 : 999, borderWidth: 1, borderColor: LINE, padding: 4, gap: 3 }}>
             {(['radar', 'bars'] as const).map(type => (
-              <Pressable key={type} testID={`custom-plot-type-${type}`} accessibilityRole="radio" accessibilityState={{ checked: plotType === type }} onPress={() => setPlotType(type)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 7, borderRadius: 999, backgroundColor: plotType === type ? themeColor('rgba(22,163,74,.16)', 'surface') : 'transparent' }}>
+              <Pressable key={type} testID={`custom-plot-type-${type}`} accessibilityRole="radio" accessibilityState={{ checked: plotType === type }} onPress={() => setPlotType(type)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 7, borderRadius: workspace ? 0 : 999, backgroundColor: plotType === type ? SELECTED : 'transparent' }}>
                 <Text style={{ fontSize: 10.5, fontWeight: '900', color: plotType === type ? ACCENT : MUTED }}>{type === 'radar' ? 'Radar' : tr ? 'Yatay Bar' : 'Horizontal Bars'}</Text>
               </Pressable>
             ))}
           </View>
         </View>
       )}
-      <View style={{ padding: 8 }}>
+      {(!workspace || group.key !== 'scoutwise_scores') && <View style={{ padding: 8 }}>
         <UnitSwitch
+          workspace={workspace}
           value={unit}
           onChange={onUnit}
           allowTotal={allowTotal}
           tr={tr}
         />
-      </View>
+      </View>}
       {!group.rows.length ? (
         <Text style={{ color: MUTED, padding: 20 }}>
           {tr
             ? "Kategori ve metrik seçip Metrik Ekle’ye basın."
             : "Choose a category and metric, then tap Add Metric."}
         </Text>
-      ) : plot && !group.lower && allowPlotType && plotType === "bars" ? (
+      ) : plot && !group.lower && showBars ? (
         <View style={styles.dualTilesCard}>
           {legend}
           {group.rows.map((row) => (
@@ -202,9 +211,9 @@ export default function MetricSection({
                     style={[
                       styles.dualRiskCell,
                       best(row, i) && {
-                        borderColor: COMPARISON_COLORS[i],
-                        backgroundColor: `${COMPARISON_COLORS[i]}20`,
-                        borderWidth: 2,
+                        borderColor: workspace ? accent : COMPARISON_COLORS[i],
+                        backgroundColor: workspace ? SELECTED : `${COMPARISON_COLORS[i]}20`,
+                        borderWidth: workspace ? 1 : 2,
                       },
                     ]}
                   >
@@ -220,7 +229,7 @@ export default function MetricSection({
                       <Text
                         style={[
                           styles.dualRiskValue,
-                          { color: COMPARISON_COLORS[i] },
+                          { color: workspace ? TEXT : COMPARISON_COLORS[i] },
                         ]}
                       >
                         {formatValue(row.values[i])}
@@ -273,7 +282,7 @@ export default function MetricSection({
                         best(row, i) && {
                           borderColor: winner,
                           backgroundColor:
-                            theme?.winnerSoft ?? themeColor("rgba(22,163,74,.10)", 'surface'),
+                            theme?.winnerSoft ?? (workspace ? SELECTED : themeColor("rgba(22,163,74,.10)", 'surface')),
                         },
                       ]}
                     >
@@ -293,7 +302,7 @@ export default function MetricSection({
                             {
                               flexShrink: 1,
                               textAlign: "right",
-                              color: COMPARISON_COLORS[i],
+                              color: workspace ? MUTED : COMPARISON_COLORS[i],
                             },
                           ]}
                         >
@@ -307,11 +316,9 @@ export default function MetricSection({
                             {
                               width: `${risk * 100}%`,
                               backgroundColor:
-                                risk < 0.33
-                                  ? ACCENT
-                                  : risk < 0.66
-                                    ? themeColor("#F59E0B", 'surface')
-                                    : DANGER,
+                                workspace ? COMPARISON_COLORS[i]
+                                  : risk < 0.33 ? ACCENT : risk < 0.66
+                                    ? themeColor("#F59E0B", 'surface') : DANGER,
                             },
                           ]}
                         />
@@ -323,15 +330,14 @@ export default function MetricSection({
             </View>
           ))}
         </View>
-      ) : plot && allowPlotType && group.rows.length < 3 ? (
+      ) : plot && allowPlotType && (workspace ? !canRadar : group.rows.length < 3) ? (
         <Text style={{ color: MUTED, padding: 20 }}>
           {tr
             ? "Radar için en az 3 metrik ekleyin veya Yatay Bar seçin."
             : "Add at least 3 metrics for radar or select Horizontal Bars."}
         </Text>
       ) : plot &&
-        group.rows.length >= 3 &&
-        group.rows.every((row) => row.values.every((v) => v !== undefined)) ? (
+        canRadar ? (
         <View
           onLayout={(event) =>
             setChartWidth(Math.max(180, event.nativeEvent.layout.width - 20))
@@ -421,7 +427,7 @@ export default function MetricSection({
                     numberOfLines={2}
                     style={[
                       styles.valueHeaderText,
-                      { color: COMPARISON_COLORS[i] },
+                      { color: workspace ? MUTED : COMPARISON_COLORS[i] },
                       players.length === 4 && { fontSize: 11 },
                     ]}
                   >
@@ -443,15 +449,15 @@ export default function MetricSection({
                     style={[
                       styles.twoValueCell,
                       best(row, i) && {
-                        borderColor: COMPARISON_COLORS[i],
-                        backgroundColor: `${COMPARISON_COLORS[i]}18`,
+                        borderColor: workspace ? accent : COMPARISON_COLORS[i],
+                        backgroundColor: workspace ? SELECTED : `${COMPARISON_COLORS[i]}18`,
                       },
                     ]}
                   >
                     <Text
                       style={[
                         styles.valueText,
-                        { color: COMPARISON_COLORS[i], fontWeight: "900" },
+                        { color: workspace ? best(row, i) ? accent : TEXT : COMPARISON_COLORS[i], fontWeight: workspace ? '600' : '900' },
                       ]}
                     >
                       {formatValue(value)}
@@ -469,9 +475,10 @@ export default function MetricSection({
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, CARD, DANGER, LINE, MUTED, PANEL, themeColor} = colors;
+  const {ACCENT, JADE, CARD, DANGER, LINE, MUTED, PANEL, TEXT, SELECTED, themeColor} = colors;
   const styles = __getThemed_styles(colors);
   const COMPARISON_COLORS = __getThemed_COMPARISON_COLORS(colors);
 
-  return {ACCENT, CARD, DANGER, LINE, MUTED, PANEL, styles, COMPARISON_COLORS, themeColor};
+  return {ACCENT, JADE, CARD, DANGER, LINE, MUTED, PANEL, TEXT, SELECTED, styles, COMPARISON_COLORS, themeColor,
+    workspaceStyles: getThemed_workspaceComparisonStyles(colors), workspaceColors: getThemed_workspaceComparisonColors(colors)};
 });

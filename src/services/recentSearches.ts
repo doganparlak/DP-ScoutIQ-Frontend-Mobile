@@ -8,7 +8,7 @@ import { readFixtureSearch } from './matchPoolCache';
 
 type SearchKind = 'player' | 'team' | 'fixtures' | 'league' | 'season';
 type SearchVisit = { kind: SearchKind; searchedAt: number };
-export type RecentSearch = SearchVisit & { title: string; imageUrl?: string };
+export type RecentSearch = SearchVisit & { title: string; imageUrl?: string; playerId?: number };
 const key = (userId: number) => `panel:recent-searches:v1:${userId}`;
 let writes: Promise<void> = Promise.resolve();
 async function readVisits(userId: number): Promise<SearchVisit[]> {
@@ -55,6 +55,7 @@ export async function readRecentSearches(userId: number): Promise<RecentSearch[]
       : season?.data?.player.imageUrl);
     const exists = visit.kind === 'player' ? !!player : visit.kind === 'team' ? !!team
       : visit.kind === 'fixtures' ? !!fixtures : visit.kind === 'league' ? !!league : !!season;
-    return exists ? [{ ...visit, title: title || '', imageUrl }] : [];
+    const playerId = visit.kind === 'season' ? season?.data?.player.playerId ?? season?.candidate?.playerId : undefined;
+    return exists ? [{ ...visit, title: title || '', imageUrl, playerId }] : [];
   });
 }

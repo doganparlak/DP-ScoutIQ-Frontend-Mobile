@@ -16,10 +16,11 @@ import { addFavoritePlayer,getMe,getPlayerPoolScoutingReportProgress,getPlayerPo
 import { getLeaguePerformancePlayer,type LeagueBestPlayer } from '@/services/leaguePerformance';
 import { Status } from './LeaguePerformanceControls';
 import PlayerCard from './PlayerCard';
+import PortfolioCardModal from './PortfolioCardModal';
 import ScoutingReport from './ScoutingReport';
 
 type Entry = {id: string; player: PlayerData};
-export default function LeaguePlayerCardModal({winner, initialEntry, inline = false, actionsDisabled = false, initialAction, onMatchupAdded, proMode = false, onCheckFit, onFindSimilar, renderPlayerCard, onClose}: {winner?: LeagueBestPlayer; initialEntry?: Entry; inline?: boolean; actionsDisabled?: boolean; proMode?: boolean; onCheckFit?: () => void; onFindSimilar?: () => void | Promise<void>; renderPlayerCard?: (props: React.ComponentProps<typeof PlayerCard>) => React.ReactNode; initialAction?: 'matchup'; onMatchupAdded?: () => void; onClose: () => void}) {
+export default function LeaguePlayerCardModal({winner, initialEntry, inline = false, workspace = false, actionsDisabled = false, initialAction, onMatchupAdded, proMode = false, onCheckFit, onFindSimilar, renderPlayerCard, onClose}: {winner?: LeagueBestPlayer; initialEntry?: Entry; inline?: boolean; workspace?: boolean; actionsDisabled?: boolean; proMode?: boolean; onCheckFit?: () => void; onFindSimilar?: () => void | Promise<void>; renderPlayerCard?: (props: React.ComponentProps<typeof PlayerCard>) => React.ReactNode; initialAction?: 'matchup'; onMatchupAdded?: () => void; onClose: () => void}) {
   const themed = useThemedStyles(getModuleTheme);
   const {styles, ACCENT, FRAME_TITLE, DANGER} = themed;
 
@@ -176,18 +177,33 @@ export default function LeaguePlayerCardModal({winner, initialEntry, inline = fa
     if (success && kind === 'matchup') {onMatchupAdded?.();if(fillsLastSlot){onClose();matchupNavigation.navigate('Matchup');}}
     return success;
   }
-  const playerCard = entry ? <PlayerCard onManageMatchup={()=>{onClose();matchupNavigation.navigate('Matchup');}} hideScores={proMode} proActions={proMode} onFindSimilar={onFindSimilar} onCheckFit={onCheckFit} player={entry.player} similarPlayerId={entry.id} similarDisabled={busy || actionsDisabled} beforeFindSimilar={async()=>{if(!inline){onClose();await new Promise<void>(resolve=>setTimeout(resolve,350));}}} titleAlign="left" addFavoriteDisabled={busy || actionsDisabled} onAddFavorite={() => run('portfolio')} onGenerateReport={async () => {await run('report');}} reportState={busy ? 'loading' : report?.status === 'ready' ? 'ready' : 'idle'} reportDisabled={busy || actionsDisabled} matchupDisabled={busy || actionsDisabled || full || alreadyAdded} onMatchup={async () => {await run('matchup');}} /> : null;
-  const cardBody = (entry ? (renderPlayerCard ? renderPlayerCard(playerCard!.props) : playerCard) : <Status busy={!error} error={error} text={error ? (tr ? 'Bu oyuncu henüz oyuncu havuzunda mevcut değil veya kartı yüklenemedi.' : 'This player is not yet available in the player pool or the card could not be loaded.') : (tr ? 'Oyuncu kartı yükleniyor…' : 'Loading player card…')} />);
-  const cardContent = inline ? <View style={{paddingBottom:8}}>{cardBody}</View> : <ScrollView contentContainerStyle={{paddingBottom:8}}>{cardBody}</ScrollView>;
+  const playerCard = entry ? <PlayerCard portfolio={workspace || !!winner} onManageMatchup={()=>{onClose();matchupNavigation.navigate('Matchup');}} hideScores={proMode} proActions={proMode} onFindSimilar={onFindSimilar} onCheckFit={onCheckFit} player={entry.player} similarPlayerId={entry.id} similarDisabled={busy || actionsDisabled} beforeFindSimilar={async()=>{if(!inline){onClose();await new Promise<void>(resolve=>setTimeout(resolve,350));}}} titleAlign="left" addFavoriteDisabled={busy || actionsDisabled} onAddFavorite={() => run('portfolio')} onGenerateReport={async () => {await run('report');}} reportState={busy ? 'loading' : report?.status === 'ready' ? 'ready' : 'idle'} reportDisabled={busy || actionsDisabled} matchupDisabled={busy || actionsDisabled || full || alreadyAdded} onMatchup={async () => {await run('matchup');}} /> : null;
+  const cardBody = entry
+    ? (renderPlayerCard ? renderPlayerCard(playerCard!.props) : playerCard)
+    : <>
+        {error && winner && <PlayerCard portfolio hideActions player={{
+          name: winner.name,
+          entityType: 'player',
+          stats: [],
+          meta: { team: winner.teamName, teamId: winner.teamId, imageUrl: winner.imageUrl ?? undefined },
+        }} />}
+        <Status busy={!error} error={error} text={error
+          ? (tr ? 'Bu oyuncu henüz oyuncu havuzunda mevcut değil veya kartı yüklenemedi.' : 'This player is not yet available in the player pool or the card could not be loaded.')
+          : (tr ? 'Oyuncu kartı yükleniyor…' : 'Loading player card…')} />
+      </>;
+  const showCard = focused && cardVisible && !reportOpen;
   return <>
     {matchupAds.fallback}
-    {inline ? cardContent : <Modal transparent visible={focused && cardVisible && !reportOpen} animationType="fade" onRequestClose={close}>
-      <View style={styles.backdrop}><View style={styles.panel} accessibilityViewIsModal>
-        <View style={styles.heading}><UserRound size={20} color={ACCENT} /><Text style={[FRAME_TITLE, {flex: 1}]}>{t('playerCard', 'Player Card')}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('closePlayerCard', 'Close player card')} onPress={close} hitSlop={10} style={{padding: 6}}><X size={22} color={DANGER} /></Pressable></View>
-        {cardContent}
-
-      </View></View>
-    </Modal>}
+    {inline ? <View style={{paddingBottom:8}}>{cardBody}</View>
+      : winner || workspace ? <PortfolioCardModal title={t('playerCard', 'Player Card')} visible={showCard} onClose={close}>
+          {cardBody}
+        </PortfolioCardModal>
+      : <Modal transparent visible={showCard} animationType="fade" onRequestClose={close}>
+          <View style={styles.backdrop}><View style={styles.panel} accessibilityViewIsModal>
+            <View style={styles.heading}><UserRound size={20} color={ACCENT} /><Text style={[FRAME_TITLE, {flex: 1}]}>{t('playerCard', 'Player Card')}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('closePlayerCard', 'Close player card')} onPress={close} hitSlop={10} style={{padding: 6}}><X size={22} color={DANGER} /></Pressable></View>
+            <ScrollView contentContainerStyle={{paddingBottom:8}}>{cardBody}</ScrollView>
+          </View></View>
+        </Modal>}
     <PlusProUpsellScreen visible={focused && upsellOpen} onClose={closeUpsell} />
     {report && reportPlayer && reportPayload && <ScoutingReport hidePlayerActions={proMode} visible={focused && reportOpen} player={reportPlayer} report={report} plan={plan} onClose={() => {setReportOpen(false); setTimeout(() => {if (mounted.current) setCardVisible(true);}, 350);}} reloadReport={() => getPlayerPoolScoutingReportProgress(reportPayload)} loadReportSection={(section, rewarded) => getPlayerPoolScoutingReportSection(reportPayload, section, rewarded)} onReportUpdate={setReport} />}
   </>;

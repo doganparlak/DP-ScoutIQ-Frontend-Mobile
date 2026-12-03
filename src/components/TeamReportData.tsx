@@ -10,7 +10,6 @@ import { hasNonZeroReportValue,matchMetricLabel } from '@/utils/matchReportMetri
 import { aggregatePlayerData } from '@/utils/teamReportPlayerData';
 import { MatchReportSelector,Metrics } from './MatchReportPlayerAnalysis';
 import ReportPlayerPortrait from './ReportPlayerPortrait';
-import TeamReportHeader from './TeamReportHeader';
 import TeamReportLockedDetail from './TeamReportLockedDetail';
 import ActionSpinner from './ActionSpinner';
 
@@ -69,10 +68,9 @@ export function TeamReportTeamData({team,matches,metrics,tr,active,free,rewarded
     ? opponentData?.key === requestKey ? opponentData.metrics[group[0]] ?? [] : []
     : group ? visibleMetrics(group[0]) : [];
   return <View style={{gap:12}}>
-    <TeamReportHeader team={team} matches={matches.length} tr={tr}/>
     <View style={s.frame}>
       <Text style={s.caption}>{tr ? 'Tüm istatistikler maç başına gösterilir; oranlar yüzde olarak korunur.' : 'All statistics are per match; rates retain their percentages.'}</Text>
-      <MatchReportSelector label={tr ? 'Analiz Bölümü' : 'Analysis Section'} value={group?.[tr ? 1 : 2] ?? '—'}
+      <MatchReportSelector workspace label={tr ? 'Analiz Bölümü' : 'Analysis Section'} value={group?.[tr ? 1 : 2] ?? '—'}
         options={available.map(([key,trName,enName],id) => ({
           id, name:tr ? trName : enName,
           plan:isOpponentGroup(key) && free && !rewarded ? 'plus' : undefined,
@@ -83,15 +81,19 @@ export function TeamReportTeamData({team,matches,metrics,tr,active,free,rewarded
       : needsOpponentData ? <View style={s.frame}>{opponentError
         ? <Pressable accessibilityRole="button" onPress={() => setRetry(value => value + 1)}><Text style={{color:ACCENT}}>{tr ? 'Rakip verileri yüklenemedi. Tekrar dene.' : 'Could not load opponent data. Retry.'}</Text></Pressable>
         : <ActionSpinner color={ACCENT} size={24}/>}</View>
-      : rows.length ? <View style={s.grid}>{rows.map(metric => <View key={metric.name} style={s.metric}>
-        <Text style={s.caption}>{matchMetricLabel(metric.name,tr ? 'tr' : 'en')}</Text>
-        <Text style={s.value}>{metric.perMatch.toLocaleString(tr ? 'tr-TR' : 'en-GB',{maximumFractionDigits:2})}{/%|percentage/i.test(metric.name) ? '%' : ''}</Text>
-        <Text style={s.coverage}>{metric.matchesCovered} {tr ? 'maç' : 'matches'}</Text>
-      </View>)}</View>
+      : rows.length ? <View style={s.metricTable}>{rows.map(metric => (
+        <View key={metric.name} style={s.metricRow}>
+          <View style={s.metricInfo}>
+            <Text style={s.metricLabel}>{matchMetricLabel(metric.name, tr ? 'tr' : 'en')}</Text>
+            <Text style={s.caption}>{metric.matchesCovered} {tr ? 'maç' : 'matches'}</Text>
+          </View>
+          <Text style={s.metricValue}>{metric.perMatch.toLocaleString(tr ? 'tr-TR' : 'en-GB', { maximumFractionDigits: 2 })}{/%|percentage/i.test(metric.name) ? '%' : ''}</Text>
+        </View>
+      ))}</View>
       : <Text style={s.caption}>{tr ? 'Bu bölüm için istatistik bulunamadı.' : 'No statistics available for this section.'}</Text>}
   </View>;
 }
-export function TeamReportPlayerData({team,matches,reports,tr}:{team:Team;matches:number;reports:PostMatchCardData[];tr:boolean}){
+export function TeamReportPlayerData({team,reports,tr}:{team:Team;reports:PostMatchCardData[];tr:boolean}){
   const themed = useThemedStyles(getModuleTheme);
   const {s, ACCENT} = themed;
 
@@ -99,13 +101,17 @@ export function TeamReportPlayerData({team,matches,reports,tr}:{team:Team;matche
  const [playerId,setPlayerId]=useState<number>(),[show,setShow]=useState(false);
  const current=players.find(p=>p.player.player_id===playerId)||players[0],player=current?.player;
  const position=player?.position_name||'';
- return <View style={{gap:12}}><TeamReportHeader team={team} matches={matches} tr={tr}/><View style={s.frame}><MatchReportSelector label={tr?'Oyuncu Seçimi':'Select Player'} value={player?.player_name||'—'} options={players.map(p=>({id:p.player.player_id,name:p.player.player_name||'—'}))} onSelect={id=>{setPlayerId(id);setShow(false);}} accent={ACCENT}/><Text style={s.caption}>{players.length} {tr?'süre alan oyuncu':'players used'}</Text></View>{current&&player&&<View style={s.frame}><View style={s.playerHeader}><ReportPlayerPortrait imageUrl={player.player_image_url} accent={ACCENT} size={54}/><View style={{flex:1,gap:6}}><Text style={s.title}>{player.player_name}</Text><Text style={s.caption}>{tr?({goalkeeper:'Kaleci',defender:'Savunma',midfielder:'Orta Saha',attacker:'Hücum',forward:'Hücum'}[position.toLowerCase()]||position):position}</Text></View></View><View style={s.grid}>{[[tr?'Maç':'Appearances',current.appearances],[tr?'İlk 11 / Yedekten':'Starts / Substitute',`${current.starts} / ${current.bench}`],[tr?'Oynanan Süre (Maç Başına)':'Minutes (Per Match)',`${(current.appearances?current.minutes/current.appearances:0).toLocaleString(tr?'tr-TR':'en-GB',{maximumFractionDigits:1})} ${tr?'dk.':'min'}`],[tr?'Puan':'Rating',current.minutes>=90?current.rating?.toFixed(2)||'—':'—']].map(([label,value])=><View key={label} style={s.metric}><Text style={s.caption}>{label}</Text><Text style={s.value}>{value}</Text></View>)}</View><Text style={s.caption}>{tr?'Metrikler 90 dakika başına gösterilir; oranlar kayıtlı toplamlar üzerinden hesaplanır, puan dakika ağırlıklıdır.':'Metrics are per 90 minutes; rates use pooled recorded inputs and ratings are minute-weighted.'}</Text><Pressable style={s.button} onPress={()=>setShow(true)}><Text style={{color:ACCENT,fontWeight:'800'}}>{tr?'Metrikleri Gör':'View Metrics'}</Text></Pressable></View>}{show&&player&&<Metrics player={player} tr={tr} accent={ACCENT} unit="per90" onClose={()=>setShow(false)}/>}</View>;
+ return <View style={{gap:12}}><View style={s.frame}><MatchReportSelector workspace label={tr?'Oyuncu Seçimi':'Select Player'} value={player?.player_name||'—'} options={players.map(p=>({id:p.player.player_id,name:p.player.player_name||'—'}))} onSelect={id=>{setPlayerId(id);setShow(false);}} accent={ACCENT} tr={tr}/><Text style={s.caption}>{players.length} {tr?'süre alan oyuncu':'players used'}</Text></View>{current&&player&&<View style={s.frame}><View style={s.playerHeader}><ReportPlayerPortrait workspace imageUrl={player.player_image_url} accent={ACCENT} size={54}/><View style={{flex:1,gap:6}}><Text style={s.title}>{player.player_name}</Text><Text style={s.caption}>{tr?({goalkeeper:'Kaleci',defender:'Savunma',midfielder:'Orta Saha',attacker:'Hücum',forward:'Hücum'}[position.toLowerCase()]||position):position}</Text></View></View><View style={s.grid}>{[[tr?'Maç':'Appearances',current.appearances],[tr?'İlk 11 / Yedekten':'Starts / Substitute',`${current.starts} / ${current.bench}`],[tr?'Oynanan Süre (Maç Başına)':'Minutes (Per Match)',`${(current.appearances?current.minutes/current.appearances:0).toLocaleString(tr?'tr-TR':'en-GB',{maximumFractionDigits:1})} ${tr?'dk.':'min'}`],[tr?'Puan':'Rating',current.minutes >= 90 ? current.rating?.toFixed(2) : '']].map(([label,value])=><View key={label} style={s.metric}><Text style={s.caption}>{label}</Text><Text style={s.value}>{value}</Text></View>)}</View><Text style={s.caption}>{tr?'Metrikler 90 dakika başına gösterilir; oranlar kayıtlı toplamlar üzerinden hesaplanır, puan dakika ağırlıklıdır.':'Metrics are per 90 minutes; rates use pooled recorded inputs and ratings are minute-weighted.'}</Text><Pressable accessibilityRole="button" style={s.button} onPress={()=>setShow(true)}><Text style={{color:ACCENT,fontWeight:'800'}}>{tr?'Metrikleri Gör':'View Metrics'}</Text></Pressable></View>}{show&&player&&<Metrics workspace player={player} tr={tr} accent={ACCENT} unit="per90" onClose={()=>setShow(false)}/>}</View>;
 }
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, CARD, LINE, MUTED, TEXT, themeColor} = colors;
+  const {JADE: ACCENT, CARD, LINE, MUTED, PANEL, SELECTED, TEXT} = colors;
 
-  const s=StyleSheet.create({frame:{padding:14,gap:14,borderWidth:1,borderColor:`${ACCENT}60`,borderRadius:18,backgroundColor:CARD},playerHeader:{flexDirection:'row',alignItems:'center',gap:12},grid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10},metric:{width:'48%',padding:12,gap:10,borderWidth:1,borderColor:`${ACCENT}50`,borderRadius:14,backgroundColor:CARD},caption:{color:MUTED,fontSize:11,lineHeight:17},coverage:{color:ACCENT,fontSize:10},value:{color:ACCENT,fontSize:22,fontWeight:'900'},title:{color:TEXT,fontSize:22,fontWeight:'900'},button:{padding:14,borderWidth:1,borderColor:ACCENT,borderRadius:14,alignItems:'center'}});
-  return {ACCENT, CARD, LINE, MUTED, TEXT, s, themeColor};
+  const s=StyleSheet.create({frame:{padding:14,gap:14,borderWidth:1,borderColor:LINE,borderRadius:2,backgroundColor:CARD},playerHeader:{flexDirection:'row',alignItems:'center',gap:12},grid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10},metric:{width:'48%',padding:12,gap:10,borderWidth:1,borderColor:LINE,borderRadius:2,backgroundColor:CARD},caption:{color:MUTED,fontSize:11,lineHeight:17},value:{color:TEXT,fontSize:18,fontWeight:'600',fontVariant:['tabular-nums']},title:{color:TEXT,fontSize:17,fontWeight:'600'},button:{minHeight:44,padding:12,borderWidth:1,borderColor:ACCENT,backgroundColor:SELECTED,alignItems:'center'},
+    metricTable:{borderWidth:1,borderColor:LINE,backgroundColor:PANEL},
+    metricRow:{flexDirection:'row',alignItems:'center',gap:12,padding:12,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:LINE},
+    metricInfo:{flex:1,gap:3},metricLabel:{color:TEXT,fontSize:14,fontWeight:'600'},
+    metricValue:{color:TEXT,fontSize:16,fontWeight:'700',fontVariant:['tabular-nums']}});
+  return {ACCENT, s};
 });

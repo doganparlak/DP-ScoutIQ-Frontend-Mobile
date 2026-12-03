@@ -1,18 +1,17 @@
-import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
+import { createThemedStyles, useThemedStyles } from '@/theme';
 // src/screens/StrategyScreen.tsx
-import DataUsage from '@/components/DataUsage';
-import Header from '@/components/Header';
+import { DataUsageDialog } from '@/components/DataUsage';
 import StrategyCard from '@/components/StrategyCard';
 import { ProGuidedScrollView,TutorialHint,TutorialPageGuide,useProPageGuide,useTutorial } from '@/components/Tutorial';
 import { getMe,updateConsent } from '@/services/api';
 import { canUseChat } from '@/utils/chatAccess';
+import { ArrowLeft } from 'lucide-react-native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useFocusEffect,useNavigation } from '@react-navigation/native';
 import * as React from 'react';
 import {
 Keyboard,
 KeyboardAvoidingView,
-Modal,
 Platform,
 Pressable,
 ScrollView,
@@ -31,7 +30,7 @@ const ANDROID_SET_STRATEGY_TUTORIAL_SCROLL = 0;
 
 export default function StrategyScreen() {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles} = themed;
+  const { styles, JADE } = themed;
 
   const navigation = useNavigation<Nav>();
   const { t } = useTranslation();
@@ -61,7 +60,7 @@ export default function StrategyScreen() {
   }, []);
 
   React.useEffect(() => {
-    loadConsent();
+    void loadConsent().catch(() => {});
   }, [loadConsent]);
 
   React.useEffect(() => {
@@ -142,6 +141,16 @@ export default function StrategyScreen() {
   const buttonsDisabled = tutorial.active ? false : loadingConsent || savingConsent || !aiConsent;
   const showConsentUI = !tutorial.active && !loadingConsent && !savingConsent && !aiConsent;
 
+  const returnDisabled = isScoutWiseTutorial && tutorial.scoutWiseStep !== 'startChat';
+  const returnToWorkspace = (
+    <Pressable testID="strategy-workspace-return" accessibilityRole="button"
+      accessibilityState={{ disabled: returnDisabled }} disabled={returnDisabled} onPress={handleStart}
+      style={({ pressed }) => [styles.returnLink, returnDisabled && styles.disabled, pressed && styles.returnPressed]}>
+      <ArrowLeft size={17} strokeWidth={1.7} color={JADE} />
+      <Text style={styles.returnLabel}>{t('backToProWorkspace', 'Return to Workspace')}</Text>
+    </Pressable>
+  );
+
   return (
     <KeyboardAvoidingView
       style={styles.wrap}
@@ -154,17 +163,14 @@ export default function StrategyScreen() {
         disabled={Platform.OS === 'android' && isScoutWiseTutorial}
       >
         <View style={styles.wrap}>
-          <Header />
-
           <ProGuidedScrollView
             ref={scrollRef}
-            contentContainerStyle={{ paddingBottom: 24 }}
+            contentContainerStyle={styles.screenContent}
             keyboardShouldPersistTaps="handled"
           >
-            <View style={[styles.tutorialCardWidth, styles.tutorialInline]}>
-              <TutorialPageGuide page="proStrategy" frame={0} summaryLines={0} onShow={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} />
-            </View>
-            <View style={styles.tutorialCardWidth}>
+            <View style={styles.page}>
+              {!isScoutWiseTutorial && returnToWorkspace}
+              <TutorialPageGuide page="proStrategy" onShow={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} />
               <TutorialHint
                 visible={isScoutWiseTutorial && tutorial.scoutWiseStep === 'setStrategy'}
                 title={t('tutorialSetStrategyTitle', 'Set your strategy')}
@@ -179,22 +185,20 @@ export default function StrategyScreen() {
                   navigation.getParent()?.navigate('Strategy' as never);
                 }}
               />
-            </View>
 
-            <StrategyCard
-              disabled={isScoutWiseTutorial ? false : buttonsDisabled}
-              setButtonDisabled={isScoutWiseTutorial && tutorial.scoutWiseStep !== 'setStrategy'}
-              tutorialPresetText={isScoutWiseTutorial ? tutorialStrategy : undefined}
-              textEditingDisabled={isScoutWiseTutorial}
-              allowParentScrollThroughInput={Platform.OS === 'android' && isScoutWiseTutorial}
-              onSaved={() => {
-                if (isScoutWiseTutorial && tutorial.scoutWiseStep === 'setStrategy') {
-                  tutorial.setScoutWiseStep('startChat');
-                }
-              }}
-            />
+              <StrategyCard
+                disabled={isScoutWiseTutorial ? false : buttonsDisabled}
+                setButtonDisabled={isScoutWiseTutorial && tutorial.scoutWiseStep !== 'setStrategy'}
+                tutorialPresetText={isScoutWiseTutorial ? tutorialStrategy : undefined}
+                textEditingDisabled={isScoutWiseTutorial}
+                allowParentScrollThroughInput={Platform.OS === 'android' && isScoutWiseTutorial}
+                onSaved={() => {
+                  if (isScoutWiseTutorial && tutorial.scoutWiseStep === 'setStrategy') {
+                    tutorial.setScoutWiseStep('startChat');
+                  }
+                }}
+              />
 
-            <View style={{ paddingHorizontal: 16 }}>
               {showConsentUI && (
                 <View style={styles.consentCard}>
                   <Pressable
@@ -219,21 +223,7 @@ export default function StrategyScreen() {
                 </View>
               )}
 
-              <Pressable
-                onPress={handleStart}
-                disabled={isScoutWiseTutorial && tutorial.scoutWiseStep !== 'startChat'}
-                accessibilityRole="button"
-                accessibilityLabel={t('backToProWorkspace', 'Return to Workspace')}
-                style={({ pressed }) => [
-                  styles.startBtn,
-                  (isScoutWiseTutorial && tutorial.scoutWiseStep !== 'startChat') && styles.startBtnDisabled,
-                  pressed && !buttonsDisabled ? styles.startBtnPressed : null,
-                ]}
-              >
-                <Text style={styles.startBtnText}>
-                  {t('backToProWorkspace', 'Return to Workspace')}
-                </Text>
-              </Pressable>
+              {isScoutWiseTutorial && returnToWorkspace}
 
               <TutorialHint
                 visible={isScoutWiseTutorial && tutorial.scoutWiseStep === 'startChat'}
@@ -256,45 +246,13 @@ export default function StrategyScreen() {
                 </Text>
               )}
 
-              <Text style={styles.hintText}>
-                {buttonsDisabled
-                  ? t(
-                      'consentRequiredHint',
-                      'Please accept data usage to enable strategy and chat.'
-                    )
-                  : t('updateStrategyHint', 'You can update your strategy anytime.')}
-              </Text>
+              {buttonsDisabled && !loadingConsent && (
+                <Text style={styles.hintText}>{t('consentRequiredHint', 'Please accept data usage to enable strategy and chat.')}</Text>
+              )}
             </View>
           </ProGuidedScrollView>
 
-          <Modal
-            visible={dataUsageOpen}
-            animationType="slide"
-            transparent
-            onRequestClose={() => setDataUsageOpen(false)}
-          >
-            <View style={styles.modalBackdrop}>
-              <View style={[styles.modalCard, styles.dataUsageModalCard]}>
-                <View style={styles.dataUsageHeader}>
-                  <Text style={styles.modalTitle}>
-                    {t('dataUsageTitle', 'Data Usage')}
-                  </Text>
-
-                  <Pressable
-                    onPress={() => setDataUsageOpen(false)}
-                    hitSlop={8}
-                    style={styles.dataUsageCloseBtn}
-                  >
-                    <Text style={styles.dataUsageCloseText}>
-                      {t('close', 'Close')}
-                    </Text>
-                  </Pressable>
-                </View>
-
-                <DataUsage />
-              </View>
-            </View>
-          </Modal>
+          <DataUsageDialog visible={dataUsageOpen} onClose={() => setDataUsageOpen(false)} />
         </View>
       </TouchableWithoutFeedback>
     </KeyboardAvoidingView>
@@ -302,157 +260,26 @@ export default function StrategyScreen() {
 }
 
 
-const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {BG, ACCENT, ACCENT_DARK, MUTED, TEXT, PANEL, LINE, themeColor} = colors;
+const getModuleTheme = createThemedStyles(({ BG, JADE, LINE, MUTED, PANEL, RAIL, SELECTED, TEXT }) => ({
+  JADE,
+  styles: StyleSheet.create({
+    wrap: { flex: 1, backgroundColor: BG },
+    screenContent: { paddingHorizontal: 16, paddingTop: 7, paddingBottom: 32 },
+    page: { width: '100%', maxWidth: 680, alignSelf: 'center', gap: 12 },
+    aiDisclosureText: { color: MUTED, fontSize: 13, lineHeight: 19 },
+    consentCard: { padding: 14, backgroundColor: PANEL, borderWidth: 1, borderColor: LINE },
+    checkboxRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, minHeight: 44 },
+    checkbox: { width: 22, height: 22, borderRadius: 2, borderWidth: 1, borderColor: JADE, alignItems: 'center', justifyContent: 'center' },
+    checkboxChecked: { backgroundColor: SELECTED },
+    checkmark: { color: JADE, fontSize: 14, fontWeight: '700' },
+    checkboxText: { flex: 1, color: TEXT, fontSize: 13, lineHeight: 20 },
+    link: { color: JADE, fontWeight: '600', textDecorationLine: 'underline' },
+    returnLink: { alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingRight: 8, paddingVertical: 6 },
+    returnPressed: { backgroundColor: SELECTED },
+    disabled: { opacity: 0.45 },
+    returnLabel: { color: JADE, fontSize: 13, fontWeight: '600', flexShrink: 1 },
+    hintText: { color: MUTED, fontSize: 13 },
 
-  const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: BG },
 
-  tutorialCardWidth: {
-    marginHorizontal: 16,
-  },
-  tutorialInline: { marginBottom: 20 },
-
-  aiDisclosureText: {
-    color: TEXT,
-    marginTop: 10,
-    fontSize: 13,
-    lineHeight: 18,
-    textAlign: 'center',
-  },
-
-  consentCard: {
-    marginTop: 12,
-    marginBottom: 14,
-    padding: 14,
-    borderRadius: 12,
-    backgroundColor: PANEL,
-    borderWidth: 1,
-    borderColor: LINE,
-  },
-
-  checkboxRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: ACCENT_DARK,
-    marginRight: 10,
-    marginTop: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'transparent',
-  },
-
-  checkboxChecked: {
-    backgroundColor: ACCENT_DARK,
-  },
-
-  checkmark: {
-    color: themeColor('white', 'text'),
-    fontWeight: '800',
-    fontSize: 14,
-    lineHeight: 16,
-  },
-
-  checkboxText: {
-    flex: 1,
-    color: TEXT,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-
-  dataUsageText: {
-    color: TEXT,
-    marginTop: 10,
-    fontSize: 14,
-    textAlign: 'left',
-  },
-
-  link: {
-    color: ACCENT_DARK,
-    fontWeight: '800',
-    textDecorationLine: 'underline',
-  },
-
-  startBtn: {
-    borderWidth: 1,
-    borderColor: ACCENT,
-    backgroundColor: themeColor('rgba(22, 163, 74, 0.12)', 'surface'),
-    borderRadius: 12,
-    padding: 14,
-  },
-
-  startBtnPressed: {
-    opacity: 0.9,
-  },
-
-  startBtnDisabled: {
-    opacity: 0.45,
-  },
-
-  startBtnText: {
-    color: ACCENT,
-    fontWeight: '900',
-    fontSize: 18,
-    textAlign: 'center',
-  },
-
-  hintText: {
-    color: MUTED,
-    marginTop: 8,
-    fontSize: 14,
-    textAlign: 'center',
-  },
-
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: themeColor('rgba(0,0,0,0.4)', 'surface'),
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16,
-  },
-
-  modalCard: {
-    width: '100%',
-    maxWidth: 560,
-    backgroundColor: PANEL,
-    borderRadius: 16,
-    padding: 16,
-  },
-
-  dataUsageModalCard: {
-    maxHeight: '85%',
-    paddingBottom: 12,
-  },
-
-  dataUsageHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-
-  modalTitle: {
-    color: TEXT,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-
-  dataUsageCloseBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-
-  dataUsageCloseText: {
-    color: ACCENT_DARK,
-    fontWeight: '800',
-  },
-});
-  return {BG, ACCENT, ACCENT_DARK, MUTED, TEXT, PANEL, LINE, styles, themeColor};
-});
+  }),
+}));

@@ -1,5 +1,5 @@
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
-import { Copy,HatGlasses,User } from 'lucide-react-native';
+import { Copy } from 'lucide-react-native';
 import React from 'react';
 import {
 ActivityIndicator,
@@ -21,9 +21,6 @@ type Props = {
   pending?: boolean;
 };
 
-const AVATAR = 34;
-const GAP = 8;
-
 function splitBulletContent(content: string) {
   const lines = content.split(/\n+/).map((line) => line.trim()).filter(Boolean);
   const bulletLines = lines
@@ -35,7 +32,7 @@ function splitBulletContent(content: string) {
 
 export default function MessageBubble({ role, content, pending }: Props) {
   const themed = useThemedStyles(getModuleTheme);
-  const {styles, CARD, ACCENT, MUTED, themeColor} = themed;
+  const {styles, JADE, MUTED} = themed;
 
   const isUser = role === 'user';
   const { t } = useTranslation();
@@ -69,17 +66,9 @@ export default function MessageBubble({ role, content, pending }: Props) {
   return (
     <>
       <View style={[styles.row, isUser ? styles.rowEnd : styles.rowStart]}>
-        {!isUser && (
-          <View
-            style={[styles.avatar, { backgroundColor: CARD }]}
-            accessibilityLabel={t('assistantAL', 'Assistant')}
-          >
-            <HatGlasses size={18} color={ACCENT} />
-          </View>
-        )}
-
         <Pressable
           ref={bubbleRef}
+          accessibilityLabel={pending ? t('assistantPending', 'Unveiling insights') : `${isUser ? t('youAL', 'You') : t('assistantAL', 'Assistant')}, ${content}`}
           onLongPress={openMenu}
           delayLongPress={250}
           style={({ pressed }) => [
@@ -105,18 +94,10 @@ export default function MessageBubble({ role, content, pending }: Props) {
               ))}
             </View>
           ) : (
-            <Text style={[styles.text, isUser && {color: themeColor('white', 'onAccent')}]}>{content}</Text>
+            <Text style={styles.text}>{content}</Text>
           )}
         </Pressable>
 
-        {isUser && (
-          <View
-            style={[styles.avatar, { backgroundColor: ACCENT }]}
-            accessibilityLabel={t('youAL', 'You')}
-          >
-            <User size={18} color={themeColor("white", 'onAccent')} />
-          </View>
-        )}
       </View>
 
       <Modal
@@ -136,8 +117,8 @@ export default function MessageBubble({ role, content, pending }: Props) {
                 },
               ]}
             >
-              <Pressable style={styles.popupButton} onPress={handleCopy}>
-                <Copy size={16} color={ACCENT} />
+              <Pressable accessibilityRole="button" style={styles.popupButton} onPress={handleCopy}>
+                <Copy size={16} color={JADE} />
                 <Text style={styles.popupButtonText}>
                   {t('copy', 'Copy')}
                 </Text>
@@ -152,7 +133,7 @@ export default function MessageBubble({ role, content, pending }: Props) {
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, PANEL, MUTED, CARD, LINE, themeColor} = colors;
+  const {JADE, PANEL, MUTED, CARD, LINE, SELECTED, TEXT} = colors;
 
   const styles = StyleSheet.create({
   row: {
@@ -164,18 +145,10 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   rowEnd: { justifyContent: 'flex-end' },
   rowStart: { justifyContent: 'flex-start' },
 
-  avatar: {
-    width: AVATAR,
-    height: AVATAR,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginHorizontal: GAP,
-  },
-
   bubble: {
     padding: 12,
-    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: LINE,
     maxWidth: '84%',
     flexShrink: 1,
   },
@@ -186,16 +159,14 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
 
   assistant: {
     backgroundColor: PANEL,
-    borderTopLeftRadius: 4,
   },
 
   user: {
-    backgroundColor: ACCENT,
-    borderTopRightRadius: 4,
+    backgroundColor: SELECTED,
   },
 
   text: {
-    color: themeColor('white', 'text'),
+    color: TEXT,
     fontSize: 15,
     lineHeight: 21,
     textAlign: 'left',
@@ -218,14 +189,14 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
 
   bulletMark: {
     width: 14,
-    color: ACCENT,
+    color: JADE,
     fontSize: 18,
     lineHeight: 21,
     fontWeight: '900',
   },
 
   bulletText: {
-    color: themeColor('white', 'text'),
+    color: TEXT,
     flexShrink: 1,
     flexGrow: 1,
     fontSize: 15,
@@ -253,15 +224,9 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     position: 'absolute',
     minWidth: 110,
     backgroundColor: CARD,
-    borderRadius: 12,
     borderWidth: 1,
     borderColor: LINE,
     paddingVertical: 6,
-    shadowColor: themeColor('#000', 'fixed'),
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
   },
 
   popupButton: {
@@ -269,14 +234,14 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    minHeight: 44,
   },
 
   popupButtonText: {
-    color: themeColor('white', 'text'),
+    color: TEXT,
     fontSize: 14,
     fontWeight: '700',
   },
 });
-  return {ACCENT, PANEL, MUTED, CARD, LINE, styles, themeColor};
+  return {JADE, MUTED, styles};
 });

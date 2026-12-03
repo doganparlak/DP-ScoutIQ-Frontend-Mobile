@@ -1,3 +1,6 @@
+import MatchCrest from '@/components/MatchCrest';
+import { sportmonksLeagueImage, sportmonksTeamImage } from '@/utils/sportmonksImages';
+import { tableCellValue } from '@/utils/tableCellValue';
 import InlineBannerSlot from '@/ads/InlineBannerSlot';
 import BannerAdFreePrompt from '@/components/BannerAdFreePrompt';
 import PreMatchReportModal from '@/components/PreMatchReportModal';
@@ -10,6 +13,9 @@ import { readFixtureSearch, writeFixtureSearch, type CachedFixtureSearch } from 
 import { getTeamFixtureOptions, searchTeamFixtures, type TeamFixtureOptions } from '@/services/matchPool';
 import { useWorkspaceActionAd } from '@/ads/useWorkspaceActionAd';
 import WorkspaceSourceActions from '@/components/WorkspaceSourceActions';
+import PortfolioCardModal from "@/components/PortfolioCardModal";
+import PortfolioFilters from "@/components/PortfolioFilters";
+import PortfolioSelectionField from "@/components/PortfolioSelectionField";
 import MatchPortfolioTable from "@/components/MatchPortfolioTable";
 import MatchReportActions from "@/components/MatchReportActions";
 import PlanDiscoveryNudge from "@/components/PlanDiscoveryNudge";
@@ -24,15 +30,8 @@ optionMatchesSearch,
 } from "@/utils/searchSuggestions";
 import { useFocusEffect,useIsFocused,useNavigation,useRoute } from "@react-navigation/native";
 import {
-BadgeInfo,
-BookMarked,
 CalendarSearch,
 Goal,
-ChevronDown,
-ListChecks,
-ListFilter,
-RotateCcw,
-Search,
 ShieldCheck,
 X,
 } from "lucide-react-native";
@@ -58,7 +57,7 @@ import {
 incrementMatchCardPlanNudgeCount,
 shouldShowMatchCardPlanNudge,
 } from "@/ads/adGating";
-import { getThemed_poolTableStyles as __getThemed_table } from "@/components/poolTableStyles";
+import { getWorkspaceTableStyles as __getThemed_table } from "@/components/poolTableStyles";
 import {
 dateValidation,
 effectiveMatchFilters,
@@ -68,39 +67,33 @@ MatchFilters,
 MatchFixture,
 MatchOptions,
 matchSaveType,
-matchPortfolioSaveType,
 matchScore,
 MatchSide,
 matchStateLabel,
 savedMatches,
-saveMatch,
 searchMatches,
 } from "@/services/matchPool";
 import { comparisonSourceShortLabel } from "@/utils/comparisonSourceLabel";
-import { shortCountry,shortTeam } from "@/utils/seasonTableLabels";
+import { shortCountry } from "@/utils/seasonTableLabels";
 
 function Frame({
   title,
-  Icon,
   children,
   action,
   headingGap = 16,
 }: {
   title: string;
-  Icon: any;
   children: React.ReactNode;
   action?: React.ReactNode;
   headingGap?: number;
 }) {
   const themed = useThemedStyles(getModuleTheme);
-  const {s, FRAME_STRIPE, FRAME_HEADING, ACCENT, FRAME_TITLE} = themed;
+  const { s, FRAME_HEADING } = themed;
 
   return (
     <View style={s.frame}>
-      <View style={FRAME_STRIPE} />
       <View style={[FRAME_HEADING, { marginBottom: headingGap }]}>
-        <Icon size={20} color={ACCENT} />
-        <Text style={[FRAME_TITLE, { flex: 1 }]}>{title}</Text>
+        <Text style={[s.portfolioTitle, { flex: 1 }]}>{title}</Text>
         {action}
       </View>
       {children}
@@ -116,13 +109,13 @@ function Side({ team }: { team: MatchSide }) {
       {team.imageUrl ? (
         <Image
           source={{ uri: team.imageUrl }}
-          style={{ width: 60, height: 60 }}
+          style={s.portfolioCrest}
           resizeMode="contain"
         />
       ) : (
-        <ShieldCheck size={54} color={ACCENT} />
+        <ShieldCheck size={36} color={s.portfolioMatchDate.color} />
       )}
-      <Text style={[s.text, { textAlign: "center", fontWeight: "800" }]}>
+      <Text style={[s.text, { textAlign: "center", fontWeight: "600" }]}>
         {team.name}
       </Text>
     </View>
@@ -163,8 +156,7 @@ export default function MatchPoolScreen({
   const [leagueId, setLeagueId] = useState<number>();
   const [teamId, setTeamId] = useState<number>();
   const [searchedTeamName, setSearchedTeamName] = useState('');
-  const [teamSelector, setTeamSelector] = useState<'league' | 'team' | null>(null);
-  const [teamQuery, setTeamQuery] = useState('');
+  const [usingCachedFixtures, setUsingCachedFixtures] = useState(false);
   const [portfolioLeague, setPortfolioLeague] = useState('');
   const [portfolioTeamId, setPortfolioTeamId] = useState<number>();
   const [teamOptionsLoading, setTeamOptionsLoading] = useState(false);
@@ -193,22 +185,43 @@ export default function MatchPoolScreen({
     const request = ++version.current;
     setLoading(true);
     setError('');
+    let backup: CachedFixtureSearch | null = null;
     try {
       const owner = cacheUser.current ?? (await getMe()).id;
       if (request !== version.current) return;
       cacheUser.current = owner;
+      const previous = lastSearch.current ?? await readFixtureSearch(owner);
+      if (request !== version.current) return;
+      if (previous?.teamId === searchedId && previous.leagueId === seasonLeagueId && previous.fixtures.length) {
+        backup = previous;
+      } else {
+        setRows([]);
+        setSelectedId(null);
+        setSearchedTeamName(team.name);
+        setUsingCachedFixtures(false);
+      }
       const result = await searchTeamFixtures(seasonLeagueId, searchedId);
       if (request !== version.current) return;
       setRows(result.fixtures);
+      setUsingCachedFixtures(result.stale === true);
       setSearchedTeamName(team.name);
       const upcoming = result.fixtures.find(f => new Date(f.startingAt.replace(' ', 'T') + (/Z$|[+-]\d\d:\d\d$/.test(f.startingAt) ? '' : 'Z')).getTime() >= Date.now());
       const matchId = upcoming?.fixtureId ?? result.fixtures[result.fixtures.length - 1]?.fixtureId ?? null;
       setSelectedId(matchId);
-      const cached: CachedFixtureSearch = {teamId:searchedId, leagueId:seasonLeagueId, filterLeagueId:target?undefined:leagueId, teamName:team.name, fixtures:result.fixtures, selectedId:matchId};
+      const cached: CachedFixtureSearch = {teamId:searchedId, leagueId:seasonLeagueId, filterLeagueId:target?undefined:leagueId, teamName:team.name, fixtures:result.fixtures, selectedId:matchId, stale:result.stale};
       lastSearch.current = cached;
       void writeFixtureSearch(owner, cached).then(() => recordRecentSearch(owner, 'fixtures'));
     } catch (e) {
-      if (request === version.current) setError(e instanceof Error ? e.message : String(e));
+      if (request === version.current) {
+        if (backup) {
+          setRows(backup.fixtures);
+          setSelectedId(backup.selectedId);
+          setSearchedTeamName(backup.teamName);
+          setUsingCachedFixtures(true);
+        } else {
+          setError(e instanceof Error ? e.message : String(e));
+        }
+      }
     } finally { if (request === version.current) setLoading(false); }
   }
   const [rows, setRows] = useState<MatchFixture[]>([]),
@@ -216,9 +229,6 @@ export default function MatchPoolScreen({
     [loading, setLoading] = useState(false),
     [error, setError] = useState(""),
     [optionsError, setOptionsError] = useState("");
-  const [saving, setSaving] = useState<number | null>(null),
-    [saved, setSaved] = useState<string[]>([]),
-    [saveError, setSaveError] = useState("");
   const [selector, setSelector] = useState<"country" | "league" | null>(null),
     [query, setQuery] = useState("");
   const [teamFocus, setTeamFocus] = useState<"homeTeam" | "awayTeam" | null>(
@@ -247,12 +257,9 @@ export default function MatchPoolScreen({
   const favoritesVersion = useRef(0);
   const cacheUser = useRef<number | null>(null);
   const lastSearch = useRef<CachedFixtureSearch | null>(null);
-  const version = useRef(0),
-    alive = useRef(true);
+  const version = useRef(0);
   useEffect(() => {
-    alive.current = true;
     return () => {
-      alive.current = false;
       version.current++;
     };
   }, []);
@@ -260,12 +267,14 @@ export default function MatchPoolScreen({
     React.useCallback(() => {
       let active = true;
       const request = ++favoritesVersion.current;
-      if (portfolio) setPortfolioLoading(true);
+      if (portfolio) {
+        setError('');
+        setPortfolioLoading(true);
+      }
       savedMatches()
         .then((data) => {
           if (!active || request !== favoritesVersion.current) return;
           setFavorites(data);
-          setSaved(data.map((r) => `${r.fixture.fixtureId}:${r.reportType}`));
         })
         .catch((e) => {
           if (active && portfolio)
@@ -289,7 +298,7 @@ export default function MatchPoolScreen({
           if (!portfolio) {
             if (cacheUser.current !== null && cacheUser.current !== me.id) {
               version.current++;restoreVersion=version.current;
-              lastSearch.current=null;setRows([]);setSelectedId(null);setSearchedTeamName('');setTeamId(undefined);setLeagueId(undefined);
+              lastSearch.current=null;setRows([]);setSelectedId(null);setSearchedTeamName('');setUsingCachedFixtures(false);setTeamId(undefined);setLeagueId(undefined);
             }
             cacheUser.current=me.id;
           }
@@ -305,7 +314,7 @@ export default function MatchPoolScreen({
           if (!active || version.current !== restoreVersion || cacheUser.current !== me.id || !cached) return;
           if (!lastSearch.current) {
             lastSearch.current=cached;
-            setRows(cached.fixtures);setSelectedId(cached.selectedId);setSearchedTeamName(cached.teamName);
+            setRows(cached.fixtures);setSelectedId(cached.selectedId);setSearchedTeamName(cached.teamName);setUsingCachedFixtures(cached.stale === true);
             setTeamId(cached.teamId);setLeagueId(cached.filterLeagueId);
           }
           if(browseMode!=='team')return;
@@ -314,11 +323,13 @@ export default function MatchPoolScreen({
             if (!active || version.current !== restoreVersion || cacheUser.current !== me.id) return;
             const selection=lastSearch.current?.selectedId ?? null;
             const matchId=fresh.fixtures.some(f=>f.fixtureId===selection)?selection:fresh.fixtures[0]?.fixtureId??null;
-            const updated={...cached,fixtures:fresh.fixtures,selectedId:matchId};
+            const updated={...cached,fixtures:fresh.fixtures,selectedId:matchId,stale:fresh.stale};
             lastSearch.current=updated;
-            setRows(fresh.fixtures);setSelectedId(matchId);
+            setRows(fresh.fixtures);setSelectedId(matchId);setUsingCachedFixtures(fresh.stale === true);
             void writeFixtureSearch(me.id,updated);
-          } catch { /* Keep cached fixtures if background refresh is unavailable. */ }
+          } catch {
+            if (active && version.current === restoreVersion && cached.fixtures.length) setUsingCachedFixtures(true);
+          }
         })
         .catch(() => {
           if (!active) return;
@@ -368,7 +379,6 @@ export default function MatchPoolScreen({
   ])).values()).sort((a,b)=>a.name.localeCompare(b.name));
   const leagueFixtures = portfolioFixtures.filter(f=>!portfolioLeague || JSON.stringify([f.country.name,f.league.name])===portfolioLeague);
   const portfolioTeams = Array.from(new Map(leagueFixtures.flatMap(f=>[f.homeTeam,f.awayTeam]).map(team=>[team.id,{key:String(team.id),name:team.name}])).values()).sort((a,b)=>a.name.localeCompare(b.name));
-  const portfolioChoices = (teamSelector==='league'?portfolioLeagues:portfolioTeams).filter(item=>optionMatchesSearch(item.name,fold(teamQuery)));
   const visibleRows = portfolio
     ? leagueFixtures.filter(f=>!portfolioTeamId || f.homeTeam.id===portfolioTeamId || f.awayTeam.id===portfolioTeamId)
     : rows;
@@ -390,9 +400,6 @@ export default function MatchPoolScreen({
               setFavorites((v) =>
                 v.filter((f) => f.fixture.fixtureId !== fixture.fixtureId),
               );
-              setSaved((v) =>
-                v.filter((key) => !key.startsWith(`${fixture.fixtureId}:`)),
-              );
             } catch (e) {
               Alert.alert(
                 tr ? "Silinemedi" : "Delete failed",
@@ -409,9 +416,6 @@ export default function MatchPoolScreen({
     setFilters((f) => ({ ...f, [key]: value }));
   const selected = !portfolio && browseMode==='daily' ? dailySelection :
     visibleRows.find((f) => f.fixtureId === selectedId) || visibleRows[0];
-  const saveType = selected ? matchPortfolioSaveType(selected) : null;
-  const isSaved =
-    !!selected && saved.some(key=>key.startsWith(`${selected.fixtureId}:`));
   async function search() {
     setTeamFocus(null);
     const invalid = dateValidation(filters, tr);
@@ -439,23 +443,6 @@ export default function MatchPoolScreen({
       if (token === version.current) setLoading(false);
     }
   }
-  async function save() {
-    if (!selected || !saveType || saving !== null) return;
-    const id = selected.fixtureId;
-    setSaving(id);
-    setSaveError("");
-    try {
-      await ads.run('saveMatch', async () => {
-      const result = await saveMatch(id);
-      if (alive.current) setSaved((v) => [...v, `${id}:${result.reportType}`]);
-      });
-    } catch (e) {
-      if (alive.current)
-        setSaveError(e instanceof Error ? e.message : String(e));
-    } finally {
-      if (alive.current) setSaving(null);
-    }
-  }
   const reset = () => {
     setCardOpen(false);
     setTeamFocus(null);
@@ -466,21 +453,31 @@ export default function MatchPoolScreen({
     setSelectedId(null);
     setShowPlanNudge(false);
     setError("");
-    setSaveError("");
     setRetry((n) => n + 1);
   };
-  const selectMatch = async (fixture: MatchFixture) => {
-    if(portfolio||browseMode==='team')setSelectedId(fixture.fixtureId);
-    if (!portfolio && browseMode==='team' && lastSearch.current && cacheUser.current !== null) {
+  const selectMatch = async (fixture: MatchFixture, mode = browseMode) => {
+    if(portfolio||mode==='team')setSelectedId(fixture.fixtureId);
+    if (!portfolio && mode==='team' && lastSearch.current && cacheUser.current !== null) {
       lastSearch.current={...lastSearch.current,selectedId:fixture.fixtureId};
       void writeFixtureSearch(cacheUser.current,lastSearch.current);
     }
-    setSaveError("");
     setShowPlanNudge(false);
     if (!planResolved || plan !== "Free") return;
     const count = await incrementMatchCardPlanNudgeCount();
     setShowPlanNudge(shouldShowMatchCardPlanNudge(count));
   };
+  function openDailyMatch(fixture: MatchFixture) {
+    setDailySelection(fixture);
+    setCardOpen(true);
+    void selectMatch(fixture, 'daily');
+  }
+  const incomingDailyFixture = route.params?.dailyFixture;
+  useEffect(() => {
+    if (!focused || portfolio || !incomingDailyFixture) return;
+    setBrowseMode('daily');
+    openDailyMatch(incomingDailyFixture);
+    nav.setParams({ dailyFixture: undefined });
+  }, [focused, portfolio, incomingDailyFixture]);
   const labels: Record<keyof MatchFilters, string> = {
     country: tr ? "Ülke" : "Country",
     league: tr ? "Lig" : "League",
@@ -512,12 +509,51 @@ export default function MatchPoolScreen({
     } finally {dailyReportOpening.current=false;}
   }
 
+  const matchCardContent = selected ? (
+    <View>
+      <View style={s.portfolioMatchHeader}>
+        <View style={s.portfolioCompetitionRow}>
+          <MatchCrest imageUrl={selected.league.imageUrl} fallback={sportmonksLeagueImage(selected.league.id)}
+            league size={24} testID="match-card-league-crest" />
+          <Text style={s.portfolioCompetition}>{[selected.country.name, selected.league.name].filter(Boolean).join(' · ')}</Text>
+        </View>
+        <Text style={s.portfolioMatchDate}>{fixtureDate(selected.startingAt, tr)} · {matchStateLabel(selected, tr)}</Text>
+      </View>
+      <View style={[s.teams, s.portfolioTeams]}>
+        <Side team={selected.homeTeam} />
+        <View style={s.portfolioScoreBox}>
+          <Text style={[s.score, s.portfolioScore]}>{matchScore(selected)}</Text>
+        </View>
+        <Side team={selected.awayTeam} />
+      </View>
+      <MatchReportActions
+        key={selected.fixtureId}
+        fixture={selected}
+        favorites={favorites}
+        tr={tr}
+        onOpenPlans={openPlans}
+        portfolio
+      />
+      {ads.fallback}
+      {!portfolio && showPlanNudge && plan === "Free" ? (
+        <PlanDiscoveryNudge
+          onClose={() => setShowPlanNudge(false)}
+          onOpenPlans={openPlans}
+        />
+      ) : null}
+    </View>
+  ) : (
+    <Text style={s.empty}>
+      {tr
+        ? "Detaylarını görmek için bir maç seçin."
+        : "Select a match to view its details."}
+    </Text>
+  );
   const matchCard = (
     <Frame
       title={tr ? "Maç Kartı" : "Match Card"}
-      Icon={BadgeInfo}
       action={
-        (portfolio || browseMode==='daily') ? (
+        browseMode === 'daily' ? (
           <Pressable
             accessibilityLabel={tr ? "Maç kartını kapat" : "Close match card"}
             hitSlop={12}
@@ -528,156 +564,123 @@ export default function MatchPoolScreen({
         ) : undefined
       }
     >
-      {selected ? (
-        <View>
-          <View style={s.cardHeading}>
-            <View style={{ flex: 1 }}>
-              <Text style={s.green}>
-                {selected.country.name} · {selected.league.name}
-              </Text>
-              <Text style={[s.label, { marginTop: 6 }]}>
-                {fixtureDate(selected.startingAt, tr)} ·{" "}
-                {matchStateLabel(selected, tr)}
-              </Text>
-            </View>
-            <Text style={s.state} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8}>{matchStateLabel(selected, tr)}</Text>
-          </View>
-          <View style={s.teams}>
-            <Side team={selected.homeTeam} />
-            <View>
-              <Text style={s.score}>{matchScore(selected)}</Text>
-              <Text style={[s.label, { textAlign: "center" }]}>VS</Text>
-            </View>
-            <Side team={selected.awayTeam} />
-          </View>
-          {!portfolio && (
-            <Pressable
-              accessibilityLabel={tr ? "Maçı kaydet" : "Save match"}
-              disabled={saving !== null || isSaved || !saveType}
-              style={[
-                s.button,
-                (saving !== null || isSaved || !saveType) && s.disabled,
-              ]}
-              onPress={save}
-            >
-              {saving === selected.fixtureId ? (
-                <ActivityIndicator color={ACCENT} />
-              ) : (
-                <BookMarked size={18} color={ACCENT} />
-              )}
-              <Text style={s.green}>
-                {saving === selected.fixtureId
-                  ? tr
-                    ? "Kaydediliyor"
-                    : "Saving"
-                  : isSaved
-                    ? tr
-                      ? "Kaydedildi"
-                      : "Saved"
-                    : tr
-                      ? "Kaydet"
-                      : "Save"}
-              </Text>
-            </Pressable>
-          )}
-          <MatchReportActions
-            key={selected.fixtureId}
-            fixture={selected}
-            favorites={favorites}
-            tr={tr}
-            onOpenPlans={openPlans}
-          />
-          {ads.fallback}
-          {!portfolio && !saveType && (
-            <Text style={s.empty}>
-              {tr
-                ? "Bu maç durumunda portföye kaydedilemez."
-                : "Saving is unavailable for this match status."}
-            </Text>
-          )}
-          {!!saveError && <Text style={s.error}>{saveError}</Text>}
-          {!portfolio && showPlanNudge && plan === "Free" ? (
-            <PlanDiscoveryNudge
-              onClose={() => setShowPlanNudge(false)}
-              onOpenPlans={openPlans}
-            />
-          ) : null}
-        </View>
-      ) : (
-        <Text style={s.empty}>
-          {tr
-            ? "Detaylarını görmek için bir maç seçin."
-            : "Select a match to view its details."}
-        </Text>
-      )}
+      {matchCardContent}
     </Frame>
   );
-  const widths = [1.65, 1.3, 1.15, 0.6];
+  const widths = [2.15, 0.85, 1.05, 0.72];
   return (
     <View style={{ flex: 1, backgroundColor:BG }}>
-      {!portfolio&&<View style={{flexDirection:'row',gap:8,paddingHorizontal:16,paddingTop:12}}>{(['daily','team'] as const).map(mode=><Pressable key={mode} accessibilityRole="tab" accessibilityState={{selected:browseMode===mode}} onPress={()=>{setCardOpen(false);setBrowseMode(mode);}} style={[s.button,{flex:1,paddingHorizontal:8},browseMode!==mode&&{borderColor:themed.LINE,backgroundColor:themed.CARD}]}><Text style={[s.green,{color:browseMode===mode?ACCENT:MUTED,fontSize:13}]}>{mode==='daily'?(tr?'Günün Maçları':'Daily Matches'):(tr?'Takım Fikstürü':'Team Fixtures')}</Text></Pressable>)}</View>}
-      {!portfolio&&browseMode==='daily'?<DailyFixtureBrowser showBanners={planResolved && plan === "Free"} tr={tr} onOpenReport={fixture=>void openDailyReport(fixture)} reportBusy={ads.busy} onFixtures={updateDailyFixtures} onSelect={fixture=>{setDailySelection(fixture);setCardOpen(true);void selectMatch(fixture);}}/>:<ScrollView
+      {!portfolio && <View style={s.matchModes}>
+        {(['daily', 'team'] as const).map(mode => (
+          <Pressable key={mode} testID={`explore-match-mode-${mode}`} accessibilityRole="tab"
+            accessibilityState={{ selected: browseMode === mode }}
+            onPress={() => { setCardOpen(false); setBrowseMode(mode); }}
+            style={[s.matchMode, browseMode === mode && s.matchModeActive]}>
+            <Text style={[s.matchModeText, browseMode === mode && s.matchModeTextActive]}>
+              {mode === 'daily' ? (tr ? 'Günün Maçları' : 'Daily Matches') : (tr ? 'Takım Fikstürü' : 'Team Fixtures')}
+            </Text>
+          </Pressable>
+        ))}
+      </View>}
+      {!portfolio&&browseMode==='daily'?<DailyFixtureBrowser todayRequest={route.params?.view === 'daily' ? route.params.viewRequest : undefined} showBanners={planResolved && plan === "Free"} tr={tr} onOpenReport={fixture=>void openDailyReport(fixture)} reportBusy={ads.busy} onFixtures={updateDailyFixtures} onSelect={openDailyMatch}/>:<ScrollView
         ref={pageScroll}
         onScrollBeginDrag={() => setTeamFocus(null)}
         style={{ flex: 1, backgroundColor: BG }}
         contentContainerStyle={s.page}
         keyboardShouldPersistTaps="handled"
       >
-        {!portfolio ? <Frame title={tr ? 'Takım Fikstür Filtreleri' : 'Team Fixture Filters'} Icon={ListFilter}
-          action={<Pressable accessibilityLabel={tr ? 'Filtreleri temizle' : 'Clear filters'} hitSlop={12} onPress={() => {setLeagueId(undefined);setTeamId(undefined);setRetry(v=>v+1);clearTeamResults();}}><RotateCcw size={20} color={DANGER}/></Pressable>}>
-          <View style={s.fields}>
-            {(['team', 'league'] as const).map(key => {
-              const label = key === 'league' ? (tr ? 'Lig' : 'League') : (tr ? 'Takım' : 'Team');
-              const league = teamOptions.leagues.find(l => l.id === leagueId);
-              const value = key === 'league' ? (league ? `${league.country || '—'} | ${league.name}` : '') : teamOptions.teams.find(t => t.id === teamId)?.name;
-              const disabled = teamOptionsLoading;
-              return <View key={key} style={s.field}><Text style={s.label}>{label}</Text><Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}} disabled={disabled} style={[s.inputRow,disabled && s.disabled]} onPress={()=>{setTeamQuery('');setTeamSelector(key);}}><Text numberOfLines={1} style={[s.text,{flex:1,padding:10,color:value?TEXT:MUTED}]}>{value || (key === 'league' ? (tr ? 'Tüm ligler' : 'All leagues') : (tr ? 'Takım seçin' : 'Select team'))}</Text><ChevronDown size={16} color={MUTED} style={{marginRight:10}}/></Pressable></View>;
-            })}
-          </View>
-          <Text style={[s.text,{color:MUTED,marginVertical:10}]}>{tr ? 'Tüm organizasyonlardaki maçlar.' : 'Fixtures across all competitions.'}</Text>
-          <Pressable accessibilityRole="button" accessibilityState={{disabled:!teamId || loading || teamOptionsLoading}} disabled={!teamId || loading || teamOptionsLoading} style={[s.button,(!teamId || loading || teamOptionsLoading) && s.disabled]} onPress={()=>void searchTeam()}>{loading ? <ActivityIndicator color={ACCENT}/> : <Search size={18} color={ACCENT}/>}<Text style={s.green}>{loading ? (tr?'Aranıyor':'Searching') : (tr?'Fikstürü göster':'Show fixtures')}</Text></Pressable>
-          {teamOptionsLoading && <ActivityIndicator color={ACCENT}/>}
-          {!!optionsError && <Pressable onPress={()=>setRetry(v=>v+1)}><Text style={s.error}>{optionsError}</Text></Pressable>}
-          {!!error && <Text style={s.error}>{error}</Text>}
-        </Frame> : (
-        <Frame title={tr?'Maç Filtreleri':'Match Filters'} Icon={ListFilter}
-          action={<Pressable accessibilityRole="button" accessibilityLabel={tr?'Filtreleri temizle':'Clear filters'} hitSlop={12} onPress={()=>{setPortfolioLeague('');setPortfolioTeamId(undefined);}}><RotateCcw size={20} color={DANGER}/></Pressable>}>
-          <View style={s.fields}>
-            {(['team','league'] as const).map(key=>{
-              const label=key==='team'?(tr?'Takım':'Team'):(tr?'Lig':'League');
-              const value=key==='team'?portfolioTeams.find(team=>Number(team.key)===portfolioTeamId)?.name:portfolioLeagues.find(league=>league.key===portfolioLeague)?.name;
-              return <View key={key} style={s.field}><Text style={s.label}>{label}</Text>
-                <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={portfolioLoading} accessibilityState={{disabled:portfolioLoading}} style={[s.inputRow,portfolioLoading&&s.disabled]} onPress={()=>{setTeamQuery('');setTeamSelector(key);}}>
-                  <Text numberOfLines={1} style={[s.text,{flex:1,padding:10,color:value?TEXT:MUTED}]}>{value || (key==='team'?(tr?'Takım seçin':'Select team'):(tr?'Tüm ligler':'All leagues'))}</Text><ChevronDown size={16} color={MUTED} style={{marginRight:10}}/>
+        {!portfolio ? (
+          <PortfolioFilters active={Boolean(teamId || leagueId)}
+            onClear={() => { setLeagueId(undefined); setTeamId(undefined); setRetry(v => v + 1); clearTeamResults(); }}
+            footer={
+              <>
+                <Pressable testID="explore-fixture-search" accessibilityRole="button"
+                  disabled={!teamId || loading || teamOptionsLoading} onPress={() => void searchTeam()}
+                  style={[s.button, (!teamId || loading || teamOptionsLoading) && s.disabled]}>
+                  <Text style={s.green}>{loading ? (tr ? 'Aranıyor' : 'Searching') : (tr ? 'Fikstürü göster' : 'Show fixtures')}</Text>
                 </Pressable>
-              </View>;
-            })}
+                {teamOptionsLoading && <ActivityIndicator color={ACCENT} />}
+                {!!optionsError && <Pressable onPress={() => setRetry(v => v + 1)}><Text style={s.error}>{optionsError}</Text></Pressable>}
+                {!!error && (
+                  <View>
+                    <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>
+                    <Pressable accessibilityRole="button" testID="team-fixture-retry" disabled={!teamId || loading}
+                      style={s.portfolioRetry} onPress={() => void searchTeam()}>
+                      <Text style={s.green}>{tr ? 'Tekrar dene' : 'Retry'}</Text>
+                    </Pressable>
+                  </View>
+                )}
+              </>
+            }
+          >
+            <View style={s.portfolioFilters}>
+              <PortfolioSelectionField testID="explore-fixture-team" label={tr ? 'Takım' : 'Team'}
+                placeholder={tr ? 'Takım seç' : 'Select team'} disabled={teamOptionsLoading} single
+                options={teamOptions.teams.map(team => ({ key: String(team.id), name: team.name }))}
+                value={teamId === undefined ? [] : [String(teamId)]}
+                onChange={([key]) => { clearTeamResults(); setTeamId(key === undefined ? undefined : Number(key)); }} />
+              <PortfolioSelectionField testID="explore-fixture-league" label={tr ? 'Lig' : 'League'}
+                placeholder={tr ? 'Lig seç' : 'Select league'} disabled={teamOptionsLoading} single
+                options={teamOptions.leagues.map(league => ({ key: String(league.id), name: `${league.country || '—'} | ${league.name}` }))}
+                value={leagueId === undefined ? [] : [String(leagueId)]}
+                onChange={([key]) => { clearTeamResults(); setLeagueId(key === undefined ? undefined : Number(key)); if (key) setTeamId(undefined); }} />
+            </View>
+          </PortfolioFilters>
+        ) : (
+        <PortfolioFilters
+          active={Boolean(portfolioLeague || portfolioTeamId)}
+          onClear={() => {setPortfolioLeague('');setPortfolioTeamId(undefined);}}
+        >
+          <View style={s.portfolioFilters}>
+            <PortfolioSelectionField
+              testID="match-portfolio-filter-team" label={tr ? 'Takım' : 'Team'}
+              placeholder={tr ? 'Takım seç' : 'Select team'} options={portfolioTeams}
+              disabled={portfolioLoading} single value={portfolioTeamId === undefined ? [] : [String(portfolioTeamId)]}
+              onChange={([key]) => setPortfolioTeamId(key === undefined ? undefined : Number(key))}
+            />
+            <PortfolioSelectionField
+              testID="match-portfolio-filter-league" label={tr ? 'Lig' : 'League'}
+              placeholder={tr ? 'Lig seç' : 'Select league'} options={portfolioLeagues}
+              disabled={portfolioLoading} single value={portfolioLeague ? [portfolioLeague] : []}
+              onChange={([key]) => { setPortfolioLeague(key ?? ''); setPortfolioTeamId(undefined); }}
+            />
           </View>
-          {!!error && <Pressable onPress={()=>setRetry(n=>n+1)}><Text style={s.error}>{error}</Text><Text style={s.green}>{tr?'Tekrar Dene':'Retry'}</Text></Pressable>}
-        </Frame>
+        </PortfolioFilters>
         )}
         {focused && planResolved && plan === 'Free' && !tutorial.active
           && (portfolio || browseMode === 'team') && <>
           <InlineBannerSlot canLoad tr={tr} onClose={()=>setBannerPrompt(true)}/>
           <BannerAdFreePrompt visible={bannerPrompt} tr={tr} onClose={()=>setBannerPrompt(false)}/>
         </>}
-        <TutorialPageGuide page={portfolio ? "matchPortfolio" : "matchTeam"} frame={0} onShow={y => pageScroll.current?.scrollTo({ y: Math.max(0, y - 12), animated: true })} />
+        {portfolio
+          ? [0, 1].map(frame => <TutorialPageGuide key={frame} page="matchPortfolio" frame={frame} onShow={y => pageScroll.current?.scrollTo({ y: Math.max(0, y - 12), animated: true })} />)
+          : <TutorialPageGuide page="matchTeam" frame={0} onShow={y => pageScroll.current?.scrollTo({ y: Math.max(0, y - 12), animated: true })} />}
         <Frame
           title={
             portfolio
               ? tr
-                ? "Maç Portföyü"
-                : "Match Portfolio"
+                ? "Kayıtlı maçlar"
+                : "Saved matches"
               : tr
                 ? (searchedTeamName ? `${searchedTeamName} Fikstürü` : "Takım Fikstürü")
                 : (searchedTeamName ? `${searchedTeamName} Fixtures` : "Team Fixtures")
           }
-          Icon={ListChecks}
           headingGap={portfolio ? 10 : 16}
         >
+          {!portfolio && usingCachedFixtures && (
+            <Text testID="team-fixtures-cached-notice" accessibilityLiveRegion="polite" style={s.fixtureCacheNotice}>
+              {tr ? 'Fikstür güncellenemedi. Son kaydedilen maçlar gösteriliyor.' : 'Fixtures couldn’t be refreshed. Showing the last saved results.'}
+            </Text>
+          )}
+          {portfolio && !!error && (
+            <Pressable accessibilityRole="button" style={s.portfolioRetry} onPress={() => setRetry(n => n + 1)}>
+              <Text style={s.error}>{error}</Text>
+              <Text style={s.green}>{tr ? 'Tekrar Dene' : 'Retry'}</Text>
+            </Pressable>
+          )}
           {portfolio ? (!portfolioLoading && !portfolioFixtures.length && !error ? <View style={{gap:16}}>
             <Text style={{color:MUTED,fontSize:14,lineHeight:21}}>{tr?'Maçları keşfet, takip etmek istediklerini portföyüne ekle.':'Discover matches and add the ones you want to follow to your portfolio.'}</Text>
-            <WorkspaceSourceActions compact sources={[
+            <WorkspaceSourceActions plain sources={[
               {label:tr?'Maç Merkezi':'Match Center',Icon:CalendarSearch,onPress:()=>nav.navigate('MatchPool')},
               {label:tr?'Skor Tahmin Ligi':'Score Prediction League',Icon:Goal,onPress:()=>nav.navigate('ScorePrediction')},
             ]}/>
@@ -695,7 +698,7 @@ export default function MatchPoolScreen({
             />
           ) : (
             <>
-              <View style={table.table}>
+              <View style={table.table} testID="explore-team-fixture-results">
                 <View style={[table.row, table.header]}>
                   {(tr
                     ? ["Maç Adı", "Lig", "Zaman", "Skor"]
@@ -706,7 +709,7 @@ export default function MatchPoolScreen({
                       style={[
                         s.matchHeaderCell,
                         { flex: widths[i] },
-                        i > 0 && s.matchHeaderSeparator,
+                        i === 0 && s.fixtureNameHeader,
                       ]}
                     >
                       <Text numberOfLines={1} style={s.matchHeaderText}>{label}</Text>
@@ -733,25 +736,32 @@ export default function MatchPoolScreen({
                         onPress={() => void selectMatch(f)}
                         style={[
                           table.row,
+                          s.fixtureRow,
                           selected?.fixtureId === f.fixtureId && table.selected,
                         ]}
                       >
-                        {[
-                          `${shortTeam(f.homeTeam.name)} – ${shortTeam(f.awayTeam.name)}`,
-                          `${shortCountry(f.country.name)}|${comparisonSourceShortLabel({
-                            competition: f.league.name,
-                            team: "",
-                          })}`,
-                          fixtureDate(f.startingAt, tr),
-                          matchScore(f),
-                        ].map((v, i) => (
-                          <Text
-                            key={i}
-                            style={[table.cell, { flex: widths[i] }]}
-                          >
-                            {v}
+                        <View style={[s.fixtureNames, { flex: widths[0] }]}>
+                          {[f.homeTeam, f.awayTeam].map((team, index) => (
+                            <View key={index} style={s.fixtureTeam}>
+                              <MatchCrest imageUrl={team.imageUrl} fallback={sportmonksTeamImage(team.id)} testID="fixture-team-crest" />
+                              <Text numberOfLines={2} style={s.fixtureNameCell}>{tableCellValue(team.name)}</Text>
+                            </View>
+                          ))}
+                        </View>
+                        <View style={[s.fixtureLeague, { flex: widths[1] }]}>
+                          <MatchCrest imageUrl={f.league.imageUrl} fallback={sportmonksLeagueImage(f.league.id)} league size={18} testID="fixture-league-crest" />
+                          <Text numberOfLines={2} style={s.fixtureLeagueText}>
+                            {[shortCountry(f.country.name), comparisonSourceShortLabel({
+                              competition: f.league.name,
+                              team: '',
+                            })].filter(Boolean).join(' · ')}
                           </Text>
-                        ))}
+                        </View>
+                        <Text numberOfLines={2} style={[table.cell, { flex: widths[2] }]}>{fixtureDate(f.startingAt, tr)}</Text>
+                        <Text numberOfLines={1} testID={`fixture-score-${f.fixtureId}`}
+                          style={[table.cell, s.fixtureScore, { flex: widths[3] }]}>
+                          {matchScore(f)}
+                        </Text>
                       </Pressable>
                     ))
                   ) : (
@@ -768,21 +778,6 @@ export default function MatchPoolScreen({
         </Frame>
         {!portfolio && <TutorialPageGuide page="matchTeam" frame={1} onShow={y => pageScroll.current?.scrollTo({ y: Math.max(0, y - 12), animated: true })} />}
         {!portfolio && matchCard}
-        {portfolio && teamSelector && <Modal visible transparent animationType="fade" onRequestClose={()=>setTeamSelector(null)}>
-          <View style={s.backdrop}><View style={[s.modal,{maxHeight:height*.8}]}>
-            <View style={s.cardHeading}><Text style={[FRAME_TITLE,{flex:1}]}>{teamSelector==='team'?(tr?'Takım':'Team'):(tr?'Lig':'League')}</Text><Pressable accessibilityRole="button" accessibilityLabel={tr?'Kapat':'Close'} hitSlop={12} onPress={()=>setTeamSelector(null)}><X size={22} color={DANGER}/></Pressable></View>
-            <TextInput value={teamQuery} onChangeText={setTeamQuery} placeholder={tr?'Ara':'Search'} accessibilityLabel={tr?'Seçenek ara':'Search options'} placeholderTextColor={MUTED} style={[s.inputRow,s.inputText,{marginVertical:12,flex:undefined}]}/>
-            <FlatList data={portfolioChoices} keyExtractor={item=>item.key} initialNumToRender={15} maxToRenderPerBatch={15} windowSize={5} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:8}}
-              ListHeaderComponent={<Pressable style={s.option} onPress={()=>{if(teamSelector==='league'){setPortfolioLeague('');setPortfolioTeamId(undefined);}else setPortfolioTeamId(undefined);setTeamSelector(null);}}><Text style={s.green}>{teamSelector==='league'?(tr?'Tüm ligler':'All leagues'):(tr?'Tüm takımlar':'All teams')}</Text></Pressable>}
-              ListEmptyComponent={<Text style={s.empty}>{tr?'Sonuç bulunamadı.':'No results found.'}</Text>}
-              renderItem={({item})=>{const active=item.key===(teamSelector==='league'?portfolioLeague:String(portfolioTeamId));return <Pressable accessibilityRole="radio" accessibilityState={{selected:active}} style={[s.option,active&&s.filterSelected]} onPress={()=>{if(teamSelector==='league'){setPortfolioLeague(item.key);setPortfolioTeamId(undefined);}else setPortfolioTeamId(Number(item.key));setTeamSelector(null);}}><Text style={s.text}>{item.name}</Text></Pressable>;}}/>
-          </View></View>
-        </Modal>}
-        {!portfolio && teamSelector && <Modal visible transparent animationType="fade" onRequestClose={()=>setTeamSelector(null)}><View style={s.backdrop}><View style={[s.modal,{maxHeight:height*.8}]}>
-          <View style={s.cardHeading}><Text style={[FRAME_TITLE,{flex:1}]}>{teamSelector === 'league' ? (tr?'Lig':'League') : (tr?'Takım':'Team')}</Text><Pressable hitSlop={12} onPress={()=>setTeamSelector(null)}><X size={22} color={DANGER}/></Pressable></View>
-          <TextInput value={teamQuery} onChangeText={setTeamQuery} placeholder={tr?'Ara':'Search'} placeholderTextColor={MUTED} style={[s.inputRow,{padding:12,color:TEXT,marginVertical:12}]}/>
-          <FlatList data={(teamSelector === 'league' ? teamOptions.leagues.map(l=>({id:l.id,name:`${l.country || '—'} | ${l.name}`})) : teamOptions.teams).filter(v=>optionMatchesSearch(v.name,fold(teamQuery)))} keyExtractor={v=>String(v.id)} initialNumToRender={15} maxToRenderPerBatch={15} windowSize={5} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:8}} ListHeaderComponent={teamSelector === 'league' ? <Pressable style={s.option} onPress={()=>{setLeagueId(undefined);clearTeamResults();setTeamSelector(null);}}><Text style={s.green}>{tr?'Tüm ligler':'All leagues'}</Text></Pressable> : null} ListEmptyComponent={<Text style={s.empty}>{tr?'Sonuç bulunamadı.':'No results found.'}</Text>} renderItem={({item})=><Pressable accessibilityRole="radio" accessibilityState={{selected:item.id === (teamSelector==='league'?leagueId:teamId)}} style={[s.option,item.id === (teamSelector==='league'?leagueId:teamId) && s.filterSelected]} onPress={()=>{clearTeamResults();if(teamSelector==='league'){setLeagueId(item.id);setTeamId(undefined);}else {const team=teamOptions.teams.find(t=>t.id===item.id);if(team){setTeamId(team.id);}}setTeamSelector(null);}}><Text style={s.text}>{item.name}</Text></Pressable>}/>
-        </View></View></Modal>}
         {selector !== null && (
           <Modal
             visible
@@ -856,26 +851,10 @@ export default function MatchPoolScreen({
           </Modal>
         )}
       </ScrollView>}
-      {(portfolio || browseMode==='daily') && cardOpen && selected && (
-        <Modal
-          transparent
-          visible
-          animationType="fade"
-          onRequestClose={() => setCardOpen(false)}
-        >
-          <View style={s.backdrop}>
-            <View
-              style={{
-                width: "100%",
-                maxWidth: 560,
-                maxHeight: "90%",
-                alignSelf: "center",
-              }}
-            >
-              <ScrollView bounces={false}>{matchCard}</ScrollView>
-            </View>
-          </View>
-        </Modal>
+      {(portfolio || browseMode === 'daily') && cardOpen && selected && (
+        <PortfolioCardModal title={tr ? 'Maç Kartı' : 'Match Card'} onClose={() => setCardOpen(false)}>
+          {matchCardContent}
+        </PortfolioCardModal>
       )}
       {dailyReport?.type==='pre_match'&&<PreMatchReportModal initialSection="forecast" fixture={dailyReport.fixture} tr={tr} onClose={()=>setDailyReport(null)} onOpenPlans={()=>{setDailyReport(null);openPlans();}}/>}
       {dailyReport?.type==='post_match'&&<PostMatchReportModal visible fixture={dailyReport.fixture} tr={tr} onClose={()=>setDailyReport(null)} onOpenPlans={()=>{setDailyReport(null);openPlans();}}/>}
@@ -895,22 +874,30 @@ export default function MatchPoolScreen({
 
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
-  const {ACCENT, BG, CARD, DANGER, LINE, MUTED, PANEL, TEXT, FRAME_STRIPE, FRAME_HEADING, FRAME_TITLE, themeColor} = colors;
+  const {ACCENT, BG, CARD, DANGER, JADE, LINE, MUTED, PANEL, SELECTED, TEXT, FRAME_STRIPE, FRAME_HEADING, FRAME_TITLE, themeColor} = colors;
   const table = __getThemed_table(colors);
   const s = StyleSheet.create({
   page: { padding: 16, gap: 16, paddingBottom: 40 },
   frame: {
     padding: 16,
     borderWidth: 1,
-    borderColor: ACCENT,
-    borderRadius: 20,
+    borderColor: LINE,
+    borderRadius: 0,
     backgroundColor: PANEL,
   },
+  matchModes: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12 },
+  matchMode: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', padding: 8, borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
+  matchModeActive: { backgroundColor: SELECTED, borderColor: JADE },
+  matchModeText: { color: MUTED, fontSize: 13, fontWeight: '600', textAlign: 'center' },
+  matchModeTextActive: { color: JADE },
+  portfolioFilters: { flexDirection: 'row', gap: 10 },
+  portfolioRetry: { minHeight: 44, justifyContent: 'center' },
+  portfolioTitle: { color: TEXT, fontSize: 18, fontWeight: '700', letterSpacing: -0.25 },
   fields: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   field: { width: "48%", marginBottom: 12 },
   label: { fontSize: 12, fontWeight: "700", color: MUTED, marginBottom: 6 },
   text: { fontSize: 13, color: TEXT },
-  green: { fontSize: 13, fontWeight: "800", color: ACCENT },
+  green: { fontSize: 13, fontWeight: "600", color: JADE },
   matchHeaderCell: {
     minWidth: 0,
     paddingHorizontal: 3,
@@ -918,7 +905,15 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     alignItems: "center",
     justifyContent: "center",
   },
-  matchHeaderSeparator: { borderLeftWidth: 1, borderLeftColor: LINE },
+  fixtureNameHeader: { alignItems: 'flex-start', paddingLeft: 10 },
+  fixtureCacheNotice: { color: MUTED, fontSize: 12, marginBottom: 10 },
+  fixtureRow: { alignItems: 'center' },
+  fixtureNames: { minWidth: 0, paddingLeft: 8, paddingVertical: 8, gap: 4 },
+  fixtureTeam: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  fixtureNameCell: { flex: 1, color: TEXT, fontSize: 12, fontWeight: '600' },
+  fixtureLeague: { minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 3 },
+  fixtureLeagueText: { color: MUTED, fontSize: 10, textAlign: 'center' },
+  fixtureScore: { fontVariant: ['tabular-nums'] },
   matchHeaderText: { ...table.headerText, fontSize: 10.5, textAlign: "center" },
   inputRow: {
     minHeight: 44,
@@ -947,15 +942,23 @@ const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
     justifyContent: "center",
     gap: 8,
     borderWidth: 1,
-    borderColor: ACCENT,
-    borderRadius: 14,
+    borderColor: LINE,
+    minHeight: 44,
     padding: 12,
-    backgroundColor: themeColor("rgba(22,163,74,.08)", 'surface'),
+    backgroundColor: SELECTED,
   },
   disabled: { opacity: 0.4 },
   error: { color: DANGER, fontSize: 13, marginTop: 12 },
   empty: { padding: 24, textAlign: "center", color: MUTED, fontSize: 13 },
   cardHeading: { flexDirection: "row", alignItems: "center", gap: 10 },
+  portfolioMatchHeader: { gap: 4, paddingBottom: 12 },
+  portfolioCompetitionRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  portfolioCompetition: { color: JADE, fontSize: 14, fontWeight: '600', flexShrink: 1 },
+  portfolioMatchDate: { color: MUTED, fontSize: 12 },
+  portfolioTeams: { marginVertical: 0, paddingVertical: 18, paddingHorizontal: 8, backgroundColor: CARD, borderWidth: 1, borderColor: LINE },
+  portfolioScoreBox: { alignItems: 'center', minWidth: 52 },
+  portfolioScore: { fontSize: 24, fontVariant: ['tabular-nums'], fontWeight: '700' },
+  portfolioCrest: { width: 48, height: 48 },
   teams: {
     flexDirection: "row",
     alignItems: "center",
