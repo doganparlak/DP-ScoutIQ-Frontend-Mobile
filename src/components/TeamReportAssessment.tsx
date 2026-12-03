@@ -1,3 +1,4 @@
+import { formatStoredReportMetric } from '@/utils/reportFormat';
 import { createThemedStyles, useThemedStyles, type ThemeColors } from '@/theme';
 import { hasNonZeroReportValue, matchMetricLabel } from '@/utils/matchReportMetrics';
 import { teamFindingMetricLabel } from '@/utils/teamStyleMetricLabels';
@@ -73,7 +74,7 @@ export default function TeamReportAssessment({ tr, weak, profile, error, onRetry
               .slice(0, 4)
               .map(metric => ({
                 label: teamFindingMetricLabel(metric.label, tr) ?? matchMetricLabel(metric.label, locale),
-                value: metric.value,
+                value: formatStoredReportMetric(metric.value, tr),
               }))} />
           </View>
         </View>

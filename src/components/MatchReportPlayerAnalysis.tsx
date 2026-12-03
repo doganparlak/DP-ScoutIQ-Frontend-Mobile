@@ -1,3 +1,4 @@
+import { formatReportNumber, formatReportPercent } from '@/utils/reportFormat';
 import { orderRadarPoints } from '@/utils/radarOrder';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import { ChevronDown,Shield,X } from 'lucide-react-native';
@@ -12,7 +13,7 @@ import { playerMatchMetricLabel } from '@/utils/matchReportMetrics';
 import { numeric,playerSections,playerValue,positionOrder,teamPlayers } from '@/utils/matchReportPlayers';
 import { PlanUnlockBadges } from './LeaguePerformanceControls';
 import ReportPlayerPortrait from './ReportPlayerPortrait';
-const format = (v: unknown) => numeric(v) == null ? '' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const format = (value: unknown, tr: boolean) => formatReportNumber(numeric(value), tr);
 const aliases: Record<string, string> = { 'On Target Goal Conversion (%)': 'On-Target to Goal Conversion (%)', 'On Target Shot Quality (%)': 'On-Target Shot Quality (%)', 'Accurate Crosses (%)': 'Successful Crosses (%)' };
 export function MatchReportSelector({ label, value, options, onSelect, accent, imageUrl, tr = false, workspace = false }: { workspace?: boolean; imageUrl?: string | null; label: string; value: string; options: { id: number; name: string; detail?: string; color?: string; plan?: 'plus' | 'pro'; rewardedUnlock?: boolean }[]; onSelect: (id: number) => void; accent: string; tr?: boolean }) {
   const themed = useThemedStyles(getModuleTheme);
@@ -57,7 +58,7 @@ export function Metrics({ player, tr, accent, onClose, unit = 'perMatch', worksp
         <Polygon points={radar.map((p, i) => { const pos = coordinate(i, 138 * p.normalized!); return `${pos.x},${pos.y}`; }).join(' ')} fill={accent} fillOpacity={.2} stroke={accent} strokeWidth={2.8} />
         {radar.map((p, i) => { const pos = coordinate(i, 138 * p.normalized!); return <Circle key={`${p.name}-${i}`} cx={pos.x} cy={pos.y} r={3} fill={themeColor('#A7F3D0')} stroke={accent} strokeWidth={1.5}/>; })}
       </Svg></View>}
-      {points.map((p, i) => <View key={`${p.name}-${i}`} style={[s.tile, workspace && s.workspaceTile]}><View style={s.metricRow}><Text style={[s.body, { flex: 1 }]}>{label(p.name)}</Text><Text style={[s.title, { color: accent }]}>{format(p.value)}</Text></View>{p.normalized != null && <View style={s.track}><View style={{ height: 6, borderRadius: 3, backgroundColor: accent, width: `${Math.max(3, p.normalized * 100)}%` }} /></View>}</View>)}
+      {points.map((p, i) => <View key={`${p.name}-${i}`} style={[s.tile, workspace && s.workspaceTile]}><View style={s.metricRow}><Text style={[s.body, { flex: 1 }]}>{label(p.name)}</Text><Text style={[s.title, { color: accent }]}>{/%|percentage/i.test(p.name) ? formatReportPercent(p.value, tr) : format(p.value, tr)}</Text></View>{p.normalized != null && <View style={s.track}><View style={{ height: 6, borderRadius: 3, backgroundColor: accent, width: `${Math.max(3, p.normalized * 100)}%` }} /></View>}</View>)}
       {!points.length && <Text style={s.empty}>{tr ? 'Oyuncu metriği bulunmuyor.' : 'No player metrics available.'}</Text>}
     </ScrollView>
   </View></View></Modal>;
@@ -90,7 +91,7 @@ export default function MatchReportPlayerAnalysis({ data, tr }: { data: PostMatc
     {player ? <View style={s.workspacePanel}>
       <View style={s.heading}><ReportPlayerPortrait workspace imageUrl={player.player_image_url} accent={accent} size={55}/><View style={{ flex: 1, gap: 7 }}><Text style={s.name}>{player.player_name}</Text><Text style={s.caption}>{[team?.name, player.jersey_number ? `#${player.jersey_number}` : ''].filter(Boolean).join(' · ')}</Text></View></View>
       <View style={s.badges}><Text style={[s.badge, s.workspaceBadge]}>{player.starter ? tr ? 'İlk 11' : 'Starter' : tr ? 'Sonradan Girdi' : 'Substitute'}</Text><Text style={[s.badge, s.workspaceBadge]}>{(tr ? ['Kaleci', 'Savunma', 'Orta Saha', 'Hücum', 'Oyuncu'] : ['Goalkeeper', 'Defender', 'Midfielder', 'Attacker', 'Player'])[positionOrder(player)]}</Text>{badges.filter(b => b.count).map(b => <Text key={b.label} style={[s.badge, s.workspaceBadge, { color: b.color }]}>{b.label}{b.count > 1 ? ` ×${b.count}` : ''}</Text>)}</View>
-      <View style={s.metricRow}>{[['Rating', tr ? 'Puan' : 'Rating'], ['Minutes Played', tr ? 'Dakika' : 'Minutes']].map(([key, title]) => <View key={key} style={[s.tile, s.workspaceTile, { flex: 1, alignItems: 'center', gap: 7 }]}><Text style={s.caption}>{title}</Text><Text style={s.title}>{format(playerValue(player, key))}</Text></View>)}</View>
+      <View style={s.metricRow}>{[['Rating', tr ? 'Puan' : 'Rating'], ['Minutes Played', tr ? 'Dakika' : 'Minutes']].map(([key, title]) => <View key={key} style={[s.tile, s.workspaceTile, { flex: 1, alignItems: 'center', gap: 7 }]}><Text style={s.caption}>{title}</Text><Text style={s.title}>{format(playerValue(player, key), tr)}</Text></View>)}</View>
       <Pressable accessibilityRole="button" onPress={() => setShowMetrics(true)} style={[s.selector, s.workspaceSelected, s.workspaceButton]}><Text style={[s.title, { color: accent }]}>{tr ? 'Metrikleri Gör' : 'View Metrics'}</Text></Pressable>
     </View> : <Text style={s.empty}>{tr ? 'Bu takım için oyuncu istatistiği bulunmuyor.' : 'No player statistics available for this team.'}</Text>}
     {showMetrics && player && <Metrics workspace key={player.player_id} player={player} tr={tr} accent={accent} onClose={() => setShowMetrics(false)} />}

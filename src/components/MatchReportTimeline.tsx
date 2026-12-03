@@ -1,3 +1,5 @@
+import { matchReportEvent } from '@/utils/matchReportEvents';
+import { formatReportPercent } from '@/utils/reportFormat';
 import type { MatchReportEvent, PostMatchCardData } from '@/services/matchPool';
 import { createThemedStyles, useThemedStyles, type ThemeColors } from '@/theme';
 import { ArrowRightLeft, CircleDot } from 'lucide-react-native';
@@ -26,11 +28,11 @@ export default function MatchReportTimeline({ data, tr }: { data: PostMatchCardD
             <View style={styles.possessionRow}>
               <View style={styles.summary}>
                 <Text style={styles.caption}>{home?.name}</Text>
-                <Text style={[styles.percent, { color: JADE }]}>{homePossession == null ? '' : `${homePossession}%`}</Text>
+                <Text style={[styles.percent, { color: JADE }]}>{homePossession == null ? '' : formatReportPercent(homePossession, tr)}</Text>
               </View>
               <View style={[styles.summary, styles.alignRight]}>
                 <Text style={styles.caption}>{away?.name}</Text>
-                <Text style={[styles.percent, { color: awayTone }]}>{awayPossession == null ? '' : `${awayPossession}%`}</Text>
+                <Text style={[styles.percent, { color: awayTone }]}>{awayPossession == null ? '' : formatReportPercent(awayPossession, tr)}</Text>
               </View>
             </View>
             {homePossession != null && awayPossession != null && possessionTotal > 0 && (
@@ -84,13 +86,11 @@ export default function MatchReportTimeline({ data, tr }: { data: PostMatchCardD
 const getModuleTheme = createThemedStyles(({ DANGER, JADE, LINE, MUTED, PANEL, RAIL, TEXT, themeColor }: ThemeColors) => {
   const awayTone = themeColor('#86AACC', 'text');
   function eventAppearance(event: MatchReportEvent, tr: boolean) {
-    const type = (event.type || '').toLowerCase();
-    if (Number(event.type_id) === 18 || type.includes('substitution')) return { label: tr ? 'Oyuncu Değişikliği' : 'Substitution', color: MUTED, kind: 'sub' };
-    if (type.includes('yellow')) return { label: tr ? 'Sarı Kart' : event.type!, color: themeColor('#FACC15', 'text'), kind: 'card' };
-    if (type.includes('red')) return { label: tr ? 'Kırmızı Kart' : event.type!, color: DANGER, kind: 'card' };
-    if (type.includes('goal')) return { label: tr ? 'Gol' : event.type!, color: JADE, kind: 'goal' };
-    if (type.includes('penalty')) return { label: tr ? 'Penaltı' : event.type!, color: JADE, kind: 'goal' };
-    return { label: type.includes('var') ? 'VAR' : event.type || (tr ? 'Maç Olayı' : 'Event'), color: MUTED, kind: 'other' };
+    const { label, kind } = matchReportEvent(event.type ?? undefined, Number(event.type_id), tr);
+    if (kind === 'red' || kind === 'yellow') {
+      return { label, color: kind === 'red' ? DANGER : themeColor('#FACC15', 'text'), kind: 'card' };
+    }
+    return { label, color: kind === 'goal' ? JADE : MUTED, kind };
   }
   return {
     JADE, awayTone, eventAppearance,

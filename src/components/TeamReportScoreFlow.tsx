@@ -1,3 +1,4 @@
+import { formatReportPercent } from '@/utils/reportFormat';
 import { createThemedStyles, useThemedStyles, type ThemeColors } from '@/theme';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -44,7 +45,7 @@ export default function TeamReportScoreFlow({ profile, tr }: { profile?: { state
                 <Text style={styles.label}>{tr ? row.tr : row.en}</Text>
                 <Text style={styles.caption}>{minutesLabel(row.minutes)}</Text>
               </View>
-              <Text style={styles.share}>{row.share.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</Text>
+              <Text style={styles.share}>{formatReportPercent(row.share, tr, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</Text>
             </View>
             <View style={styles.track} accessible={false}>
               <View style={[styles.fill, { width: `${share}%` }]} />

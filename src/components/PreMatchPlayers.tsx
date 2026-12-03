@@ -1,3 +1,4 @@
+import { formatReportNumber, formatReportPercent } from '@/utils/reportFormat';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import { useEffect,useState } from 'react';
 import { Image,Pressable,StyleSheet,Text,View } from 'react-native';
@@ -29,10 +30,10 @@ export default function PreMatchPlayers({data,tr,active,free,onOpenPlans}:{data:
  {loading?<View style={s.feedback}><ActionSpinner size={25} color={accent}/><Text style={s.caption}>{tr?'Oyuncu analizleri hazırlanıyor…':'Preparing player analyses…'}</Text></View>:error?<View style={s.feedback}><Text style={s.caption}>{tr?'Oyuncu analizleri yüklenemedi.':'Unable to load player analyses.'}</Text><Pressable style={s.tile} onPress={onRetry}><Text style={{color:accent}}>{tr?'Tekrar Dene':'Try Again'}</Text></Pressable></View>:<>
  {cards.map(({player,development},index)=>{const color=accent;const metrics=normalizeMatchMetrics((development?player.development_metrics:player.standout_metrics)||[]);const position=(player.position_name||'').toLowerCase();const order=player.position_id===24||/goalkeeper|kaleci/.test(position)?0:player.position_id===25||/defender|back|savunma/.test(position)?1:player.position_id===26||/midfielder|orta saha/.test(position)?2:player.position_id===27||/attacker|forward|hücum/.test(position)?3:4;return <View key={`${player.player_id}-${index}`} style={s.frame}><Text style={[s.caption,{color}]}>{development?tr?'Gelişime Açık Oyuncu':'Development Player':tr?`Öne Çıkan Oyuncu ${index+1}`:`Standout Player ${index+1}`}</Text><View style={s.playerHeader}><ReportPlayerPortrait workspace imageUrl={player.player_image_url} accent={color} size={50}/><View style={{flex:1,gap:6}}><Text style={s.title}>{player.player_name}</Text><Text style={s.caption}>{(tr?['Kaleci','Savunma','Orta Saha','Hücum','Oyuncu']:['Goalkeeper','Defender','Midfielder','Attacker','Player'])[order]}</Text></View></View>
  <TeamReportMetricGrid metrics={[
-   {label:tr?'Ort. Puan':'Avg. Rating',value:player.average_rating.toFixed(2)},
+   {label:tr?'Ort. Puan':'Avg. Rating',value:formatReportNumber(player.average_rating, tr, { minimumFractionDigits: 2 })},
    ...metrics.slice(0,3).map(metric=>({
      label:playerMatchMetricLabel(metric.name,tr?'tr':'en'),
-     value:`${metric.value.toLocaleString(tr?'tr-TR':'en-US',{maximumFractionDigits:2})}${metric.is_percentage?'%':''}`,
+     value:metric.is_percentage ? formatReportPercent(metric.value, tr) : formatReportNumber(metric.value, tr),
    })),
  ]}/>
 

@@ -288,11 +288,11 @@ export type SavedPostMatchReport = {
   };
 };
 export const openSavedPostMatchReport = (fixtureId: number, tr: boolean) =>
-  matchPoolRequest<SavedPostMatchReport>(`/match-pool/fixtures/${fixtureId}/saved-report?language=${tr ? 'tr' : 'en'}&lazy=true`, {});
+  matchPoolRequest<SavedPostMatchReport>(`/match-pool/fixtures/${fixtureId}/saved-report?language=${tr ? 'tr' : 'en'}&lazy=true&preserve_language=true`, {});
 export const pollSavedPostMatchReport = (fixtureId: number, tr: boolean) =>
-  matchPoolRequest<SavedPostMatchReport>(`/match-pool/fixtures/${fixtureId}/saved-report?language=${tr ? 'tr' : 'en'}&lazy=true`);
+  matchPoolRequest<SavedPostMatchReport>(`/match-pool/fixtures/${fixtureId}/saved-report?language=${tr ? 'tr' : 'en'}&lazy=true&preserve_language=true`);
 export const ensureSavedPostMatchSection = (fixtureId:number,tr:boolean,section:'team_analysis'|'player_perspectives',rewarded=false) =>
-  matchPoolRequest<SavedPostMatchReport>(`/match-pool/fixtures/${fixtureId}/saved-report/sections/${section}?language=${tr?'tr':'en'}&rewarded=${rewarded}`,{});
+  matchPoolRequest<SavedPostMatchReport>(`/match-pool/fixtures/${fixtureId}/saved-report/sections/${section}?language=${tr?'tr':'en'}&preserve_language=true&rewarded=${rewarded}`,{});
 
 export const getPreMatchCard = (fixtureId: number) => matchPoolRequest<PostMatchCardData>(`/match-pool/fixtures/${fixtureId}/pre-match-card`);
 
@@ -353,9 +353,9 @@ export type SavedPreMatchReport = {
     sections: Record<string, {status: 'pending' | 'processing' | 'ready' | 'failed'; access_tier?: 'free' | 'paid'}>;
   }) | null;
 };
-export const openSavedPreMatchReport = (id:number,tr:boolean) => matchPoolRequest<SavedPreMatchReport>(`/match-pool/fixtures/${id}/saved-pre-report?language=${tr?'tr':'en'}&lazy=true`, {});
-export const pollSavedPreMatchReport = (id:number,tr:boolean,revision?:string) => matchPoolRequest<SavedPreMatchReport>(`/match-pool/fixtures/${id}/saved-pre-report?language=${tr?'tr':'en'}&lazy=true${revision ? '&revision=' + encodeURIComponent(revision) : ''}`);
-export const ensureSavedPreMatchSection = (id:number,tr:boolean,section:'players'|'momentum'|'team_analysis',rewarded=false) => matchPoolRequest<SavedPreMatchReport>(`/match-pool/fixtures/${id}/saved-pre-report/sections/${section}?language=${tr?'tr':'en'}&rewarded=${rewarded}`,{});
+export const openSavedPreMatchReport = (id:number,tr:boolean) => matchPoolRequest<SavedPreMatchReport>(`/match-pool/fixtures/${id}/saved-pre-report?language=${tr?'tr':'en'}&lazy=true&preserve_language=true`, {});
+export const pollSavedPreMatchReport = (id:number,tr:boolean,revision?:string) => matchPoolRequest<SavedPreMatchReport>(`/match-pool/fixtures/${id}/saved-pre-report?language=${tr?'tr':'en'}&lazy=true&preserve_language=true${revision ? '&revision=' + encodeURIComponent(revision) : ''}`);
+export const ensureSavedPreMatchSection = (id:number,tr:boolean,section:'players'|'momentum'|'team_analysis',rewarded=false) => matchPoolRequest<SavedPreMatchReport>(`/match-pool/fixtures/${id}/saved-pre-report/sections/${section}?language=${tr?'tr':'en'}&preserve_language=true&rewarded=${rewarded}`,{});
 
 export type TeamFixtureOptions = {
   leagues: { id: number; name: string; country: string | null }[];

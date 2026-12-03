@@ -1,7 +1,8 @@
+import { formatReportPercent } from '@/utils/reportFormat';
 import React, {useEffect, useState} from 'react';
 import {Image, Pressable, StyleSheet, Text, View} from 'react-native';
 import {ArrowDownRight, ArrowUpRight, Trophy} from 'lucide-react-native';
-import {useTranslation} from 'react-i18next';
+import { useReportTranslation } from '@/hooks/useReportTranslation';
 import {createThemedStyles, useThemedStyles, type ThemeColors} from '@/theme';
 import {sportmonksLeagueImage} from '@/utils/sportmonksImages';
 import type {EnterpriseMetricUnit} from '@/utils/comparisonRanges';
@@ -13,12 +14,12 @@ import {
 export function ReportPercentileScopeSwitch({competitions, scope, onChange, workspace = false, testIDPrefix = 'pro-inspection-scope'}: {
   competitions: DomesticCompetition[]; scope: string; onChange: (scope: string) => void; workspace?: boolean; testIDPrefix?: string;
 }) {
-  const {i18n} = useTranslation();
+  const {language} = useReportTranslation();
   const themed = useThemedStyles(getStyles);
   const { TEXT, MUTED } = themed;
   const s = workspace ? themed.workspaceStyles : themed.s;
   const ACCENT = workspace ? themed.JADE : themed.ACCENT;
-  const tr = i18n.language.startsWith('tr');
+  const tr = language.startsWith('tr');
   if (!competitions.length) return null;
   const selected = scope === 'annual' ? undefined
     : competitions.find(item => String(item.leagueId) === scope);
@@ -58,12 +59,12 @@ export default function ReportPercentileTiles({competition, groupKey, role, onRo
   onRoleChange: (role: string) => void; unit: EnterpriseMetricUnit; minimumMinutes?: number;
   metricLimit?: number; lockedContent?: React.ReactNode; metricLabels?: readonly string[]; workspace?: boolean;
 }) {
-  const {t, i18n} = useTranslation();
+  const {t, language} = useReportTranslation();
   const themed = useThemedStyles(getStyles);
   const { TEXT, MUTED, themeColor } = themed;
   const s = workspace ? themed.workspaceStyles : themed.s;
   const ACCENT = workspace ? themed.JADE : themed.ACCENT;
-  const tr = i18n.language.startsWith('tr');
+  const tr = language.startsWith('tr');
   const {selectedRole, benchmark, rows} = reportPercentileRows(competition, role, groupKey, unit, metricLabels, minimumMinutes);
   const options = reportPercentileRoles(competition, groupKey, unit, metricLabels, minimumMinutes);
   if (!rows.length) return null;
@@ -81,7 +82,7 @@ export default function ReportPercentileTiles({competition, groupKey, role, onRo
         <View style={[s.scopeStat, s.scopeStatDivider]}><Text style={s.scopeStatLabel}>{tr ? 'Min. süre' : 'Min. minutes'}</Text><Text style={s.scopeStatValue}>{minimumMinutes} {tr ? 'dk' : 'min'}</Text></View>
       </View>
       <View style={s.choices}>{Object.entries(competition.roles).map(([code, share]) =>
-        <View key={code} style={s.role}><Text style={s.roleText}>{code} · {Math.round(share)}%</Text></View>)}</View>
+        <View key={code} style={s.role}><Text style={s.roleText}>{code} · {formatReportPercent(share, tr, { maximumFractionDigits: 0 })}</Text></View>)}</View>
     </View>
     {options.length > 1 && <View style={s.block}>
       <Text style={s.caption}>{tr ? 'Karşılaştırma mevkisi' : 'Comparison position'}</Text>
@@ -105,11 +106,15 @@ export default function ReportPercentileTiles({competition, groupKey, role, onRo
     {rows.length ? rows.slice(0, metricLimit).map(({label, metric, value, percentile}) => {
       const color = workspace ? ACCENT : themeColor(reportPercentileColor(percentile), 'text');
       const title = String(t(`metric.${label}`, {defaultValue: label}));
+      const formattedValue = metric.basis === 'percentage'
+        ? formatReportPercent(value, tr)
+        : format(value);
+      const valueUnit = metric.basis === 'percentage' ? '' : metricUnit(metric, unit, tr);
       return <View key={label} style={[s.tile, !workspace && {borderColor: `${color}55`, backgroundColor: `${color}09`}]}
-        accessible accessibilityLabel={`${title}: ${format(value)} ${metricUnit(metric, unit, tr)}. P${Math.round(percentile)}.`}>
+        accessible accessibilityLabel={`${title}: ${[formattedValue,valueUnit].filter(Boolean).join(" ")}. P${Math.round(percentile)}.`}>
         {!workspace && <View style={[s.stripe, {backgroundColor: color}]}/>}
         <View style={s.tileHeading}><Text style={s.metric}>{title}</Text>{metric.lowerIsBetter && <ArrowDownRight size={16} color={color}/>}</View>
-        <View style={s.values}><View style={s.valueGroup}><Text style={s.value}>{format(value)}</Text><Text style={s.unit}>{metricUnit(metric, unit, tr)}</Text></View>
+        <View style={s.values}><View style={s.valueGroup}><Text style={s.value}>{formattedValue}</Text>{!!valueUnit && <Text style={s.unit}>{valueUnit}</Text>}</View>
           <View style={[s.rank, {backgroundColor: `${color}18`}]}><Text style={[s.rankLetter, {color}]}>P</Text><Text style={[s.rankNumber, {color}]}>{Math.round(percentile)}</Text>{percentile >= 90 && <ArrowUpRight size={14} color={color}/>}</View>
         </View>
         <View style={s.bar} accessibilityRole="progressbar" accessibilityLabel={`${title} ${tr ? 'persentil' : 'percentile'}`}

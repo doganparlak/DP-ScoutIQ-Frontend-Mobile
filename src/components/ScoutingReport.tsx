@@ -10,7 +10,8 @@ import { useNavigation } from '@react-navigation/native';
 import type { TFunction } from 'i18next';
 import { BrickWall,ChevronLeft,ChevronRight,DraftingCompass,LockKeyhole,LogIn,Play,ShieldAlert,ShieldCheck,Star,X } from 'lucide-react-native';
 import React,{ useCallback,useEffect,useMemo,useRef,useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { ReportLanguageContext, useReportTranslation } from '@/hooks/useReportTranslation';
+import { formatReportNumber, formatReportPercent, reportLanguage } from '@/utils/reportFormat';
 import {
 FlatList,
 Image,
@@ -216,9 +217,9 @@ function NarrativeBulletRow({
   const themed = useThemedStyles(getModuleTheme);
   const {styles} = themed;
 
-  const { i18n } = useTranslation();
+  const { language } = useReportTranslation();
   const bullet = parseNarrativeBullet(item, section, index, translate);
-  const body = formatNarrativeNumbers(bullet.body, i18n.language);
+  const body = formatNarrativeNumbers(bullet.body, language);
   const sentences = (body.match(/[\s\S]+?(?:[.!?]+(?=\s|$)|$)/g) ?? [])
     .map(sentence => sentence.trim()).filter(Boolean);
   return (
@@ -339,7 +340,7 @@ function buildSpiderGroupsFromReport(report: ScoutingReportResponse): Array<{
 
 function ReportIdentity({ name, imageUrl }: { name: string; imageUrl?: string }) {
   const { styles } = useThemedStyles(getModuleTheme);
-  const { t } = useTranslation();
+  const { t } = useReportTranslation();
   const [imageFailed, setImageFailed] = useState(false);
   useEffect(() => setImageFailed(false), [imageUrl]);
   const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
@@ -413,7 +414,7 @@ function ReportAnalysisState({failed,onRetry}:{failed:boolean;onRetry:()=>void})
   const themed = useThemedStyles(getModuleTheme);
   const {styles, ACCENT} = themed;
 
- const {t}=useTranslation();
+ const {t}=useReportTranslation();
  return <View style={styles.analysisState}>{failed?<><Text style={styles.analysisStateText}>{t('reportFailedBody','Could not generate the report. Please try again later.')}</Text><Pressable accessibilityRole="button" onPress={onRetry} style={styles.analysisRetry}><Text style={styles.analysisRetryText}>{t('tryAgain','Try Again')}</Text></Pressable></>:<><ActionSpinner size={27} color={ACCENT}/><Text style={styles.analysisStateText}>{t('generatingReport','Generating report…')}</Text></>}</View>;
 }
 
@@ -425,8 +426,8 @@ function ReportMetricPage({ group, report, scope, onScopeChange, role, onRoleCha
 }) {
   const themed = useThemedStyles(getModuleTheme);
   const {styles} = themed;
-  const { t, i18n } = useTranslation();
-  const tr = i18n.language.startsWith('tr');
+  const { t, language } = useReportTranslation();
+  const tr = language.startsWith('tr');
   const [view, setView] = useState<'radar' | 'tiles'>('radar');
   const [width, setWidth] = useState(320);
   const percentiles = report.content_json?.domestic_percentiles as DomesticPercentiles | undefined;
@@ -464,20 +465,28 @@ function ReportMetricPage({ group, report, scope, onScopeChange, role, onRoleCha
     </View> : <View style={styles.metricTable}>
       {points.map(point => <View key={point.label} style={styles.metricTile}>
         <Text style={styles.metricLabel}>{String(t(`metric.${point.label}`, {defaultValue: point.label}))}</Text>
-        <Text style={styles.metricValue}>{Number(point.value).toLocaleString(i18n.language, {maximumFractionDigits: 2})}{point.label.includes('%') ? '%' : ''}</Text>
+        <Text style={styles.metricValue}>{point.label.includes('%') ? formatReportPercent(Number(point.value), tr) : formatReportNumber(Number(point.value), tr)}</Text>
       </View>)}
     </View>}
   </View>;
 }
 
-export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, hidePlayerActions = false, player, report: initialReport, plan = 'Free', reloadReport, loadReportSection, onReportUpdate }: Props) {
+export default function ScoutingReport(props: Props) {
+  const { language } = useReportTranslation();
+  const locale = reportLanguage(props.report.language, language.startsWith('tr') ? 'tr' : 'en');
+  return <ReportLanguageContext.Provider value={locale}>
+    <ScoutingReportContent {...props} />
+  </ReportLanguageContext.Provider>;
+}
+
+function ScoutingReportContent({ visible, onClose, onBeforeFindSimilar, hidePlayerActions = false, player, report: initialReport, plan = 'Free', reloadReport, loadReportSection, onReportUpdate }: Props) {
   const themed = useThemedStyles(getModuleTheme);
   const {styles, MUTED} = themed;
 
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const [activePageKey, setActivePageKey] = useState('player');
-  const { t, i18n } = useTranslation();
+  const { t, language } = useReportTranslation();
   const [report,setReport]=useState(initialReport);
   const [rewardToken, setRewardToken] = useState<string | null>(null);
   const [rewardBusy, setRewardBusy] = useState<string | null>(null);
@@ -743,7 +752,7 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
     };
 
     const phasePages: PageItem[] = [true, false].map(possession => {
-      const title = i18n.language.startsWith('tr')
+      const title = language.startsWith('tr')
         ? possession ? 'Toplu Oyun' : 'Topsuz Oyun'
         : possession ? 'In Possession' : 'Out of Possession';
       const pageKey = possession ? 'in-possession' : 'out-of-possession';
@@ -782,7 +791,7 @@ export default function ScoutingReport({ visible, onClose, onBeforeFindSimilar, 
     });
 
     return out;
-  }, [reportDisplayPlayer, report, parsed, spiderGroups, t, i18n.language, strengthsUnlocked, weaknessesUnlocked, developmentUnlocked, rewardToken, rewardBusy, canUnlockWithAd, canUnlockNarrative, visible, reportVisit, openPlanManagement, plan, analysisReady, analysisFailed, retryReport, retrySection, onClose, onBeforeFindSimilar, hidePlayerActions, themed, percentileScope, percentileRole, metricUnits]);
+  }, [reportDisplayPlayer, report, parsed, spiderGroups, t, language, strengthsUnlocked, weaknessesUnlocked, developmentUnlocked, rewardToken, rewardBusy, canUnlockWithAd, canUnlockNarrative, visible, reportVisit, openPlanManagement, plan, analysisReady, analysisFailed, retryReport, retrySection, onClose, onBeforeFindSimilar, hidePlayerActions, themed, percentileScope, percentileRole, metricUnits]);
 
   const page = Math.max(0, pages.findIndex(item => item.key === activePageKey));
   const activeNarrativeSection = pages[page]?.key === 'strengths' ? 'strengths' : pages[page]?.key === 'weaknesses' ? 'weaknesses' : pages[page]?.key === 'conclusion' ? 'role_usage' : null;

@@ -1,3 +1,4 @@
+import { formatReportNumber, formatReportPercent } from '@/utils/reportFormat';
 import { orderRadarPoints } from '@/utils/radarOrder';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 // src/components/SpiderChart.tsx
@@ -22,7 +23,7 @@ VictoryPolarAxis,
 VictoryScatter,
 } from 'victory-native';
 
-import { useTranslation } from 'react-i18next';
+import { useReportTranslation } from '@/hooks/useReportTranslation';
 
 export type SpiderPoint = {
   label: string;        // canonical label from spiderRanges
@@ -70,11 +71,11 @@ function spreadByStride<T>(arr: T[]): T[] {
   return out;
 }
 
-function formatValue(v: number, label: string) {
-  // example rules
-  if (label.includes('(%)')) return `${v.toFixed(1)}%`;
-  if (Math.abs(v) >= 100) return v.toFixed(0);
-  return v.toFixed(2);
+function formatValue(value: number, label: string, tr: boolean, compact = false) {
+  if (label.includes('(%)')) return formatReportPercent(value, tr, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  if (compact) return formatReportNumber(value, tr);
+  const digits = Math.abs(value) >= 100 ? 0 : 2;
+  return formatReportNumber(value, tr, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 
@@ -122,7 +123,7 @@ export default function SpiderChart({ title, points, Icon, chartSize, hideTitle 
   const {styles, MUTED, TEXT, JADE, themeColor} = themed;
   const ACCENT = workspace ? JADE : themed.ACCENT;
 
-  const { t } = useTranslation();
+  const { t, language } = useReportTranslation();
   const { width: windowWidth } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = React.useState(0);
   const tTitle = (title || '').toLowerCase();
@@ -197,7 +198,7 @@ export default function SpiderChart({ title, points, Icon, chartSize, hideTitle 
   const withDisplay = cleaned.map((p) => {
     const labelTr = t(`metric.${p.label}`, { defaultValue: p.label }) as string;
     const labelLines = labelToLines(labelTr);
-    const lines = [...labelLines, formatValue(p.value, p.label)];
+    const lines = [...labelLines, formatValue(p.value, p.label, language.startsWith("tr"))];
     return { ...p, show: lines.join('\n'), lineCount: lines.length };
   });
 

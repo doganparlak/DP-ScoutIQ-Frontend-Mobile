@@ -16,7 +16,7 @@ import { Image,StyleSheet,Text,TouchableOpacity,View } from 'react-native';
 import { rolePickerCode } from '@/services/api';
 import type { PlayerData } from '@/types';
 import { sportmonksTeamImage } from '@/utils/sportmonksImages';
-import { useTranslation } from 'react-i18next';
+import { useReportTranslation } from '@/hooks/useReportTranslation';
 
 type Props = {
   player: PlayerData;
@@ -169,7 +169,7 @@ export default function PlayerCard({
   const themed = useThemedStyles(getModuleTheme);
   const {ACCENT, styles, FRAME_HEADING, FRAME_TITLE, PLAYER_ACTION_TONES: actionTones, MUTED, CARD, JADE, LINE, PANEL, themeColor} = themed;
 
-  const { t, i18n } = useTranslation();
+  const { t, language } = useReportTranslation();
   const PLAYER_ACTION_TONES = portfolio ? { report: JADE, similar: JADE, matchup: JADE } : actionTones;
   const showReport = !!onGenerateReport && canGeneratePlayerReport(player);
   // Let the row distribute its actual width equally, including when Report
@@ -247,7 +247,7 @@ export default function PlayerCard({
 
   const cardAccent = visualTheme?.accent ?? (portfolio ? JADE : ACCENT);
 
-  const locale = i18n.language.startsWith('tr') ? 'tr-TR' : 'en-GB';
+  const locale = language.startsWith('tr') ? 'tr-TR' : 'en-GB';
   const loanEnd = meta?.isOnLoan === true ? formatPlayerContractDate(meta.loanEndDate, locale) : undefined;
   const contractEnd = formatPlayerContractDate(meta?.contractEndDate, locale);
   const endDate = formatPlayerContractDate(meta?.endDate, locale);
@@ -285,7 +285,7 @@ export default function PlayerCard({
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={[styles.actionText,{color:proActions ? PLAYER_ACTION_TONES.similar : PLAYER_ACTION_TONES.report}]}>{t('playerCardReport', 'Report')}</Text>
         </TouchableOpacity>}
         {similarAction}
-        {proActions && onCheckFit && <TouchableOpacity accessibilityRole="button" accessibilityLabel={i18n.language.startsWith('tr') ? 'Uyum' : 'Fit'} disabled={similarDisabled || reportBusy || isAdding} onPress={onCheckFit} style={[styles.action, actionCell, styles.reportAction, {borderColor: PLAYER_ACTION_TONES.report}, portfolio && styles.portfolioAction, (similarDisabled || reportBusy || isAdding) && styles.disabled]}>{!portfolio && <Target size={17} color={PLAYER_ACTION_TONES.report} />}<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={[styles.actionText,{color: PLAYER_ACTION_TONES.report}]}>{i18n.language.startsWith('tr') ? 'Uyum' : 'Fit'}</Text></TouchableOpacity>}
+        {proActions && onCheckFit && <TouchableOpacity accessibilityRole="button" accessibilityLabel={language.startsWith('tr') ? 'Uyum' : 'Fit'} disabled={similarDisabled || reportBusy || isAdding} onPress={onCheckFit} style={[styles.action, actionCell, styles.reportAction, {borderColor: PLAYER_ACTION_TONES.report}, portfolio && styles.portfolioAction, (similarDisabled || reportBusy || isAdding) && styles.disabled]}>{!portfolio && <Target size={17} color={PLAYER_ACTION_TONES.report} />}<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={[styles.actionText,{color: PLAYER_ACTION_TONES.report}]}>{language.startsWith('tr') ? 'Uyum' : 'Fit'}</Text></TouchableOpacity>}
         {proActions && !hideSimilar && <FindSimilarPlayerButton onFindSimilar={onFindSimilar} player={player} rowId={similarPlayerId} beforeNavigate={beforeFindSimilar} disabled={similarDisabled || reportBusy || matchBusy || isAdding || reportState === 'loading'} style={[styles.action,actionCell,{borderColor:PLAYER_ACTION_TONES.matchup,backgroundColor:themeColor('rgba(180,163,211,.08)', 'surface')},portfolio && styles.portfolioAction]} showIcon={!portfolio} accent={PLAYER_ACTION_TONES.matchup}/>}
         {!proActions && onMatchup && <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: matchDisabled, busy: matchBusy }} disabled={matchDisabled} onPress={() => { if(matchupFull){if(onManageMatchup)void onManageMatchup();else navigation.navigate('Matchup');}else void runAction('match'); }} style={[styles.action, actionCell, styles.matchupAction, portfolio && styles.portfolioAction, matchDisabled && styles.disabled]}>{matchBusy ? <ActionSpinner size={17} color={PLAYER_ACTION_TONES.matchup}/> : matchupAdded && !matchupFull ? <Check size={17} color={PLAYER_ACTION_TONES.matchup}/> : !portfolio && <ArrowLeftRight size={17} color={PLAYER_ACTION_TONES.matchup} />}<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={[styles.actionText,{color:PLAYER_ACTION_TONES.matchup}]}>{matchBusy ? t("matchupAdding","Adding…") : matchupAdded && !matchupFull ? t("matchupAddedShort","Added") : t("playerCardMatchup", "Matchup")}</Text></TouchableOpacity>}
       </View>}

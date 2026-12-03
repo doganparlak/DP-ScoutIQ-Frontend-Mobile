@@ -1,3 +1,4 @@
+import { formatReportNumber, formatStoredReportMetric } from '@/utils/reportFormat';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import { useEffect,useState } from 'react';
 import { Pressable,StyleSheet,Text,View } from 'react-native';
@@ -76,7 +77,7 @@ export default function TeamReportTacticalProfile({team,matches,tr,kind,active,f
        const metrics = item.metrics.filter(metric => metric.contributes || hasNonZeroReportValue(metric.value)).slice(0, 4)
          .map(metric => ({
            label: (!isStrategy ? playerGoalsConcededLabel(metric.label, locale) : undefined) ?? metricLabel(metric.label),
-           value: metric.value,
+           value: formatStoredReportMetric(metric.value, tr),
          }));
        return (
          <View key={index} style={s.frame}>
@@ -90,7 +91,7 @@ export default function TeamReportTacticalProfile({team,matches,tr,kind,active,f
                {!!item.position && <Text style={s.caption}>{tr ? ({goalkeeper:'Kaleci',defender:'Savunma',midfielder:'Orta Saha',attacker:'Hücum',forward:'Hücum'}[item.position.toLowerCase()] || item.position) : item.position}</Text>}
              </View>
              {attack && item.averageRating != null && <View style={s.rating}>
-               <Text style={s.value}>{item.averageRating.toFixed(2)}</Text>
+               <Text style={s.value}>{formatReportNumber(item.averageRating, tr, { minimumFractionDigits: 2 })}</Text>
                <Text style={s.caption}>{tr ? 'Puan' : 'Rating'}</Text>
              </View>}
            </View>}

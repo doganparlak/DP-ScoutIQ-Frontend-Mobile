@@ -1,8 +1,9 @@
+import { formatReportNumber, formatReportPercent } from '@/utils/reportFormat';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 // src/components/ErrorsDisciplineTiles.tsx
 import { ShieldAlert } from 'lucide-react-native';
 import * as React from 'react';
-import { useTranslation } from 'react-i18next';
+import { useReportTranslation } from '@/hooks/useReportTranslation';
 import { Pressable,Text,View } from 'react-native';
 
 import type { SpiderPoint } from './SpiderChart';
@@ -33,10 +34,11 @@ function clamp01(n: number) {
   return Math.max(0, Math.min(1, n));
 }
 
-function formatValue(v: number, label: string) {
-  if (label.includes('(%)')) return `${v.toFixed(1)}%`;
-  if (Math.abs(v) >= 100) return v.toFixed(0);
-  return v.toFixed(2);
+function formatValue(value: number, label: string, tr: boolean, compact = false) {
+  if (label.includes('(%)')) return formatReportPercent(value, tr, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  if (compact) return formatReportNumber(value, tr);
+  const digits = Math.abs(value) >= 100 ? 0 : 2;
+  return formatReportNumber(value, tr, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 /**
@@ -62,8 +64,7 @@ export default function ErrorsDisciplineTiles({
   const {ACCENT, DANGER, CARD, TEXT, MUTED, LINE, workspaceRisk, themeColor} = themed;
   accent ??= ACCENT;
 
-  const { t, i18n } = useTranslation();
-  const locale = i18n.language.startsWith('tr') ? 'tr-TR' : 'en-GB';
+  const { t, language } = useReportTranslation();
   const AutoIcon = Icon ?? ShieldAlert;
 
   const [collapsed, setCollapsed] = React.useState(defaultCollapsed);
@@ -166,11 +167,7 @@ export default function ErrorsDisciplineTiles({
               </View>
 
               <Text style={{ color: TEXT, fontSize: 14, fontWeight: '800' }}>
-                {workspace
-                  ? m.label.includes('(%)')
-                    ? m.value.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%'
-                    : m.value.toLocaleString(locale, { maximumFractionDigits: 2 })
-                  : formatValue(m.value, m.label)}
+                {formatValue(m.value, m.label, language.startsWith('tr'), workspace)}
               </Text>
             </View>
 

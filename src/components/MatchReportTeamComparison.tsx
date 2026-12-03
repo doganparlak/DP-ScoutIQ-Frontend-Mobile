@@ -1,3 +1,4 @@
+import { formatReportNumber, formatReportPercent } from '@/utils/reportFormat';
 import { tableCellValue } from '@/utils/tableCellValue';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import { Check,ChevronDown,Shield } from 'lucide-react-native';
@@ -35,9 +36,13 @@ function comparisonNames(left: MatchReportMetric[], right: MatchReportMetric[], 
     return lv != null && rv != null && (allowZero || (lv !== 0 && rv !== 0));
   }).map(metric => metric.name))];
 }
-function format(value: unknown) {
-  const number = numeric(value);
-  return number == null ? tableCellValue(value == null ? undefined : String(value)) : Number.isInteger(number) ? String(number) : number.toFixed(2);
+function format(value: unknown, tr: boolean, percentage: boolean) {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  const explicitPercent = raw.startsWith('%') || raw.endsWith('%');
+  const number = numeric(explicitPercent ? raw.replace(/%/g, '').replace(',', '.') : value);
+  if (number == null) return tableCellValue(value == null ? undefined : String(value));
+  const decimals = { minimumFractionDigits: Number.isInteger(number) ? 0 : 2 };
+  return percentage || explicitPercent ? formatReportPercent(number, tr, decimals) : formatReportNumber(number, tr, decimals);
 }
 function TeamHeading({ team, away, workspace }: { team?: MatchReportTeam; away?: boolean; workspace?: boolean }) {
   const themed = useThemedStyles(getModuleTheme);
@@ -99,9 +104,9 @@ export default function MatchReportTeamComparison({ data, tr, preMatch = false, 
         const leftWins = comparable && ((key === 'errors_discipline' || key === 'opponent_threat') ? ln! < rn! : ln! > rn!);
         const rightWins = comparable && !leftWins;
         return <View key={name} style={s.row}>
-          <View style={[s.value, workspace && s.workspaceValue, leftWins && (workspace ? { backgroundColor: SELECTED, borderColor: LINE } : { backgroundColor: `${ACCENT}22`, borderColor: `${ACCENT}70` })]}><Text style={[s.valueText, leftWins && { color: ACCENT }]}>{format(lv)}</Text>{preMatch && lm?.competition_rank && <><CompetitionRank rank={lm.competition_rank} tr={tr} color={themed.MUTED}/></>}</View>
+          <View style={[s.value, workspace && s.workspaceValue, leftWins && (workspace ? { backgroundColor: SELECTED, borderColor: LINE } : { backgroundColor: `${ACCENT}22`, borderColor: `${ACCENT}70` })]}><Text style={[s.valueText, leftWins && { color: ACCENT }]}>{format(lv, tr, /%|percentage/i.test(name))}</Text>{preMatch && lm?.competition_rank && <><CompetitionRank rank={lm.competition_rank} tr={tr} color={themed.MUTED}/></>}</View>
           <Text style={s.metric}>{matchMetricLabel(name, tr ? 'tr' : 'en')}</Text>
-          <View style={[s.value, workspace && s.workspaceValue, rightWins && (workspace ? { backgroundColor: SELECTED, borderColor: LINE } : { backgroundColor: `${AWAY}22`, borderColor: `${AWAY}70` })]}><Text style={[s.valueText, rightWins && { color: AWAY }]}>{format(rv)}</Text>{preMatch && rm?.competition_rank && <><CompetitionRank rank={rm.competition_rank} tr={tr} color={themed.MUTED}/></>}</View>
+          <View style={[s.value, workspace && s.workspaceValue, rightWins && (workspace ? { backgroundColor: SELECTED, borderColor: LINE } : { backgroundColor: `${AWAY}22`, borderColor: `${AWAY}70` })]}><Text style={[s.valueText, rightWins && { color: AWAY }]}>{format(rv, tr, /%|percentage/i.test(name))}</Text>{preMatch && rm?.competition_rank && <><CompetitionRank rank={rm.competition_rank} tr={tr} color={themed.MUTED}/></>}</View>
         </View>;
       })}
       {!names.length && <Text style={s.empty}>{tr ? period === 'overall' ? 'Bu bölüm için takım istatistiği bulunmuyor.' : 'Bu yarı için takım istatistiği bulunmuyor.' : 'No team statistics are available for this period.'}</Text>}

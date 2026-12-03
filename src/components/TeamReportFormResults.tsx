@@ -1,3 +1,4 @@
+import { formatReportPercent } from '@/utils/reportFormat';
 import { formatMatchScore, matchDateOnly } from '@/services/matchPool';
 import type { PlayedMatch } from '@/services/teamAnalysis';
 import type { Team } from '@/services/teamPool';
@@ -36,7 +37,7 @@ export default function TeamReportFormResults({ team, matches, tr }: { team: Tea
   const total = summarize(matches, team);
   const summary = [
     { label: tr ? 'Maç' : 'Matches', value: total.matches },
-    { label: tr ? 'Galibiyet Oranı' : 'Win Rate', value: `${total.matches ? Math.round(total.wins / total.matches * 100) : 0}%` },
+    { label: tr ? 'Galibiyet Oranı' : 'Win Rate', value: formatReportPercent(total.matches ? total.wins / total.matches * 100 : 0, tr, { maximumFractionDigits: 0 }) },
     { label: tr ? 'Atılan Gol' : 'Goals For', value: total.goalsFor },
     { label: tr ? 'Yenilen Gol' : 'Goals Against', value: total.goalsAgainst },
   ];

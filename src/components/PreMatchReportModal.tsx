@@ -1,3 +1,4 @@
+import { reportLanguage } from '@/utils/reportFormat';
 import { useReportReward } from '@/ads/useReportReward';
 import { reportScopeMatches } from '@/services/reportAccess';
 import { useEffect,useMemo,useRef,useState } from 'react';
@@ -27,12 +28,12 @@ const reportSections = [
   {key:'analysis',id:8,tr:'Takım Analizi',en:'Team Analysis'},
   {key:'comparison',id:7,tr:'Takım Karşılaştırması',en:'Team Comparison'},
 ];
-export default function PreMatchReportModal({fixture,tr,onClose,onOpenPlans,initialSection='match_card'}:{fixture:MatchFixture;tr:boolean;onClose:()=>void;onOpenPlans:()=>void;initialSection?:'match_card'|'forecast'}) {
+export default function PreMatchReportModal({fixture,tr:portalTr,onClose,onOpenPlans,initialSection='match_card'}:{fixture:MatchFixture;tr:boolean;onClose:()=>void;onOpenPlans:()=>void;initialSection?:'match_card'|'forecast'}) {
   const [selectedId, setSelectedId] = useState(initialSection === 'forecast' ? 1 : 0);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [plan, setPlan] = useState<Plan>('Free');
-  const reportKey = JSON.stringify([fixture.fixtureId, tr]);
+  const reportKey = JSON.stringify([fixture.fixtureId, portalTr]);
   const openKey = JSON.stringify([reportKey, retry]);
   const [report, setReport] = useState<{key: string; value: SavedPreMatchReport} | null>(null);
   const [openedKey, setOpenedKey] = useState<string | null>(null);
@@ -40,6 +41,7 @@ export default function PreMatchReportModal({fixture,tr,onClose,onOpenPlans,init
   const inFlightPoll = useRef<{key: string; promise: Promise<SavedPreMatchReport>} | null>(null);
   const rawSnapshot = report?.key === reportKey ? report.value : null;
   const savedData = rawSnapshot?.content?.data ?? null;
+  const tr = reportLanguage(rawSnapshot?.content?.language, portalTr ? "tr" : "en") === "tr";
   const {unavailable: forecastUnavailable, forecast, onUnavailable} = useReportForecastAvailability(fixture.fixtureId, false);
   const sections = useMemo(() => reportSections.filter(section => section.id !== 1 || !forecastUnavailable), [forecastUnavailable]);
   const page = Math.max(0, sections.findIndex(section => section.id === selectedId));
@@ -55,14 +57,14 @@ export default function PreMatchReportModal({fixture,tr,onClose,onOpenPlans,init
     let active = true;
     revision.current = undefined;
     setError(false);
-    openSavedPreMatchReport(fixture.fixtureId, tr).then(value => {
+    openSavedPreMatchReport(fixture.fixtureId, portalTr).then(value => {
       if (!active) return;
       revision.current = value.revision;
       setReport({key: reportKey, value});
       setOpenedKey(openKey);
     }).catch(() => { if (active) setError(true); });
     return () => { active = false; };
-  }, [fixture.fixtureId, tr, reportKey, openKey]);
+  }, [fixture.fixtureId, portalTr, reportKey, openKey]);
 
   const [coachCard, setCoachCard] = useState<PostMatchCardData | null>(null);
   const needsCoachData = savedData?.teams.some(team => !('coach_name' in team) || !('coach_image_url' in team));
@@ -127,7 +129,7 @@ export default function PreMatchReportModal({fixture,tr,onClose,onOpenPlans,init
       try {
         let request = inFlightPoll.current;
         if (request?.key !== openKey) {
-          const promise = pollSavedPreMatchReport(fixture.fixtureId, tr, revision.current).finally(() => {
+          const promise = pollSavedPreMatchReport(fixture.fixtureId, portalTr, revision.current).finally(() => {
             if (inFlightPoll.current?.promise === promise) inFlightPoll.current = null;
           });
           request = {key: openKey, promise};
@@ -152,7 +154,7 @@ export default function PreMatchReportModal({fixture,tr,onClose,onOpenPlans,init
     };
     timer = setTimeout(poll, 2000);
     return () => { active = false; clearTimeout(timer); };
-  }, [shouldPoll, reportKey, openKey, fixture.fixtureId, tr]);
+  }, [shouldPoll, reportKey, openKey, fixture.fixtureId, portalTr]);
 
   const snapshot = useMemo(() => {
     const content = rawSnapshot?.content;

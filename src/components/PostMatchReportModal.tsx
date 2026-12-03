@@ -1,3 +1,4 @@
+import { reportLanguage } from '@/utils/reportFormat';
 import { useReportReward } from '@/ads/useReportReward';
 import { getMe, type Plan } from '@/services/api';
 import {
@@ -34,7 +35,7 @@ const reportSections = [
   { id: 6, key: 'players', tr: 'Oyuncu Analizi', en: 'Player Analysis' },
 ];
 
-export default function PostMatchReportModal({ visible, onClose, onOpenPlans, fixture, tr }: {
+export default function PostMatchReportModal({ visible, onClose, onOpenPlans, fixture, tr: portalTr }: {
   visible: boolean;
   onClose: () => void;
   onOpenPlans: () => void;
@@ -45,6 +46,7 @@ export default function PostMatchReportModal({ visible, onClose, onOpenPlans, fi
   const [selectedId, setSelectedId] = useState(0);
   const [data, setData] = useState<PostMatchCardData | null>(null);
   const [savedReport, setSavedReport] = useState<SavedPostMatchReport | null>(null);
+  const tr = reportLanguage(savedReport?.content?.language, portalTr ? "tr" : "en") === "tr";
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const hasMomentum = Boolean(data?.pressure?.some(point =>
@@ -77,13 +79,13 @@ export default function PostMatchReportModal({ visible, onClose, onOpenPlans, fi
       if (!result.content?.data && result.status !== 'failed') timer = setTimeout(poll, 2000);
     };
     const poll = () => {
-      pollSavedPostMatchReport(fixture.fixtureId, tr).then(update).catch(() => {
+      pollSavedPostMatchReport(fixture.fixtureId, portalTr).then(update).catch(() => {
         if (active) timer = setTimeout(poll, 5000);
       });
     };
-    openSavedPostMatchReport(fixture.fixtureId, tr).then(update).catch(() => { if (active) { setError(true); } });
+    openSavedPostMatchReport(fixture.fixtureId, portalTr).then(update).catch(() => { if (active) { setError(true); } });
     return () => { active = false; if (timer) clearTimeout(timer); };
-  }, [visible, fixture.fixtureId, retry, tr]);
+  }, [visible, fixture.fixtureId, retry, portalTr]);
   const activeAiSection = activeSection === 7 ? 'player_perspectives' : null;
   const reward = useReportReward(JSON.stringify(['post-match', fixture.fixtureId, tr]),
     activeSection === 9 ? 'attack' : activeSection === 10 ? 'defense' : activeAiSection === 'player_perspectives' ? 'secondStandout' : undefined,

@@ -1,3 +1,4 @@
+import { formatReportPercent } from '@/utils/reportFormat';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import { useMemo,useState } from 'react';
 import { Pressable,StyleSheet,Text,View } from 'react-native';
@@ -62,7 +63,7 @@ export default function TeamReportSquad({
             <View style={styles.row}>
               <Text style={[styles.name, styles.grow]}>{name}</Text>
               <Text style={styles.caption}>{count} {unit}</Text>
-              <Text style={styles.share}>{Math.round(share)}%</Text>
+              <Text style={styles.share}>{formatReportPercent(share, tr, { maximumFractionDigits: 0 })}</Text>
             </View>
             <View style={styles.track} accessible={false}>
               <View style={[styles.fill, { width: `${share}%` }]} />
@@ -137,7 +138,7 @@ export default function TeamReportSquad({
   const summary = [
     { label: tr ? 'Sahaya Çıkan Oyuncu' : 'Players Used', value: squad.ranked.length },
     { label: tr ? '90+ Dk. Oyuncu Puanı' : '90+ Min Player Rating', value: squad.rating?.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
-    { label: tr ? 'Rotasyon Seviyesi' : 'Rotation Level', value: `${squad.rotation}%` },
+    { label: tr ? 'Rotasyon Seviyesi' : 'Rotation Level', value: formatReportPercent(squad.rotation, tr) },
     { label: tr ? 'En Çok Kullanılan Diziliş' : 'Most-used Formation', value: squad.formations[0]?.[0] },
   ];
 
