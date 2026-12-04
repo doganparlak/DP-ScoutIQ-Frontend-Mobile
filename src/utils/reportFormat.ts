@@ -15,6 +15,11 @@ export function formatReportPercent(value: number | null | undefined, tr: boolea
   return formatReportNumber(value / 100, tr, { ...options, style: 'percent' });
 }
 
+export function formatMatchPlayerMetric(value: number, tr: boolean, percentage: boolean): string {
+  const precision = value !== 0 && Math.abs(value) < 0.01 ? { maximumSignificantDigits: 2 } : undefined;
+  return percentage ? formatReportPercent(value, tr, precision) : formatReportNumber(value, tr, precision);
+}
+
 export function formatStoredReportMetric(value: string, tr: boolean): string {
   const raw = value.trim();
   const percent = raw.startsWith('%') || raw.endsWith('%');

@@ -26,22 +26,35 @@ function metrics(team: MatchReportTeam | undefined, section: string): MatchRepor
 }
 function numeric(value: unknown) {
   if (typeof value !== 'number' && typeof value !== 'string') return null;
-  if (typeof value === 'string' && !value.trim()) return null;
-  return Number.isFinite(Number(value)) ? Number(value) : null;
+  const raw = typeof value === 'string' ? value.trim() : value;
+  const parsed = typeof raw === 'string' && (raw.startsWith('%') || raw.endsWith('%'))
+    ? raw.replace(/%/g, '').replace(',', '.').trim()
+    : raw;
+  if (parsed === '') return null;
+  const number = Number(parsed);
+  return Number.isFinite(number) ? number : null;
 }
-function comparisonNames(left: MatchReportMetric[], right: MatchReportMetric[], allowZero = false) {
+function comparisonNames(left: MatchReportMetric[], right: MatchReportMetric[], mode: 'eitherNonzero' | 'bothNonzero' | 'recordedPair') {
+  if (mode === 'eitherNonzero') {
+    return [...new Set([...left, ...right].filter(({value}) => {
+      const number = numeric(value);
+      return number != null && number !== 0;
+    }).map(({name}) => name))];
+  }
   const rightValues = new Map(right.map(metric => [metric.name, numeric(metric.value)]));
   return [...new Set(left.filter(metric => {
     const lv = numeric(metric.value), rv = rightValues.get(metric.name);
-    return lv != null && rv != null && (allowZero || (lv !== 0 && rv !== 0));
+    return lv != null && rv != null && (mode === 'recordedPair' || (lv !== 0 && rv !== 0));
   }).map(metric => metric.name))];
 }
 function format(value: unknown, tr: boolean, percentage: boolean) {
   const raw = typeof value === 'string' ? value.trim() : '';
   const explicitPercent = raw.startsWith('%') || raw.endsWith('%');
-  const number = numeric(explicitPercent ? raw.replace(/%/g, '').replace(',', '.') : value);
+  const number = numeric(value);
   if (number == null) return tableCellValue(value == null ? undefined : String(value));
-  const decimals = { minimumFractionDigits: Number.isInteger(number) ? 0 : 2 };
+  const decimals = number !== 0 && Math.abs(number) < 0.01
+    ? { maximumSignificantDigits: 2 }
+    : { minimumFractionDigits: Number.isInteger(number) ? 0 : 2 };
   return percentage || explicitPercent ? formatReportPercent(number, tr, decimals) : formatReportNumber(number, tr, decimals);
 }
 function TeamHeading({ team, away, workspace }: { team?: MatchReportTeam; away?: boolean; workspace?: boolean }) {
@@ -74,7 +87,8 @@ export default function MatchReportTeamComparison({ data, tr, preMatch = false, 
   const away = data.teams.find(team => team.location === 'away') || data.teams[1];
   const homeScoped = scoped.find(team => team.id === home?.id);
   const awayScoped = scoped.find(team => team.id === away?.id);
-  const available = groups.filter(([key]) => (!preMatch || key !== 'set_pieces') && (key !== 'expected' || period === 'overall') && comparisonNames(metrics(homeScoped, key), metrics(awayScoped, key)).length > 0);
+  const mode = preMatch ? 'bothNonzero' : 'eitherNonzero';
+  const available = groups.filter(([key]) => (!preMatch || key !== 'set_pieces') && (key !== 'expected' || period === 'overall') && comparisonNames(metrics(homeScoped, key), metrics(awayScoped, key), mode).length > 0);
   const sections = opponentAccess ? [...available, ...opponentGroups] : available;
   const active = sections.find(([key]) => key === section) || sections[0];
   const key = active?.[0] || '';
@@ -83,7 +97,7 @@ export default function MatchReportTeamComparison({ data, tr, preMatch = false, 
   const right = metrics(awayScoped, key);
   const preferred = key === 'expected' ? expectedMetricOrder : teamMetricOrder[key] || [];
   const rank = (name: string) => { const index = preferred.indexOf(name); return index < 0 ? preferred.length : index; };
-  const names = comparisonNames(left, right, isOpponent).sort((a, b) => rank(a) - rank(b));
+  const names = comparisonNames(left, right, isOpponent ? 'recordedPair' : mode).sort((a, b) => rank(a) - rank(b));
   const periods: [Period, string][] = [['overall', tr ? 'Genel' : 'Overall'], ['first_half', tr ? '1. Yarı' : '1st Half'], ['second_half', tr ? '2. Yarı' : '2nd Half']];
   return <View style={s.page}>
     <View style={[s.controls, workspace && s.workspacePanel]}>
@@ -104,9 +118,9 @@ export default function MatchReportTeamComparison({ data, tr, preMatch = false, 
         const leftWins = comparable && ((key === 'errors_discipline' || key === 'opponent_threat') ? ln! < rn! : ln! > rn!);
         const rightWins = comparable && !leftWins;
         return <View key={name} style={s.row}>
-          <View style={[s.value, workspace && s.workspaceValue, leftWins && (workspace ? { backgroundColor: SELECTED, borderColor: LINE } : { backgroundColor: `${ACCENT}22`, borderColor: `${ACCENT}70` })]}><Text style={[s.valueText, leftWins && { color: ACCENT }]}>{format(lv, tr, /%|percentage/i.test(name))}</Text>{preMatch && lm?.competition_rank && <><CompetitionRank rank={lm.competition_rank} tr={tr} color={themed.MUTED}/></>}</View>
+          <View style={[s.value, workspace && s.workspaceValue, leftWins && (workspace ? { backgroundColor: SELECTED, borderColor: LINE } : { backgroundColor: `${ACCENT}22`, borderColor: `${ACCENT}70` })]}><Text style={[s.valueText, leftWins && { color: ACCENT }]}>{format(ln == null && mode === 'eitherNonzero' ? undefined : lv, tr, /%|percentage/i.test(name))}</Text>{preMatch && lm?.competition_rank && <><CompetitionRank rank={lm.competition_rank} tr={tr} color={themed.MUTED}/></>}</View>
           <Text style={s.metric}>{matchMetricLabel(name, tr ? 'tr' : 'en')}</Text>
-          <View style={[s.value, workspace && s.workspaceValue, rightWins && (workspace ? { backgroundColor: SELECTED, borderColor: LINE } : { backgroundColor: `${AWAY}22`, borderColor: `${AWAY}70` })]}><Text style={[s.valueText, rightWins && { color: AWAY }]}>{format(rv, tr, /%|percentage/i.test(name))}</Text>{preMatch && rm?.competition_rank && <><CompetitionRank rank={rm.competition_rank} tr={tr} color={themed.MUTED}/></>}</View>
+          <View style={[s.value, workspace && s.workspaceValue, rightWins && (workspace ? { backgroundColor: SELECTED, borderColor: LINE } : { backgroundColor: `${AWAY}22`, borderColor: `${AWAY}70` })]}><Text style={[s.valueText, rightWins && { color: AWAY }]}>{format(rn == null && mode === 'eitherNonzero' ? undefined : rv, tr, /%|percentage/i.test(name))}</Text>{preMatch && rm?.competition_rank && <><CompetitionRank rank={rm.competition_rank} tr={tr} color={themed.MUTED}/></>}</View>
         </View>;
       })}
       {!names.length && <Text style={s.empty}>{tr ? period === 'overall' ? 'Bu bölüm için takım istatistiği bulunmuyor.' : 'Bu yarı için takım istatistiği bulunmuyor.' : 'No team statistics are available for this period.'}</Text>}

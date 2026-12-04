@@ -68,7 +68,7 @@ export default function ProPlayerFit({guideActive=true,onGuidePageChange,trial=f
   }
   async function assess(selectedKind: TargetKind, identity: {teamId?: number; leagueId?: number}, name: string) {
     if (lock.current) return;
-    const key = JSON.stringify([selectedKind==='league'?'league-fit-25-words-v9':selectedKind==='team'?'team-fit-25-words-v8':'strategy-fit-25-words-v4',entry.id, selectedKind, identity, i18n.language, selectedKind === 'strategy' ? strategy : '',entry.discoveryContext||null]);
+    const key = JSON.stringify([selectedKind==='league'?'league-fit-25-words-v10':selectedKind==='team'?'team-fit-25-words-v8':'strategy-fit-25-words-v4',entry.id, selectedKind, identity, i18n.language, selectedKind === 'strategy' ? strategy : '',entry.discoveryContext||null]);
     last.current = {kind: selectedKind, identity, name}; setTargetName(name); setError('');
     const saved = cache.get(key); if (saved) {setResult(saved); return;}
     setResult(null); lock.current = true; setBusy(true);

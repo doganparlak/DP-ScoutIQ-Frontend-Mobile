@@ -50,7 +50,7 @@ export default function SeasonMetricCategory({ group, aggregate, player, unit }:
       <View style={styles.chart} testID={`season-metric-${group.key}-plot`}>
         {group.lower
           ? <ErrorsDisciplineTiles workspace hideTitle expandable={false} points={points} />
-          : width > 0 && <SpiderChart workspace hideTitle title={title} points={points} chartSize={Math.max(0, width - 24)} />}
+          : width > 0 && <SpiderChart workspace orderByStrength hideTitle title={title} points={points} chartSize={Math.max(0, width - 24)} />}
       </View>
     ) : (
       <View testID={`season-metric-${group.key}-values`}>

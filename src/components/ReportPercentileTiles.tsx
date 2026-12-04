@@ -51,6 +51,7 @@ function LeagueLogo({competition, workspace}: {competition: DomesticCompetition;
 function metricUnit(metric: PercentileMetric, unit: EnterpriseMetricUnit, tr: boolean) {
   if (metric.basis === 'percentage') return '%';
   if (metric.basis === 'rating') return '/ 10';
+  if (metric.basis === 'coveredAverage') return tr ? '/ ölçülen maç' : '/ covered match';
   return unit === 'per90' ? '/ 90' : unit === 'total' ? (tr ? 'toplam' : 'total') : (tr ? '/ maç' : '/ match');
 }
 
@@ -84,16 +85,16 @@ export default function ReportPercentileTiles({competition, groupKey, role, onRo
       <View style={s.choices}>{Object.entries(competition.roles).map(([code, share]) =>
         <View key={code} style={s.role}><Text style={s.roleText}>{code} · {formatReportPercent(share, tr, { maximumFractionDigits: 0 })}</Text></View>)}</View>
     </View>
-    {options.length > 1 && <View style={s.block}>
+    {options.length > 0 && <View style={s.block}>
       <Text style={s.caption}>{tr ? 'Karşılaştırma mevkisi' : 'Comparison position'}</Text>
       <View style={s.choices}>{options.map(([key, option]) => <Pressable key={key} accessibilityRole="button"
         accessibilityState={{selected: selectedRole === key}} onPress={() => onRoleChange(key)}
         style={[s.choice, selectedRole === key && {borderColor: ACCENT, backgroundColor: `${ACCENT}18`}]}>
-        <Text style={[s.choiceText, {color: selectedRole === key ? TEXT : MUTED}]}>{Object.keys(option.playerRoles || {}).join(' / ') || key}</Text>
+        <Text style={[s.choiceText, {color: selectedRole === key ? TEXT : MUTED}]}>{option.roles?.join(' / ') || Object.keys(option.playerRoles || {}).join(' / ') || key}</Text>
       </Pressable>)}</View>
     </View>}
     <View style={s.contextFrame}>
-      <Text style={s.caption}>{tr ? 'Persentil: /90 ve başarı oranlarına göre benzer oyuncuların yüzde kaçının önünde olduğunu gösterir.' : 'Percentile: the percentage of comparable players ranked below, based on per 90 and success rates.'}</Text>
+      <Text style={s.caption}>{tr ? 'Persentil, her metriğin hesaplama birimine göre benzer oyuncuların yüzde kaçının geride kaldığını gösterir.' : 'A percentile shows the share of comparable players ranked below using that metric’s calculation basis.'}</Text>
       <View style={s.contextDirections}>
         <View style={s.direction}><ArrowUpRight size={15} color={ACCENT}/><Text style={s.directionText}>
           {tr ? 'Persentil: daha yüksek, daha iyi' : 'Percentile: higher is better'}

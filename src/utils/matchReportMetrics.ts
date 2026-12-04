@@ -1,3 +1,5 @@
+import { TURKISH_METRIC_LABELS, turkishMetricLabel } from './turkishMetricLabels';
+
 // Metric names, order and Turkish labels used by enterprise match reports.
 export const teamMetricOrder: Record<string, string[]> = {
   contribution_impact: [
@@ -294,7 +296,7 @@ export const matchMetricLabels: Record<string, Record<string, string>> = {
     },
     {},
   ),
-  tr: MATCH_METRIC_LABELS_TR,
+  tr: { ...MATCH_METRIC_LABELS_TR, ...TURKISH_METRIC_LABELS },
 };
 
 export function canonicalizeMatchMetricLabel(label: string) {
@@ -313,6 +315,8 @@ export function matchMetricLabel(label: string, locale: "en" | "tr") {
   const canonical = canonicalizeMatchMetricLabel(label);
   if (locale === "tr") {
     return (
+      turkishMetricLabel(label) ||
+      turkishMetricLabel(canonical) ||
       MATCH_METRIC_LABELS_TR[canonical] ||
       MATCH_REPORT_SECTION_LABELS_TR[canonical] ||
       MATCH_METRIC_LABELS_TR[label] ||
