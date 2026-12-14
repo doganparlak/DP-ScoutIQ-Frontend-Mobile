@@ -6,7 +6,7 @@ import { useEffect,useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable,StyleSheet,Text,View } from 'react-native';
 
-import { reportPhaseLabels } from '../utils/reportPhaseLabels';
+import { reportPhaseEnglishLabels, reportPhaseLabels } from '../utils/reportPhaseLabels';
 
 type Phase = {
   phase: string;
@@ -78,7 +78,9 @@ export default function ReportPhaseDistributions({ phases, possession, free = fa
         <View style={styles.body}>
           {items.map(item => <View key={item.category} style={styles.distribution}>
             <View style={styles.labelRow}>
-              <Text style={styles.label}>{turkish ? reportPhaseLabels[item.category] || item.category : item.category}</Text>
+              <Text style={styles.label}>
+                {(turkish ? reportPhaseLabels : reportPhaseEnglishLabels)[item.category] ?? item.category}
+              </Text>
               <Text style={styles.percentage}>{item.percentage}%</Text>
             </View>
             <View style={styles.track}>
