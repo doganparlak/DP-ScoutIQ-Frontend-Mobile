@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import ReportPlayerPortrait from './ReportPlayerPortrait';
-import TeamReportIdentity from './TeamReportIdentity';
 
 export default function TeamReportCard({ team, matchCount, tr }: { team: Team; matchCount: number; tr: boolean }) {
   const { JADE, styles } = useThemedStyles(getModuleTheme);
@@ -29,9 +28,7 @@ export default function TeamReportCard({ team, matchCount, tr }: { team: Team; m
               accessibilityLabel={team.stadiumName || (tr ? 'Stadyum' : 'Stadium')} />
           </View>
         </View>
-      ) : (
-        <View style={styles.heroFallback}><TeamReportIdentity team={team} /></View>
-      )}
+      ) : null}
 
       <View style={styles.panel}>
         <View style={styles.context}>
@@ -65,7 +62,6 @@ const getModuleTheme = createThemedStyles(({ JADE, LINE, MUTED, PANEL, RAIL, TEX
   styles: StyleSheet.create({
     overview: { flexGrow: 1, gap: 12 },
     hero: { flexGrow: 1, flexBasis: 0, minHeight: 220, padding: 4, borderWidth: 1, borderColor: LINE, backgroundColor: RAIL },
-    heroFallback: { flexGrow: 1, minHeight: 116, justifyContent: 'center', padding: 18, borderWidth: 1, borderColor: LINE, backgroundColor: RAIL },
     photoViewport: { flex: 1, overflow: 'hidden' },
     stadiumPhoto: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
     panel: { borderWidth: 1, borderColor: LINE, backgroundColor: PANEL },
