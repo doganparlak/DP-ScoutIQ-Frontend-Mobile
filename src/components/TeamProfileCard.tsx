@@ -1,3 +1,4 @@
+import ReportPlayerPortrait from './ReportPlayerPortrait';
 import { tableCellValue } from '@/utils/tableCellValue';
 import { Team } from "@/services/teamPool";
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
@@ -84,7 +85,12 @@ export default function TeamProfileCard({
               {!portfolio && <Icon size={16} color={ACCENT} />}
               <Text style={[s.label, { flex: 1 }]}>{label}</Text>
             </View>
-            <Text style={s.value}>{tableCellValue(value)}</Text>
+            {Icon === UserCog && team.coachName ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                <ReportPlayerPortrait imageUrl={team.coachImageUrl} accent={ACCENT} size={32} workspace={portfolio}/>
+                <Text style={[s.value, {flex: 1, marginTop: 0}]}>{tableCellValue(value)}</Text>
+              </View>
+            ) : <Text style={s.value}>{tableCellValue(value)}</Text>}
           </View>
         ))}
       </View>

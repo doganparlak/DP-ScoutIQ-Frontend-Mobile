@@ -1,3 +1,4 @@
+import { portraitUrl } from '@/utils/sportmonksImages';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PlusProUpsellScreen } from '@/ads/PlusProUpsellScreen';
 import { acquireAdPresentation, releaseAdPresentation } from '@/ads/presentation';
@@ -863,7 +864,7 @@ function ScoutingReportContent({ visible, onClose, onBeforeFindSimilar, hidePlay
       <View style={[styles.backdrop, { paddingTop: Math.max(8, insets.top), paddingBottom: Math.max(8, insets.bottom) }]}>
         <View style={styles.card} testID="player-report-workspace" accessibilityViewIsModal>
           <View style={styles.header}>
-            <ReportIdentity name={reportDisplayPlayer.name} imageUrl={reportDisplayPlayer.meta?.imageUrl} />
+            <ReportIdentity name={reportDisplayPlayer.name} imageUrl={portraitUrl(reportDisplayPlayer.meta?.imageUrl)} />
             <Pressable testID="player-report-close" onPress={onClose} accessibilityRole="button"
               accessibilityLabel={t('closeScoutingReport', 'Close scouting report')}
               style={({ pressed }) => [styles.navBtn, pressed && styles.pressed]}>

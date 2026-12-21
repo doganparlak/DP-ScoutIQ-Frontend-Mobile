@@ -1,3 +1,4 @@
+import { portraitUrl } from '@/utils/sportmonksImages';
 import { useReportReward } from '@/ads/useReportReward';
 import ReportRewardProvider from './ReportRewardProvider';
 import { matchPoolRequest,type Plan } from '@/services/api';
@@ -73,15 +74,15 @@ export default function TeamAnalysisReportModal({
   useEffect(()=>{if(section.key==='strengths'||section.key==='weaknesses')setAssessmentRequested(true);},[section.key]);
   const [coachLookup, setCoachLookup] = useState<Team | null>(null);
   const coachName = team.coachName?.trim();
-  const recordedCoach = coachName && !team.coachImageUrl
+  const recordedCoach = coachName && !portraitUrl(team.coachImageUrl)
     ? (data?.reports as PostMatchCardData[] | undefined)
       ?.flatMap(report => report.coaches ?? [])
-      .find(coach => String(coach.meta?.participant_id) === team.id && !!coach.image_path &&
+      .find(coach => String(coach.meta?.participant_id) === team.id && !!portraitUrl(coach.image_path) &&
         [coach.display_name, coach.name].some(name => name?.trim() === coachName))?.image_path
     : undefined;
-  const coachImageUrl = team.coachImageUrl || recordedCoach ||
+  const coachImageUrl = portraitUrl(team.coachImageUrl) || recordedCoach ||
     (coachLookup?.id === team.id && coachLookup.coachName?.trim() === coachName ? coachLookup.coachImageUrl : null);
-  const needsCoachLookup = !!coachName && !team.coachImageUrl && !recordedCoach;
+  const needsCoachLookup = !!coachName && !portraitUrl(team.coachImageUrl) && !recordedCoach;
   useEffect(() => {
     if (!needsCoachLookup || !Number(team.id)) return;
     let active = true;

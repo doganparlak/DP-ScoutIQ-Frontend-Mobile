@@ -1,3 +1,4 @@
+import { portraitUrl } from '@/utils/sportmonksImages';
 import { reportLanguage } from '@/utils/reportFormat';
 import { useReportReward } from '@/ads/useReportReward';
 import { reportScopeMatches } from '@/services/reportAccess';
@@ -67,7 +68,7 @@ export default function PreMatchReportModal({fixture,tr:portalTr,onClose,onOpenP
   }, [fixture.fixtureId, portalTr, reportKey, openKey]);
 
   const [coachCard, setCoachCard] = useState<PostMatchCardData | null>(null);
-  const needsCoachData = savedData?.teams.some(team => !('coach_name' in team) || !('coach_image_url' in team));
+  const needsCoachData = savedData?.teams.some(team => !('coach_name' in team) || !('coach_image_url' in team) || (!!team.coach_image_url && !portraitUrl(team.coach_image_url)));
   useEffect(() => {
     if (!needsCoachData) return;
     let active = true;
@@ -83,7 +84,7 @@ export default function PreMatchReportModal({fixture,tr:portalTr,onClose,onOpenP
       const coach = coachCard.teams.find(candidate => candidate.id === team.id);
       if (!coach?.coach_name || (team.coach_name && team.coach_name !== coach.coach_name)) return team;
       return {...team, coach_name: team.coach_name ?? coach.coach_name,
-        coach_image_url: team.coach_image_url ?? coach.coach_image_url};
+        coach_image_url: portraitUrl(team.coach_image_url) ?? portraitUrl(coach.coach_image_url)};
     })};
   }, [savedData, coachCard]);
 

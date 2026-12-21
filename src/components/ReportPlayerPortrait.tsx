@@ -1,3 +1,4 @@
+import { portraitUrl } from '@/utils/sportmonksImages';
 import { createThemedStyles, useThemedStyles, type ThemeColors } from '@/theme';
 import React, {useEffect, useState} from 'react';
 import {Image, StyleSheet, View} from 'react-native';
@@ -14,6 +15,7 @@ export default function ReportPlayerPortrait({
   size?: number;
   workspace?: boolean;
 }) {
+  imageUrl = portraitUrl(imageUrl);
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [imageUrl]);
   const { styles, muted } = useThemedStyles(getWorkspaceTheme);

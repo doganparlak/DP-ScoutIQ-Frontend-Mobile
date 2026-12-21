@@ -20,3 +20,8 @@ export function sportmonksLeagueImage(id: unknown): string | undefined {
 export function cleanImageUrl(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
+
+export function portraitUrl(value: unknown): string | undefined {
+  const url = cleanImageUrl(value);
+  return url && !/placeholder/i.test(url) ? url : undefined;
+}
