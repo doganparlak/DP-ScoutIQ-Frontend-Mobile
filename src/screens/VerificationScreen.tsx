@@ -1,3 +1,4 @@
+import { useLanguage } from '@/context/LanguageProvider';
 import { AuthPage, authFormStyles } from '@/components/AuthPage';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 // src/screens/VerificationScreen.tsx
@@ -29,6 +30,7 @@ export default function VerificationScreen() {
 
   const { params } = useRoute<Route>(); // { email, context: 'signup' | 'reset' }
   const { t } = useTranslation();
+  const { lang } = useLanguage();
 
   const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -46,7 +48,7 @@ export default function VerificationScreen() {
         const verified = await verifyResetCode(params.email, code);
         navigation.replace('NewPassword', { email: params.email, resetToken: verified.resetToken });
       } else {
-        await verifySignupCode(params.email, code, params.referralCode);
+        await verifySignupCode(params.email, code, lang, params.referralCode);
         if (!params.password) {
           setError('Missing password for auto-login. Please log in once.');
           navigation.replace('Login');

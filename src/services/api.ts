@@ -985,8 +985,8 @@ export async function verifyResetCode(email: string, code: string): Promise<{ ok
 export async function requestSignupCode(email: string): Promise<{ ok: boolean }> {
   return request('/auth/request_signup_code', { method: 'POST', body: JSON.stringify({ email }) });
 }
-export async function verifySignupCode(email: string, code: string, referralCode?: string): Promise<{ ok: boolean }> {
-  return request('/auth/verify_signup_code', { method: 'POST', body: JSON.stringify({ email, code, referralCode }) });
+export async function verifySignupCode(email: string, code: string, uiLanguage: UILang, referralCode?: string): Promise<{ ok: boolean }> {
+  return request('/auth/verify_signup_code', { method: 'POST', body: JSON.stringify({ email, code, uiLanguage, referralCode }) });
 }
 
 export type ReferralOffer = {
