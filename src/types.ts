@@ -1,15 +1,6 @@
 import { type PlayerContract } from '@/utils/playerContract';
 import type { NavigatorScreenParams } from '@react-navigation/native';
 
-export type Role = 'system' | 'user' | 'assistant';
-
-export interface ChatMessage {
-    id: string;
-    role: Role;
-    content: string;
-    createdAt: number; // epoch ms
-}
-
 export type MainTabsParamList = {
   ManagePlan: undefined;
   HelpCenter: undefined;
@@ -89,12 +80,3 @@ export type PlayerMeta = PlayerContract & {
   league?: string;
 };
 export type PlayerData = { reportSourceStats?: PlayerStat[]; entityType?: 'player' | 'league' | 'season'; name: string; meta?: PlayerMeta; stats: PlayerStat[] };
-
-
-export type ChatData = { players: PlayerData[] };
-
-export type ChatBackendResponse = {
-  response: string;
-  data?: ChatData;
-  response_parts?: Array<{ type: 'text' | 'html' | 'image'; html?: string; src?: string }>;
-};

@@ -101,7 +101,7 @@ export default function StrategyScreen() {
   }, [isScoutWiseTutorial, tutorial.scoutWiseStep]);
 
   React.useEffect(() => {
-    if (!isScoutWiseTutorial || tutorial.scoutWiseStep !== 'startChat') return;
+    if (!isScoutWiseTutorial || tutorial.scoutWiseStep !== 'returnToPro') return;
 
     const timer = setTimeout(() => {
       scrollRef.current?.scrollToEnd({ animated: true });
@@ -131,8 +131,8 @@ export default function StrategyScreen() {
   };
 
   const handleStart = () => {
-    if (isScoutWiseTutorial && tutorial.scoutWiseStep === 'startChat') {
-      tutorial.setScoutWiseStep('chatInput');
+    if (isScoutWiseTutorial && tutorial.scoutWiseStep === 'returnToPro') {
+      tutorial.completeTutorial();
     }
     if (navigation.canGoBack()) navigation.goBack();
     else navigation.getParent()?.navigate('Chat', { screen: 'ProHome' } as never);
@@ -141,7 +141,7 @@ export default function StrategyScreen() {
   const buttonsDisabled = tutorial.active ? false : loadingConsent || savingConsent || !aiConsent;
   const showConsentUI = !tutorial.active && !loadingConsent && !savingConsent && !aiConsent;
 
-  const returnDisabled = isScoutWiseTutorial && tutorial.scoutWiseStep !== 'startChat';
+  const returnDisabled = isScoutWiseTutorial && tutorial.scoutWiseStep !== 'returnToPro';
   const returnToWorkspace = (
     <Pressable testID="strategy-workspace-return" accessibilityRole="button"
       accessibilityState={{ disabled: returnDisabled }} disabled={returnDisabled} onPress={handleStart}
@@ -194,7 +194,7 @@ export default function StrategyScreen() {
                 allowParentScrollThroughInput={Platform.OS === 'android' && isScoutWiseTutorial}
                 onSaved={() => {
                   if (isScoutWiseTutorial && tutorial.scoutWiseStep === 'setStrategy') {
-                    tutorial.setScoutWiseStep('startChat');
+                    tutorial.setScoutWiseStep('returnToPro');
                   }
                 }}
               />
@@ -226,10 +226,10 @@ export default function StrategyScreen() {
               {isScoutWiseTutorial && returnToWorkspace}
 
               <TutorialHint
-                visible={isScoutWiseTutorial && tutorial.scoutWiseStep === 'startChat'}
-                title={t('tutorialStartChatTitle', 'Open chat')}
-                body={t('tutorialStartChatBody', 'Now start chatting with ScoutWise using this strategy.')}
-                targetLabel={t('tutorialPressStartChatting', 'Press Start Chatting')}
+                visible={isScoutWiseTutorial && tutorial.scoutWiseStep === 'returnToPro'}
+                title={t('tutorialStartChatTitle', 'Return to your workspace')}
+                body={t('tutorialStartChatBody', 'Return to ScoutWise Pro and continue your work with this strategy.')}
+                targetLabel={t('tutorialPressStartChatting', 'Press Return to Workspace')}
                 onSkipAll={() => {
                   tutorial.skipTutorial();
                   navigation.getParent()?.navigate('Strategy' as never);

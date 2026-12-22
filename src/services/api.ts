@@ -1,6 +1,5 @@
 import { type PlayerContract, normalizePlayerContract } from '@/utils/playerContract';
 import { API_BASE_URL, ENDPOINTS } from '@/config';
-import type { ChatMessage } from '@/types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { cleanImageUrl, sportmonksLeagueImage, sportmonksTeamImage } from '@/utils/sportmonksImages';
 
@@ -15,12 +14,6 @@ export async function healthcheck(): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-// Build the "message" from the last user message.
-function extractMessage(messages: Array<Pick<ChatMessage, 'role' | 'content'>>): string {
-  const lastUser = [...messages].reverse().find(m => m.role === 'user');
-  return lastUser?.content ?? '';
 }
 
 /** --- Frontend-facing data types (you can move these to @/types later) --- */
@@ -54,22 +47,6 @@ export type PlayerMeta = PlayerContract & {
   league?: string;
 };
 export type PlayerData = { entityType?: 'player' | 'league' | 'season'; name: string; meta?: PlayerMeta; stats: PlayerStat[] };
-export type ChatData = { players: PlayerData[] };
-
-
-export type ResponsePart =
-  | { type: 'text'; html?: never; src?: never }
-  | { type: 'html'; html: string; src?: never }
-  | { type: 'image'; src: string; html?: never };
-
-export type ChatBackendResponse = {
-  freeChatMessagesRemaining?: number | null;
-  response: string;
-  data?: ChatData;                // <-- numbers-only payload for frontend tables/plots
-  response_parts?: ResponsePart[]; // optional: if you still split narrative into chunks
-};
-
-// --- add under other exported types ---
 export type Plan = 'Free' | 'No Ads Monthly' | 'Pro Monthly' | 'Pro Yearly';
 
 export interface ActivateIAPSubscriptionIn {
@@ -92,96 +69,12 @@ export async function activateIAPSubscription(
   );
 }
 
-export async function sendChat(
-  messages: Array<Pick<ChatMessage, 'role' | 'content'>>,
-  sessionId: string,
-  strategy?: string,
-  tutorialMode = false,
-  requestId?: string,
-): Promise<ChatBackendResponse> {
-  const message = extractMessage(messages);
-
-  const json = await request<ChatBackendResponse>(ENDPOINTS.chat, {
-    method: 'POST',
-    body: JSON.stringify({
-      message,
-      question: message,          // legacy, fine to keep
-      strategy: strategy || null,
-      session_id: sessionId,
-      tutorial_mode: tutorialMode,
-      request_id: requestId,
-    }),
-  });
-
-  const players = (json.data?.players || []).map((player) => {
-    const meta = player.meta as (PlayerData['meta'] & Record<string, unknown>) | undefined;
-    if (!meta) return player;
-
-    const positionCounts = normalizePositionCounts(meta.positionCounts ?? meta.position_counts);
-    const positionNamesSeen = normalizePositionNames(meta.positionNamesSeen ?? meta.position_names_seen, positionCounts);
-    const positionCountTotal =
-      toFiniteNumber(meta.positionCountTotal ?? meta.position_count_total) ??
-      Object.values(positionCounts).reduce((total, count) => total + count, 0);
-    const primaryPositionCode = roleShortCode(meta.primaryPositionCode ?? meta.primary_position_code) ?? positionNamesSeen[0];
-
-    return {
-      ...player,
-      meta: {
-        ...meta,
-        ...normalizePlayerContract(meta),
-        teamId: toFiniteNumber(meta.teamId ?? meta.team_id),
-        leagueId: toFiniteNumber(meta.leagueId ?? meta.league_id),
-        imageUrl:
-          (typeof meta.imageUrl === 'string' && meta.imageUrl.trim()) ||
-          (typeof meta.image_url === 'string' && meta.image_url.trim()) ||
-          undefined,
-        teamLogoUrl:
-          cleanImageUrl(meta.teamLogoUrl ?? meta.team_logo_url ?? meta.team_image_url ?? meta.team_image_path) ||
-          sportmonksTeamImage(meta.teamId ?? meta.team_id),
-        leagueLogoUrl:
-          cleanImageUrl(meta.leagueLogoUrl ?? meta.league_logo_url ?? meta.league_image_url ?? meta.league_image_path) ||
-          sportmonksLeagueImage(meta.leagueId ?? meta.league_id),
-        contractTeamLogoUrl:
-          cleanImageUrl(meta.contractTeamLogoUrl ?? meta.contract_team_logo_url ?? meta.contract_team_image_url) ||
-          sportmonksTeamImage(meta.contractTeamId ?? meta.contract_team_id),
-        league: normalizeLeagueName(meta.league as string | undefined),
-        ...(Object.keys(positionCounts).length ? { positionCounts } : {}),
-        ...(positionNamesSeen.length ? { positionNamesSeen } : {}),
-        ...(positionCountTotal ? { positionCountTotal } : {}),
-        ...(primaryPositionCode ? { primaryPositionCode } : {}),
-      },
-    };
-  });
-
-  // Normalize
-  return {
-    freeChatMessagesRemaining: json.freeChatMessagesRemaining,
-    response: (json.response ?? '').toString(),
-    data: { players },
-    response_parts: json.response_parts ?? [],
-  };
-}
-
 export async function sendReachOut(message: string): Promise<{ ok: boolean }> {
   return request<{ ok: boolean }>(ENDPOINTS.reachOut, {
     method: 'POST',
     body: JSON.stringify({ message }),
   });
 }
-
-/**
- * Optional reset endpoint
- * POST /reset?session_id=abc   (FastAPI parses query param)
- */
-
-export async function resetSession(sessionId: string): Promise<boolean> {
-  const res = await request<{ ok: boolean }>(
-    `${ENDPOINTS.reset}?session_id=${encodeURIComponent(sessionId)}`,
-    { method: 'POST' }
-  );
-  return !!res?.ok;
-}
-
 export const ROLE_SHORT_TO_LONG: Record<string, string> = {
   GK: 'Goalkeeper',
   LWB: 'Left Wing Back',

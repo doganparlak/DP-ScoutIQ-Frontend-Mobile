@@ -1,30 +1,12 @@
-import {useWorkspaceActionAd} from '@/ads/useWorkspaceActionAd';
-import PlayerCard from '@/components/PlayerCard';
-import SpiderChart from '@/components/SpiderChart';
-import { addFavoritePlayer,rolePickerCode } from '@/services/api';
+import { rolePickerCode } from '@/services/api';
 import { createThemedStyles,useThemedStyles,type ThemeColors } from '@/theme';
 import { Map as MapIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert,StyleSheet,Text,View } from 'react-native';
+import { StyleSheet,Text,View } from 'react-native';
 import Svg,{ Circle,Defs,G,Line,LinearGradient,Path,Polygon,Rect,Stop,Text as SvgText } from 'react-native-svg';
 
-
-import {
-CONTRIBUTION_IMPACT_METRICS,
-DEFENDING_METRICS,
-ERRORS_DISCIPLINE_METRICS,
-GK_METRICS,
-PASSING_METRICS,
-SHOOTING_METRICS,
-toSpiderPoints,
-} from '@/components/spiderRanges';
-
-import ErrorsDisciplineTiles from '@/components/ErrorsDisciplineTiles';
 import type { PlayerData } from '@/types';
-
-type VisualKind = 'playerCard' | 'pitchMap' | 'metrics' | 'full';
-type Props = { players: PlayerData[]; visualKind?: VisualKind };
 
 type PitchRoleZoneCode = 'GK' | 'LB' | 'RB' | 'CB' | 'LM' | 'RM' | 'CDM' | 'CM' | 'CAM' | 'LW' | 'RW' | 'CF';
 type PitchZone = { code: PitchRoleZoneCode; x: number; y: number; w: number; h: number };
@@ -94,11 +76,6 @@ function getPlayerPositionSource(player: PlayerData) {
     Object.values(counts).reduce((sum, count) => sum + count, 0) ||
     Number(meta.positionCountTotal || meta.position_count_total || 0);
   return { counts, namesSeen, total };
-}
-
-function hasPitchMapData(player: PlayerData) {
-  const { counts, namesSeen } = getPlayerPositionSource(player);
-  return Object.keys(counts).length > 0 || namesSeen.length > 0;
 }
 
 function WorkspacePitchMap({ zoneCounts, activeZones, total, roles, vertical }: {
@@ -191,7 +168,7 @@ function WorkspacePitchMap({ zoneCounts, activeZones, total, roles, vertical }: 
   );
 }
 
-export function ChatPitchMap({ player, pro = false, workspace = false, vertical = false }: { player: PlayerData; pro?: boolean; workspace?: boolean; vertical?: boolean }) {
+export function PlayerPitchMap({ player, pro = false, workspace = false, vertical = false }: { player: PlayerData; pro?: boolean; workspace?: boolean; vertical?: boolean }) {
   const themed = useThemedStyles(getModuleTheme);
   const {styles, ACCENT, themeColor, PITCH_COLORS} = themed;
 
@@ -309,148 +286,6 @@ export function ChatPitchMap({ player, pro = false, workspace = false, vertical 
     </View>
   );
 }
-
-function PlayerCardBlock({ players }: Props) {
-  const ads=useWorkspaceActionAd();
-  const { t } = useTranslation();
-  return (
-    <View style={{ paddingHorizontal: 12, marginBottom: 12, gap: 10 }}>
-      {ads.fallback}
-      {players.map((p) => (
-        <PlayerCard
-          key={p.name}
-          player={p}
-          portfolio
-          actionsInside
-          onAddFavorite={async (player) => {
-            try {
-              let saved=false;
-              await ads.run('savePlayer',async()=>{
-                await addFavoritePlayer({
-                  ...player.meta,
-                  name: player.name,
-                  nationality: player.meta?.nationality,
-                  age: typeof player.meta?.age === 'number' ? player.meta.age : undefined,
-                  potential:
-                    typeof player.meta?.potential === 'number'
-                      ? Math.round(player.meta.potential)
-                      : undefined,
-                  form:
-                    typeof player.meta?.form === 'number'
-                      ? Math.round(player.meta.form)
-                      : undefined,
-                  gender: player.meta?.gender,
-                  height: typeof player.meta?.height === 'number' ? player.meta.height : undefined,
-                  weight: typeof player.meta?.weight === 'number' ? player.meta.weight : undefined,
-                  team: player.meta?.team,
-                  league: player.meta?.league,
-                  roles: player.meta?.roles ?? [],
-                });
-                saved=true;
-              });
-              return saved;
-            } catch (e: any) {
-              Alert.alert(t('addFavoriteFailed', 'Add failed'), String(e?.message || e));
-              return false;
-            }
-          }}
-        />
-      ))}
-    </View>
-  );
-}
-
-function PitchMapBlock({ players }: Props) {
-  const { t } = useTranslation();
-  const { styles } = useThemedStyles(getModuleTheme);
-  const pitchPlayers = players.filter(hasPitchMapData);
-  if (!pitchPlayers.length) return null;
-  return (
-    <View style={{ paddingHorizontal: 12, marginBottom: 12, gap: 10 }}>
-      {pitchPlayers.map((player) => (
-        <View key={player.name} style={styles.chatPitch}><Text style={styles.pitchTitle}>{t('pitchMap', 'Pitch Map')}</Text><ChatPitchMap player={player} workspace /></View>
-      ))}
-    </View>
-  );
-}
-
-function MetricsBlock({ players }: Props) {
-  const { t } = useTranslation();
-
-  return (
-    <View style={{ paddingHorizontal: 12, marginBottom: 12, gap: 10 }}>
-      {players.map((p) => {
-        const gk = toSpiderPoints(p.stats, GK_METRICS);
-        const shooting = toSpiderPoints(p.stats, SHOOTING_METRICS);
-        const passing = toSpiderPoints(p.stats, PASSING_METRICS);
-        const contrib = toSpiderPoints(p.stats, CONTRIBUTION_IMPACT_METRICS);
-        const defending = toSpiderPoints(p.stats, DEFENDING_METRICS);
-        const errors = toSpiderPoints(p.stats, ERRORS_DISCIPLINE_METRICS);
-
-        const hasAny = !!(
-          gk.length ||
-          shooting.length ||
-          passing.length ||
-          contrib.length ||
-          defending.length ||
-          errors.length
-        );
-
-        if (!hasAny) return null;
-
-        return (
-          <View key={p.name} style={{ gap: 10 }}>
-            {gk.length > 0 ? <SpiderChart title={t('chartGK', 'Goalkeeping')} points={gk} workspace /> : null}
-
-            {contrib.length > 0 ? (
-              <SpiderChart title={t('contribution_impact', 'Contribution & Impact')} points={contrib} workspace />
-            ) : null}
-
-            {shooting.length > 0 ? (
-              <SpiderChart title={t('shooting', 'Shooting & Finishing')} points={shooting} workspace />
-            ) : null}
-
-            {passing.length > 0 ? (
-              <SpiderChart title={t('passing', 'Passing & Delivery')} points={passing} workspace />
-            ) : null}
-
-            {defending.length > 0 ? (
-              <SpiderChart title={t('defending', 'Defending')} points={defending} workspace />
-            ) : null}
-
-            {errors.length > 0 ? (
-              <ErrorsDisciplineTiles
-                title={t('errors_discipline', 'Errors & Discipline')}
-                points={errors}
-                collapsedCount={3}
-                defaultCollapsed
-                workspace
-              />
-            ) : null}
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-function ChatVisualsBlockInner({ players, visualKind = 'full' }: Props) {
-  if (visualKind === 'playerCard') return <PlayerCardBlock players={players} />;
-  if (visualKind === 'pitchMap') return <PitchMapBlock players={players} />;
-  if (visualKind === 'metrics') return <MetricsBlock players={players} />;
-
-  return (
-    <>
-      <PlayerCardBlock players={players} />
-      <PitchMapBlock players={players} />
-      <MetricsBlock players={players} />
-    </>
-  );
-}
-
-
-export default React.memo(ChatVisualsBlockInner);
-
 
 const getModuleTheme = createThemedStyles((colors: ThemeColors) => {
   const {PITCH_COLORS} = colors;

@@ -27,7 +27,7 @@ Text,
 View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChatPitchMap } from './ChatVisualsBlock';
+import { PlayerPitchMap } from './PlayerPitchMap';
 import {
 CONTRIBUTION_IMPACT_METRICS,
 DEFENDING_METRICS,
@@ -707,7 +707,7 @@ function ScoutingReportContent({ visible, onClose, onBeforeFindSimilar, hidePlay
           key: 'pitch-map',
           title: t('pitchMap', 'Pitch Map'),
           node: (
-            <ChatPitchMap workspace vertical player={{ ...reportDisplayPlayer,
+            <PlayerPitchMap workspace vertical player={{ ...reportDisplayPlayer,
               meta: { ...reportDisplayPlayer.meta, positionCounts: pitchSource.counts,
                 positionNamesSeen: pitchSource.namesSeen, positionCountTotal: pitchSource.total } }} />
           ),

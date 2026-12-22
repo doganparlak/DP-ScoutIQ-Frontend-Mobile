@@ -9,7 +9,7 @@ import { careerMetricTitle } from '@/utils/seasonData';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { ChatPitchMap } from './ChatVisualsBlock';
+import { PlayerPitchMap } from './PlayerPitchMap';
 import LeaguePlayerCardModal from './LeaguePlayerCardModal';
 import ProMetricChart from './ProMetricChart';
 import ReportPercentileTiles, { ReportPercentileScopeSwitch } from './ReportPercentileTiles';
@@ -104,7 +104,7 @@ export default function ProPlayerInspection({ guideActive = true, value, onCheck
       {hasPositions && (
         <View style={styles.panel}>
           <View style={styles.header}><Text accessibilityRole="header" style={styles.heading}>{t('pitchMap', 'Pitch Map')}</Text></View>
-          <View style={styles.body}><ChatPitchMap player={player} workspace /></View>
+          <View style={styles.body}><PlayerPitchMap player={player} workspace /></View>
         </View>
       )}
       <TutorialPageGuide page="proInspect" frame={1} enabled={guideActive} />

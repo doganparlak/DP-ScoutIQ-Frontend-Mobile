@@ -1,6 +1,6 @@
 import { TutorialProvider } from '@/components/Tutorial';
 import { TeamAnalysisProvider } from '@/context/TeamAnalysisContext';
-import ChatScreen from '@/screens/ChatScreen';
+import ProWorkspaceScreen from '@/screens/ProWorkspaceScreen';
 import ProMatchForecastScreen from '@/screens/ProMatchForecastScreen';
 import DailyScoutScreen from '@/screens/DailyScoutScreen';
 import HelpCenter from '@/screens/HelpCenterScreen';
@@ -54,7 +54,7 @@ function ProfileStackScreen() {
 function ScoutWiseProStackScreen() {
   return (
     <ScoutWiseProStack.Navigator screenOptions={{ headerShown: false }}>
-      <ScoutWiseProStack.Screen name="ProHome" component={ChatScreen} />
+      <ScoutWiseProStack.Screen name="ProHome" component={ProWorkspaceScreen} />
       <ScoutWiseProStack.Screen name="ProMatchForecast" component={ProMatchForecastScreen} />
       <ScoutWiseProStack.Screen name="LegacyStrategy" component={StrategyScreen} />
       <ScoutWiseProStack.Screen name="ProPlans" component={ScoutWiseProScreen} />

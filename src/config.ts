@@ -18,9 +18,7 @@ export const API_BASE_URL =
 //console.log('🌐 API BASE URL:', API_BASE_URL, '| DEV:', __DEV__);
 // Endpoints (adjust to match your backend; see notes in README)
 export const ENDPOINTS = {
-  chat: '/chat',
   health: '/health',
-  reset: '/reset',
   signup: '/auth/signup',
   login: '/auth/login',
   me: '/me',

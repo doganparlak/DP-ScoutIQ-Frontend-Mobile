@@ -113,7 +113,7 @@ export default function MainSidebar({ state, navigation, resolveChatAccess }: Pr
   const proTitle = inProWorkspace
     ? nestedRoute === 'ProPlans' ? t('proPlanOptions', 'Pro Plans')
       : tutorialPage === 'proStrategy' ? t('strategyTitle', 'Team Strategy')
-      : tutorialPage && !['proWelcome', 'proChat'].includes(tutorialPage) ? t(`${tutorialPage}GuideTitle`)
+      : tutorialPage && tutorialPage !== 'proWelcome' ? t(`${tutorialPage}GuideTitle`)
       : t('proWelcomeGuideTitle', 'ScoutWise Pro')
     : undefined;
   const tutorialFrame = 0;

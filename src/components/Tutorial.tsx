@@ -35,9 +35,7 @@ export type PlayerPoolTutorialStep =
 
 export type ScoutWiseTutorialStep =
   | 'setStrategy'
-  | 'startChat'
-  | 'chatInput'
-  | 'chatResponse';
+  | 'returnToPro';
 
 export type ProfileTutorialStep =
   | 'intro'
@@ -133,7 +131,6 @@ export function TutorialProvider({ children }: { children: React.ReactNode }) {
 
   const guides = React.useMemo<Guide[]>(() => [
     { page: 'panel', route: 'Profile', title: t('tabProfile', 'Panel'), Icon: LayoutDashboard, summary: t('helpGuidePanelSummary'), details: [t('helpGuidePanel1'), t('helpGuidePanel2'), t('helpGuidePanel3')] },
-    { page: 'proChat', route: 'Chat', nestedRoute: 'ProHome', title: t('tabScoutWisePro', 'ScoutWise Pro'), Icon: MessageSquareText, summary: t('tutorialProChatSummary'), details: [] },
     { page: 'proWelcome', route: 'Chat', nestedRoute: 'ProHome', title: t('proWelcomeGuideTitle'), Icon: MessageSquareText, summary: t('proWelcomeGuideStep1'), details: [] },
     { page: 'proForecast', route: 'Chat', nestedRoute: 'ProMatchForecast', title: t('proForecastGuideTitle'), Icon: ChartNoAxesCombined, summary: t('proForecastGuideStep1'), details: [] },
     { page: 'proForecast', route: 'Chat', nestedRoute: 'ProMatchForecast', title: t('proForecastGuideTitle'), Icon: ChartNoAxesCombined, summary: t('proForecastGuideStep2'), details: [] },
